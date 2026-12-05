@@ -12,6 +12,7 @@ export {
   faShieldHalved, faRobot, faBolt, faGaugeHigh, faListCheck, faCartShopping, faScaleBalanced, faFingerprint,
   faBan, faWandMagicSparkles, faPlay, faPause, faStop, faMoon, faSun, faHeadphones, faStore, faBuildingColumns,
   faArrowRight, faArrowsRotate, faChartColumn, faLock, faUserShield, faBug, faFlask, faReceipt, faPowerOff, faLinkSlash,
+  faAnglesLeft, faAnglesRight, faCircle, faWifi as faSignal, faHourglassHalf, faMoneyBill, faPenNib,
 } from '@fortawesome/free-solid-svg-icons';
 export {
   faSort as faArrowDownArrowUp,

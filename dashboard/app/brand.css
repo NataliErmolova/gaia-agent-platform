@@ -1,0 +1,175 @@
+/*
+  Brand: TBC Bank (primary) with GAIA (secondary), for the hackathon demo. Values from tbcbank.ge's own
+  tokens (blue-60 #005CFF, navy "capital" #0B1D2E, status colours) and aiassociation.ge (violet #7435FD).
+
+  It re-points the system's tokens, never a component: the system's "indigo" accent becomes TBC blue
+  (primary buttons, links, active navigation, the person's chat bubble, the first chart series), status
+  colours follow TBC, text and the page ground take TBC's navy. GAIA violet is a small secondary accent
+  (--brand-gaia: the Control Tower's own mark, the second chart series).
+
+  `html:root` / `html.dark` outrank the token files' `:root` / `.dark`, whatever order the CSS loads in.
+  Every key is set in both blocks, so a light value never leaks into dark.
+*/
+
+html:root {
+  --brand-gaia: #7435fd;
+  --brand-gaia-hover: #6324e8;
+  --brand-gaia-tint: rgba(116, 53, 253, 0.1);
+  /* The app's own mark (the Control Tower) is GAIA's. */
+  --brand-app-mark: var(--brand-gaia);
+  /* The mandate build's thread (phrase → row) is GAIA violet; on the TBC-blue bubble the phrase becomes a white pill with navy text. */
+  --sys-trace: #7435fd;
+  --sys-trace-glow: rgba(116, 53, 253, 0.2);
+  --sys-trace-highlight: #ffffff;
+  --sys-trace-highlight-text: #0b1d2e;
+
+  /* Accent → TBC blue */
+  --ds-bg-states-indigo-solid-default: #005cff;
+  --ds-bg-states-indigo-solid-hover: #0045e3;
+  --ds-bg-states-indigo-solid-focus: #0030bb;
+  --ds-bg-states-indigo-accent-default: rgba(0, 92, 255, 0.08);
+  --ds-bg-states-indigo-accent-hover: rgba(0, 92, 255, 0.12);
+  --ds-bg-states-indigo-accent-focus: rgba(0, 92, 255, 0.16);
+  --ds-text-indigo-quaternary: #a5c6f8;
+  --ds-text-indigo-tertiary: #005cff;
+  --ds-text-indigo-secondary: #0045e3;
+  --ds-text-indigo-primary: #0030bb;
+  --ds-stroke-indigo-solid-tertiary: #a5c6f8;
+  --ds-stroke-indigo-solid-secondary: #5c97ff;
+  --ds-stroke-indigo-solid-primary: #005cff;
+  --ds-stroke-indigo-accent-tertiary: rgba(0, 92, 255, 0.08);
+  --ds-stroke-indigo-accent-secondary: rgba(0, 92, 255, 0.12);
+  --ds-stroke-indigo-accent-primary: rgba(0, 92, 255, 0.16);
+  --ds-bg-surface-indigo-solid-quaternary: #5c97ff;
+  --ds-bg-surface-indigo-solid-tertiary: #005cff;
+  --ds-bg-surface-indigo-solid-secondary: #0045e3;
+  --ds-bg-surface-indigo-solid-primary: #0030bb;
+  --ds-bg-surface-indigo-fill-quaternary: rgba(0, 92, 255, 0.08);
+  --ds-bg-surface-indigo-fill-tertiary: rgba(0, 92, 255, 0.12);
+  --ds-bg-surface-indigo-fill-secondary: rgba(0, 92, 255, 0.16);
+  --ds-bg-surface-indigo-fill-primary: rgba(0, 92, 255, 0.2);
+  --ds-color-indigo-base: rgba(0, 92, 255, 1);
+  --ds-color-indigo-fill-quaternary: rgba(0, 92, 255, 0.08);
+  --ds-color-indigo-fill-tertiary: rgba(0, 92, 255, 0.12);
+  --ds-color-indigo-fill-secondary: rgba(0, 92, 255, 0.16);
+  --ds-color-indigo-fill-primary: rgba(0, 92, 255, 0.2);
+  --indigo-shades-base: rgba(0, 92, 255, 1);
+  --blue-shades-base: rgba(0, 92, 255, 1);
+
+  /* Status → TBC */
+  --ds-bg-states-success-solid-default: #008043;
+  --ds-bg-states-success-accent-default: rgba(0, 128, 67, 0.1);
+  --ds-text-success-quaternary: #9ed8b0;
+  --ds-text-success-tertiary: #008043;
+  --ds-text-success-secondary: #00703a;
+  --ds-text-success-primary: #005c30;
+  --ds-bg-states-error-solid-default: #e5002f;
+  --ds-bg-states-error-accent-default: rgba(229, 0, 47, 0.08);
+  --ds-text-error-quaternary: #f7a1b1;
+  --ds-text-error-tertiary: #e5002f;
+  --ds-text-error-secondary: #c70029;
+  --ds-text-error-primary: #a30022;
+  --ds-bg-states-warning-solid-default: #d4a800;
+  --ds-bg-states-warning-accent-default: rgba(212, 168, 0, 0.14);
+  --ds-text-warning-quaternary: #e8d38a;
+  --ds-text-warning-tertiary: #876c00;
+  --ds-text-warning-secondary: #735c00;
+  --ds-text-warning-primary: #5e4b00;
+
+  /* Text and ground → TBC navy */
+  --ds-text-default-primary: #0b1d2e;
+  --ds-text-default-secondary: rgba(11, 29, 46, 0.74);
+  --ds-text-default-tertiary: rgba(11, 29, 46, 0.56);
+  --ds-text-default-quaternary: rgba(11, 29, 46, 0.38);
+  --text-primary: #0b1d2e;
+  --text-secondary: rgba(11, 29, 46, 0.74);
+  --text-tertiary: rgba(11, 29, 46, 0.56);
+  --ds-bg-surface-ground: #edf2f9;
+  --bg-solid-base: #edf2f9;
+  --bg-solid-base-dynamic: #edf2f9;
+
+  /* Charts: TBC blue, then GAIA violet, then the navy scale */
+  --chart-series-1: #005cff;
+  --chart-series-2: #7435fd;
+  --chart-series-3: #527196;
+  --chart-series-4: #008043;
+  --chart-series-5: #8aa9d3;
+}
+
+html.dark {
+  --brand-gaia: #9466ff;
+  --brand-gaia-hover: #a983ff;
+  --brand-gaia-tint: rgba(148, 102, 255, 0.18);
+  --sys-trace: #a77bff;
+  --sys-trace-glow: rgba(167, 123, 255, 0.28);
+  --sys-trace-highlight: #ffffff;
+  --sys-trace-highlight-text: #0b1d2e;
+
+  --ds-bg-states-indigo-solid-default: #2f78ff;
+  --ds-bg-states-indigo-solid-hover: #4d8dff;
+  --ds-bg-states-indigo-solid-focus: #1a63f0;
+  --ds-bg-states-indigo-accent-default: rgba(61, 132, 255, 0.16);
+  --ds-bg-states-indigo-accent-hover: rgba(61, 132, 255, 0.24);
+  --ds-bg-states-indigo-accent-focus: rgba(61, 132, 255, 0.32);
+  --ds-text-indigo-quaternary: #1c3148;
+  --ds-text-indigo-tertiary: #5c97ff;
+  --ds-text-indigo-secondary: #7dadff;
+  --ds-text-indigo-primary: #a5c6f8;
+  --ds-stroke-indigo-solid-tertiary: #1c3148;
+  --ds-stroke-indigo-solid-secondary: #2c5fb8;
+  --ds-stroke-indigo-solid-primary: #5c97ff;
+  --ds-stroke-indigo-accent-tertiary: rgba(61, 132, 255, 0.12);
+  --ds-stroke-indigo-accent-secondary: rgba(61, 132, 255, 0.16);
+  --ds-stroke-indigo-accent-primary: rgba(61, 132, 255, 0.2);
+  --ds-bg-surface-indigo-solid-quaternary: #1a63f0;
+  --ds-bg-surface-indigo-solid-tertiary: #2f78ff;
+  --ds-bg-surface-indigo-solid-secondary: #5c97ff;
+  --ds-bg-surface-indigo-solid-primary: #a5c6f8;
+  --ds-bg-surface-indigo-fill-quaternary: rgba(61, 132, 255, 0.16);
+  --ds-bg-surface-indigo-fill-tertiary: rgba(61, 132, 255, 0.24);
+  --ds-bg-surface-indigo-fill-secondary: rgba(61, 132, 255, 0.32);
+  --ds-bg-surface-indigo-fill-primary: rgba(61, 132, 255, 0.36);
+  --ds-color-indigo-base: rgba(47, 120, 255, 1);
+  --ds-color-indigo-fill-quaternary: rgba(61, 132, 255, 0.16);
+  --ds-color-indigo-fill-tertiary: rgba(61, 132, 255, 0.24);
+  --ds-color-indigo-fill-secondary: rgba(61, 132, 255, 0.32);
+  --ds-color-indigo-fill-primary: rgba(61, 132, 255, 0.36);
+  --indigo-shades-base: rgba(47, 120, 255, 1);
+  --blue-shades-base: rgba(47, 120, 255, 1);
+
+  --ds-bg-states-success-solid-default: #1fa463;
+  --ds-bg-states-success-accent-default: rgba(46, 184, 114, 0.18);
+  --ds-text-success-quaternary: #0d5a33;
+  --ds-text-success-tertiary: #2eb872;
+  --ds-text-success-secondary: #5ccb91;
+  --ds-text-success-primary: #8adcb0;
+  --ds-bg-states-error-solid-default: #f0234b;
+  --ds-bg-states-error-accent-default: rgba(255, 77, 106, 0.18);
+  --ds-text-error-quaternary: #7a0a22;
+  --ds-text-error-tertiary: #ff4d6a;
+  --ds-text-error-secondary: #ff7a90;
+  --ds-text-error-primary: #ffa3b2;
+  --ds-bg-states-warning-solid-default: #d4a800;
+  --ds-bg-states-warning-accent-default: rgba(229, 184, 61, 0.18);
+  --ds-text-warning-quaternary: #5e4b00;
+  --ds-text-warning-tertiary: #e5b83d;
+  --ds-text-warning-secondary: #edc965;
+  --ds-text-warning-primary: #f4da8e;
+
+  --ds-text-default-primary: #ffffff;
+  --ds-text-default-secondary: rgba(255, 255, 255, 0.8);
+  --ds-text-default-tertiary: rgba(255, 255, 255, 0.64);
+  --ds-text-default-quaternary: rgba(255, 255, 255, 0.4);
+  --text-primary: rgba(255, 255, 255, 0.94);
+  --text-secondary: rgba(255, 255, 255, 0.8);
+  --text-tertiary: rgba(255, 255, 255, 0.64);
+  --ds-bg-surface-ground: #07111b;
+  --bg-solid-base: #07111b;
+  --bg-solid-base-dynamic: #07111b;
+
+  --chart-series-1: #3d84ff;
+  --chart-series-2: #9466ff;
+  --chart-series-3: #8aa9d3;
+  --chart-series-4: #2eb872;
+  --chart-series-5: #527196;
+}
