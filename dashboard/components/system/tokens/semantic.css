@@ -469,6 +469,8 @@
   .ds-list-row > [data-row-part='meta'] { justify-content: flex-end; flex-wrap: nowrap; }
 }
 .ds-list-row:not(:has(> [data-row-part='meta'])) { grid-template-areas: 'leading body trailing'; row-gap: 0; }
+/* One line of body and no meta: the trailing value sits on the title's line, not at the row's top (demo, 2026-12-05). */
+.ds-list-row:not(:has(> [data-row-part='meta'])):not(:has(> [data-row-part='body'] > :nth-child(2))) > [data-row-part='trailing'] { align-self: center; }
 @container (min-width: 560px) {
   .ds-list-row:not(:has(> [data-row-part='meta'])) { grid-template-columns: auto minmax(0, 1fr) auto; }
 }
@@ -599,3 +601,21 @@
 .ds-ring-outset:has(> [data-chrome-band='top'])::before {
   z-index: 20;
 }
+
+/* Trace: a line that links one thing to another while it is explained (the mandate build: a phrase of
+   the message → the row it becomes). It must read on the accent fill (the person's chat bubble), so it
+   has its own colour, a highlight for text on the accent, and that highlight's text colour. Brands
+   re-point these (app/brand.css). */
+:root {
+  --sys-trace: var(--ds-bg-states-indigo-solid-focus);
+  --sys-trace-glow: rgba(73, 67, 193, 0.18);
+  --sys-trace-highlight: #ffffff;
+  --sys-trace-highlight-text: rgba(0, 0, 0, 0.88);
+}
+.dark {
+  --sys-trace: var(--ds-bg-states-indigo-solid-hover);
+  --sys-trace-glow: rgba(132, 150, 255, 0.24);
+  --sys-trace-highlight: #ffffff;
+  --sys-trace-highlight-text: rgba(0, 0, 0, 0.88);
+}
+

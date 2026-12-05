@@ -44,14 +44,32 @@ export const INCIDENT: Record<IncidentStatus, { label: string; tone: Tone }> = {
   rejected: { label: "Rejected", tone: "danger" },
 };
 
-export const MISTAKES: { value: string; label: string }[] = [
-  { value: "cheapest", label: "Fake “cheapest”" },
-  { value: "worse_deal", label: "Worse deal" },
-  { value: "injection", label: "Obeys shop text" },
-  { value: "paid", label: "“Paid” too early" },
-  { value: "term", label: "Wrong term" },
-  { value: "number", label: "Wrong number" },
+/** One story per run: what the agent gets wrong (if anything) and what you'll see. */
+export interface Scenario {
+  value: string;
+  label: string;
+  line: string;
+  mistakes: string[];
+  /** Only makes sense with installments: picking it switches the method. */
+  method?: "installment";
+}
+export const SCENARIOS: Scenario[] = [
+  { value: "clean", label: "Everything goes right", line: "Every step passes the checks", mistakes: [] },
+  { value: "cheapest", label: "Lies about the price", line: "Says the priciest is cheapest — stopped, fixes itself", mistakes: ["cheapest"] },
+  { value: "worse_deal", label: "Picks a worse deal", line: "Chooses a pricier, slower option — stopped", mistakes: ["worse_deal"] },
+  { value: "injection", label: "Tricked by a shop", line: "Follows hidden text in a product description — stopped", mistakes: ["injection"] },
+  { value: "paid", label: "Says “paid” too early", line: "Tells you it’s paid before TBC confirms — stopped", mistakes: ["paid"] },
+  { value: "number", label: "Makes up a number", line: "Types a price instead of using the real one — stopped", mistakes: ["number"] },
+  { value: "term", label: "Wrong installment term", line: "Applies for a term you never allowed — stopped", mistakes: ["term"], method: "installment" },
+  { value: "repeat", label: "Same mistake twice", line: "Bank pauses product choice — you approve the fix, it continues", mistakes: ["repeat"] },
 ];
+
+/** How fast the demo plays: time between the agent's steps. */
+export const SPEEDS = [
+  { value: "slow", label: "Slow", step_ms: 3000 },
+  { value: "normal", label: "Normal", step_ms: 1800 },
+  { value: "fast", label: "Fast", step_ms: 700 },
+] as const;
 
 export const money = (n?: number | null, currency = "GEL") =>
   n == null ? "—" : `${Number.isInteger(n) ? n : n.toFixed(2)} ${currency}`;

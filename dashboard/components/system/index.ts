@@ -63,6 +63,7 @@ export { APP_PANEL_WIDTH } from './AppPanel/AppPanel';
 export { Presence, Collapse, Swap, motionPreset, useMotionPreset, SPRING, DURATION, EASE_OUT, SlideSwap, AutoWidth, useDirection, slideVariants, SLIDE_PX } from './motion';
 export type { MotionPreset, MotionSide, PresenceProps, MotionDirection } from './motion';
 export { Stagger, STAGGER, STAGGER_UNFOLD } from './motion';
+export { MANDATE_BUILD, MANDATE_BUILD_TOTAL_MS, ATTENTION_PULSE, SIDE_NAV, WAITING_PULSE, DEMO_POINTER, CHAPTER_SWAP, PRESENTATION } from './motion';
 export type { StaggerProps } from './motion';
 // A panel opened inside an app lays over it while the app steps back (App Store, Contact Center).
 export { Layover, LayerPanel, LAYOVER } from './Layover/Layover';
@@ -81,7 +82,7 @@ export { AppToolbar, AppToolbarFrame, WINDOW_TITLE_TINT, ToolbarIsland, ToolbarI
 export type { AppToolbarProps, AppToolbarSpacing } from './AppToolbar/AppToolbar';
 export { AppBottomBar, placeIslands, DEFAULT_PLACEMENT, APP_BOTTOM_BAR_HEIGHT } from './AppToolbar/placement';
 export type { PlacedIsland, IslandKind, DesktopSpot, PhoneSpot, AppLayout } from './AppToolbar/placement';
-export { useIsPhone, useScreenLayout, useAppLayout, PHONE_MAX_WIDTH } from './responsive';
+export { useIsPhone, useScreenLayout, useAppLayout, PHONE_MAX_WIDTH, AppLayoutContext } from './responsive';
 export type { ScreenLayout } from './responsive';
 // The changing row of islands in an app's header: arrivals grow in, leavers fade, keepers slide.
 export { HeaderGroup } from './Header/Header';
@@ -229,3 +230,7 @@ export type { PanelGridItemProps } from './Layout/Layout';
 export type { SelectSingleProps, SelectMultipleProps } from './Menu/Menu';
 export { ChatThread } from './Composer/ChatThread';
 export type { ChatThreadProps, ChatThreadMessage } from './Composer/ChatThread';
+export { SideNav, SideNavAction } from './Navigation/SideNav';
+export type { SideNavItem, SideNavProps } from './Navigation/SideNav';
+export { StepTrail } from './Navigation/StepTrail';
+export type { StepTrailStep, StepTrailState } from './Navigation/StepTrail';

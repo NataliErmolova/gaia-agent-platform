@@ -7,11 +7,11 @@ import { Badge, IconDisc, ListRow, PanelCard, SkeletonRow, StateBlock, StatStrip
 import { faBan, faCartShopping, faCheck, faHeadphones, faShieldHalved, faClock } from '@/components/system/icons';
 import { api, runner } from '@/lib/api';
 import { usePoll } from '@/lib/usePoll';
-import { day, MISTAKES, shopName, stage, time } from '@/lib/words';
+import { day, SCENARIOS, shopName, stage, time } from '@/lib/words';
 import { PageWindow } from '@/components/demo/RunView';
 
 const fa = (i: Parameters<typeof FontAwesomeIcon>[0]['icon']) => <FontAwesomeIcon icon={i} />;
-const MISTAKE = new Map(MISTAKES.map(m => [m.value, m.label]));
+const MISTAKE = new Map<string, string>([...SCENARIOS.filter(s => s.mistakes.length).map(s => [s.mistakes[0], s.label] as [string, string]), ["injection", "Tricked by a shop"]]);
 
 export default function PurchasesPage() {
   const router = useRouter();

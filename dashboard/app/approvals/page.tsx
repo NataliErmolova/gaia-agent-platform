@@ -3,11 +3,14 @@
 import { useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-  Badge, Button, Confirm, FactChip, Help, Input, ListRow, PanelCard, Skeleton, StateBlock, StatStrip, StatusPill, toast,
+  Badge, Button, FactChip, Help, ListRow, PanelCard, Skeleton, StateBlock, StatStrip, StatusPill, toast,
 } from '@/components/system';
 import { faCheck, faListCheck, faPause, faShieldHalved, faClockRotateLeft } from '@/components/system/icons';
 import { api, orderEvidence, type FixProposal, type Incident } from '@/lib/api';
-import { useOperator, usePoll } from '@/lib/usePoll';
+import { usePoll } from '@/lib/usePoll';
+
+/** Every decision is recorded in the audit log under this name. */
+const OPERATOR = 'Demo operator';
 import { agentClaim, capabilityName, day, realFact, ruleName, shopName, time } from '@/lib/words';
 import { Claim, Feed, FeedItem, PageWindow } from '@/components/demo/RunView';
 
@@ -19,7 +22,6 @@ export default function ApprovalsPage() {
     return Promise.all(list.map(f => api.fix(f.id) as unknown as Promise<FixDetail>));
   }, 3000);
   const all = usePoll(() => api.fixes(), 6000);
-  const [operator, setOperator] = useOperator();
   const decided = (all.data ?? []).filter(f => f.status !== 'pending');
 
   return (
@@ -35,7 +37,7 @@ export default function ApprovalsPage() {
         <Feed>
           {(pending.data ?? []).map(d => (
             <FeedItem key={d.fix.id} id={d.fix.id}>
-              <FixCard d={d} operator={operator} setOperator={setOperator} onDone={() => { void pending.reload(); void all.reload(); }} />
+              <FixCard d={d} onDone={() => { void pending.reload(); void all.reload(); }} />
             </FeedItem>
           ))}
         </Feed>
@@ -59,26 +61,23 @@ export default function ApprovalsPage() {
   );
 }
 
-function FixCard({ d, operator, setOperator, onDone }: { d: FixDetail; operator: string; setOperator: (v: string) => void; onDone: () => void }) {
+function FixCard({ d, onDone }: { d: FixDetail; onDone: () => void }) {
   const { fix } = d;
   const [busy, setBusy] = useState<'approve' | 'reject' | null>(null);
-  const [askReject, setAskReject] = useState(false);
   const evidence = orderEvidence(d.evidence ?? []);
   const first = evidence[0];
-  const needName = operator.trim() ? undefined : 'Type your name first: every decision is signed';
 
   const decide = async (kind: 'approve' | 'reject') => {
     setBusy(kind);
     try {
-      if (kind === 'approve') await api.approveFix(fix.id, operator.trim());
-      else await api.rejectFix(fix.id, operator.trim(), 'Rejected in the demo');
+      if (kind === 'approve') await api.approveFix(fix.id, OPERATOR);
+      else await api.rejectFix(fix.id, OPERATOR, 'Rejected in the demo');
       toast(kind === 'approve' ? 'Fix is live · capability back on' : 'Rejected · capability stays paused');
       onDone();
     } catch (e) {
       toast(e instanceof Error ? e.message : 'That didn’t go through');
     } finally {
       setBusy(null);
-      setAskReject(false);
     }
   };
 
@@ -109,18 +108,12 @@ function FixCard({ d, operator, setOperator, onDone }: { d: FixDetail; operator:
         { label: 'Good ones it stops', value: fix.replay.would_block_good, tone: fix.replay.would_block_good ? 'danger' : 'success' },
       ]} />
 
-      <div className="flex flex-col gap-2 sm-layout:flex-row sm-layout:items-center">
-        <Input layout="labelInside" label="Your name" value={operator} onChange={e => setOperator(e.target.value)} containerClassName="min-w-0 flex-1"
-          ai={{ label: 'Operator name' }} />
-        <div className="flex gap-2">
-          <Button intent="white" tone="danger" shape="pill" disabled={!!needName || busy !== null} title={needName} loading={busy === 'reject'}
-            onClick={() => setAskReject(true)} ai={{ label: 'Reject the fix', effect: 'update' }}>Reject</Button>
-          <Button intent="filledPrimary" shape="pill" disabled={!!needName || busy !== null} title={needName} loading={busy === 'approve'}
-            onClick={() => void decide('approve')} ai={{ label: 'Approve the fix', effect: 'commit' }}>Approve</Button>
-        </div>
+      <div className="flex justify-end gap-2">
+        <Button intent="white" tone="danger" shape="pill" disabled={busy !== null} loading={busy === 'reject'}
+          onClick={() => void decide('reject')} ai={{ label: 'Reject the fix', effect: 'update' }}>Reject</Button>
+        <Button intent="filledPrimary" shape="pill" disabled={busy !== null} loading={busy === 'approve'}
+          onClick={() => void decide('approve')} ai={{ label: 'Approve the fix', effect: 'commit' }}>Approve</Button>
       </div>
-      <Confirm open={askReject} onClose={() => setAskReject(false)} title="Reject this fix?" description={`${capabilityName(fix.capability)} stays paused until someone resumes it.`}
-        confirmLabel="Reject" tone="danger" onConfirm={() => void decide('reject')} />
     </PanelCard>
   );
 }

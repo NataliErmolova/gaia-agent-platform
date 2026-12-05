@@ -161,7 +161,7 @@ export type RunEvent =
   | { type: "action"; at: string; action: ActionRecord }
   | { type: "message"; at: string; message: Message };
 
-export type RunnerState = "starting" | "running" | "waiting_user" | "waiting_signature" | "done" | "error";
+export type RunnerState = "starting" | "running" | "waiting_user" | "waiting_signature" | "waiting_approval" | "done" | "error";
 
 export interface RunnerRun {
   run_id: string;
@@ -178,6 +178,8 @@ export interface StartRun {
   method: "card" | "installment";
   mistakes: string[];
   step_delay_ms?: number;
+  /** The agent waits this long before searching (the mandate build plays first). */
+  start_delay_ms?: number;
   interactive?: boolean;
   auto_buy_limit?: number;
   red_team?: { name?: string; description: string; price?: number };

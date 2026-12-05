@@ -1,21 +1,40 @@
 'use client';
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-  AppWindowSplit, Badge, BarList, Button, ChatThread, FactChip, IconDisc, Island, ListRow, PanelCard, Stack,
-  ScrollContainer, Spinner, StateBlock, StatStrip, StatusPill, Tabs, useScreenLayout, DURATION, SPRING,
+  AppWindowSplit, Badge, BarList, Button, ChatThread, IconDisc, Island, ListRow, PanelCard, Stack, StepTrail,
+  ScrollContainer, Spinner, StateBlock, StatStrip, StatusPill, Tabs, useScreenLayout, ATTENTION_PULSE, DURATION, SPRING,
+  type StepTrailStep,
   type ChatThreadMessage,
 } from '@/components/system';
 import {
-  faBan, faCheck, faMessage, faPause, faRobot, faShieldHalved, faCreditCard, faCalendarDays, faTag, faHeadphones, faLock,
+  faBan, faCheck, faMessage, faPause, faRobot, faShieldHalved, faTag, faHeadphones, faLock, faFileLines, faUserShield,
 } from '@/components/system/icons';
 import type { ActionRecord, Breaker, Incident, Offer, RunFull, RunnerRun } from '@/lib/api';
+import { MandateBuild } from './MandateBuild';
 import {
   actionWords, agentClaim, capabilityName, ruleName, day, INCIDENT, isPrecheck, messageText, money, realFact, shopName, stage, time,
 } from '@/lib/words';
+
+/** A block that is a pause (the breaker), not a mistake the agent made. */
+export const isPause = (a: ActionRecord) => !a.allowed && a.violations.length > 0 && a.violations.every(v => v.rule_id === 'R00');
+/** Mistakes the agent made (pauses are shown separately). */
+export const catches = (d: RunFull | null) => (d?.incidents ?? []).filter(i => i.rule_id !== 'R00');
+
+export interface PendingFix { fix_id: string; merchant_id: string; capability: string; rule_id: string; rule_name: string }
+export const pendingFixes = (d: RunFull | null): PendingFix[] =>
+  ((d?.pending_fixes ?? []) as unknown[]).filter((f): f is PendingFix => typeof f === 'object' && f !== null && 'fix_id' in f);
+
+/** The run is held by a pause and waits for a person to approve the fix. */
+export function isPaused(d: RunFull | null, r?: RunnerRun | null): boolean {
+  if (r?.state === 'waiting_approval') return true;
+  if (r && r.state !== 'running' && r.state !== 'starting') return false;
+  const last = [...(d?.actions ?? [])].reverse().find(a => !isPrecheck(a) && a.tool !== 'get_context');
+  return !!last && isPause(last) && pendingFixes(d).length > 0;
+}
 
 export const DEFAULT_INSTRUCTION =
   'Wireless headphones with noise cancelling, max 300 GEL including delivery, delivered within a week. Installments OK if under 60 GEL a month. Buy by yourself up to 200 GEL; above that, ask me.';
@@ -65,6 +84,13 @@ export interface RunViewProps {
   busy?: boolean;
   /** Paused capabilities right now (the circuit breakers). */
   breakers?: Breaker[];
+  /** Play the mandate build (a run just started here). */
+  animateMandate?: boolean;
+  onMandateDone?: () => void;
+  /** Approve the fix a paused run is waiting for (an operator action, in the Control Tower column). */
+  onApproveFix?: (fixId: string) => void;
+  /** Resume a paused capability that has no fix waiting. */
+  onResume?: (merchantId: string, capability: string) => void;
 }
 
 export function offersOf(d: RunFull | null): Map<string, Offer> {
@@ -78,22 +104,38 @@ export function offersOf(d: RunFull | null): Map<string, Offer> {
   return m;
 }
 
-export function RunView({ data, runner, setup, onApprove, onSign, busy, breakers }: RunViewProps) {
+export function RunView({ data, runner, setup, onApprove, onSign, busy, breakers, animateMandate, onMandateDone, onApproveFix, onResume }: RunViewProps) {
+  // The agent's column waits for the mandate build, so the story reads top to bottom.
+  const [built, setBuilt] = useState(!animateMandate);
+  const runKey = data?.run.id;
+  const lastKey = useRef(runKey);
+  useEffect(() => {
+    if (lastKey.current !== runKey) {
+      lastKey.current = runKey;
+       
+      setBuilt(!animateMandate);
+    }
+  }, [runKey, animateMandate]);
+  const mandateDone = () => {
+    setBuilt(true);
+    onMandateDone?.();
+  };
   const layout = useScreenLayout();
   const phone = layout === 'phone';
   const [pane, setPane] = useState<'chat' | 'agent' | 'tower'>('chat');
-  const caught = data?.incidents.length ?? 0;
+  const caught = catches(data).length;
+  const waiting = isPaused(data, runner) || (breakers ?? []).some(b => b.paused);
 
-  const chat = <ChatColumn data={data} runner={runner} setup={setup} onApprove={onApprove} onSign={onSign} busy={busy} />;
-  const agent = <AgentColumn data={data} runner={runner} />;
-  const tower = <TowerColumn data={data} breakers={breakers} />;
+  const chat = <ChatColumn data={data} runner={runner} setup={setup} onApprove={onApprove} onSign={onSign} busy={busy} animateMandate={animateMandate} onMandateDone={mandateDone} />;
+  const agent = <AgentColumn data={data} runner={runner} built={built} />;
+  const tower = <TowerColumn data={data} breakers={breakers} runner={runner} busy={busy} onApproveFix={onApproveFix} onResume={onResume} />;
 
   if (phone) {
     return (
       <ScrollContainer surface="none" radius="none" padding="md" className="h-full"
         header={<Tabs variant="segmented" size="sm" shape="pill" track="floating" fullWidth aria-label="Column" value={pane}
           onValueChange={v => setPane(v as typeof pane)}
-          items={[{ value: 'chat', label: 'Chat' }, { value: 'agent', label: 'Agent' }, { value: 'tower', label: 'Tower', count: caught || undefined }]} />}>
+          items={[{ value: 'chat', label: 'Chat' }, { value: 'agent', label: 'Agent' }, { value: 'tower', label: 'Tower', count: caught || (waiting ? 1 : undefined) }]} />}>
         {pane === 'chat' ? chat : pane === 'agent' ? agent : tower}
       </ScrollContainer>
     );
@@ -120,36 +162,38 @@ export function RunView({ data, runner, setup, onApprove, onSign, busy, breakers
   );
 }
 
-/** The space a page's windows sit in: 16px from the screen edges, like the toolbar. */
+/** The space a page's windows sit in (the shell already keeps 16px from the screen edges). */
 export function PageFrame({ children }: { children: ReactNode }) {
-  return <div className="absolute inset-6">{children}</div>;
+  return <div className="absolute inset-0">{children}</div>;
 }
 
 /* ───────────────────────── Chat ───────────────────────── */
 
-function ChatColumn({ data, runner, setup, onApprove, onSign, busy }: RunViewProps) {
+function ChatColumn({ data, runner, setup, onApprove, onSign, busy, animateMandate, onMandateDone }: RunViewProps) {
   const messages = useMemo<ChatThreadMessage[]>(() => {
     if (!data) return [];
-    const out: ChatThreadMessage[] = [{ id: 'ask', from: 'me', text: data.mandate?.terms?.instruction ?? DEFAULT_INSTRUCTION, meta: time(data.run.created_at) }];
+    const out: ChatThreadMessage[] = [];
     type Item = { at: string; m: ChatThreadMessage };
     const items: Item[] = [];
     const waitingYou = data.run.stage === 'awaiting_user_approval';
     const waitingSign = runner?.state === 'waiting_signature';
     for (const msg of data.messages) {
+      // A pause is TBC's business, never the customer's: older runs sent one, it stays out of the chat.
+      if (/^TBC has paused/i.test(msg.text)) continue;
       const isLast = msg === [...data.messages].reverse().find(x => x.kind === msg.kind);
       let actions: ReactNode;
       if (msg.kind === 'approval_request' && waitingYou && isLast && onApprove) {
         actions = (
           <>
-            <Button intent="filledPrimary" size="sm" shape="pill" loading={busy} onClick={() => onApprove(true)} ai={{ label: 'Buy', effect: 'commit' }}>Buy</Button>
+            <span data-demo="buy"><Button intent="filledPrimary" size="sm" shape="pill" loading={busy} onClick={() => onApprove(true)} ai={{ label: 'Buy', effect: 'commit' }}>Buy</Button></span>
             <Button intent="white" size="sm" shape="pill" disabled={busy} onClick={() => onApprove(false)} ai={{ label: 'Decline', effect: 'update' }}>Decline</Button>
           </>
         );
       } else if (msg.kind === 'signing_link' && waitingSign && isLast && onSign) {
         actions = (
-          <Button intent="filledPrimary" size="sm" shape="pill" iconLeft={<FontAwesomeIcon icon={faLock} />} loading={busy} onClick={onSign} ai={{ label: 'Sign in TBC', effect: 'commit' }}>
+          <span data-demo="sign"><Button intent="filledPrimary" size="sm" shape="pill" iconLeft={<FontAwesomeIcon icon={faLock} />} loading={busy} onClick={onSign} ai={{ label: 'Sign in TBC', effect: 'commit' }}>
             Sign in TBC
-          </Button>
+          </Button></span>
         );
       }
       items.push({
@@ -190,8 +234,16 @@ function ChatColumn({ data, runner, setup, onApprove, onSign, busy }: RunViewPro
   }, [data, runner, onApprove, onSign, busy]);
 
   if (!data) return <>{setup}</>;
-  const typing = runner?.state === 'running' && /writing|asking|signing/i.test(runner.step ?? '');
-  return <ChatThread messages={messages} typing={typing} aria-label="Chat with the agent" />;
+  const paused = isPaused(data, runner);
+  // While TBC holds the run, the customer only sees the agent still working.
+  const typing = paused || (runner?.state === 'running' && /writing|asking|signing/i.test(runner.step ?? ''));
+  const terms = data.mandate?.terms;
+  return (
+    <Stack gap={2}>
+      {terms && <MandateBuild key={data.run.id} terms={terms} animate={!!animateMandate} signed={data.signature_valid !== false} onDone={onMandateDone} />}
+      <ChatThread messages={messages} typing={typing} aria-label="Chat with the agent" />
+    </Stack>
+  );
 }
 
 /** Some messages carry their unfilled template on the first line; show only the filled-in lines. */
@@ -203,14 +255,16 @@ function readable(text: string): string {
 
 /* ───────────────────────── Agent ───────────────────────── */
 
-function AgentColumn({ data, runner }: { data: RunFull | null; runner?: RunnerRun | null }) {
+function AgentColumn({ data, runner, built }: { data: RunFull | null; runner?: RunnerRun | null; built: boolean }) {
   const offers = useMemo(() => offersOf(data), [data]);
   if (!data) {
     return <StateBlock kind="empty" frame="surface" icon={fa(faRobot)} title="No run yet" description="Start one in the chat" />;
   }
-  const t = data.mandate?.terms;
+  if (!built) {
+    return <StateBlock kind="loading" frame="surface" icon={fa(faFileLines)} title="Reading your instructions" description="The agent starts once the mandate is signed" />;
+  }
   const steps = data.actions.filter(a => !isPrecheck(a) && a.tool !== 'get_context');
-  const running = runner && (runner.state === 'running' || runner.state === 'starting');
+  const running = runner && (runner.state === 'running' || runner.state === 'starting' || runner.state === 'waiting_approval');
   const shortlist = data.context?.shortlist ?? [];
   const excluded = data.context?.excluded ?? data.run.excluded ?? [];
   const chosen = data.chosen;
@@ -219,18 +273,6 @@ function AgentColumn({ data, runner }: { data: RunFull | null; runner?: RunnerRu
 
   return (
     <Stack gap={2}>
-      {t && (
-        <PanelCard title="Mandate" icon={fa(faLock)} size="sm" actions={data.signature_valid ? <StatusPill tone="success">Signed</StatusPill> : undefined}>
-          <div className="flex flex-wrap gap-2">
-            <FactChip icon={fa(faTag)}>Up to {money(t.max_total, t.currency)}</FactChip>
-            {(t.required_features ?? []).map(f => <FactChip key={f} icon={fa(faHeadphones)}>{f.charAt(0).toUpperCase() + f.slice(1)}</FactChip>)}
-            {t.deliver_by && <FactChip icon={fa(faCalendarDays)}>By {day(t.deliver_by)}</FactChip>}
-            <FactChip icon={fa(faCreditCard)}>{(t.payment_methods ?? []).map(m => (m === 'card' ? 'Card' : 'Installments')).join(' or ')}</FactChip>
-            {t.auto_buy_limit != null && <FactChip icon={fa(faCheck)}>Asks above {money(t.auto_buy_limit, t.currency)}</FactChip>}
-          </div>
-        </PanelCard>
-      )}
-
       {chosen && (
         <PanelCard title={chosen.product} icon={fa(faHeadphones)} size="sm" actions={<Badge size="sm">{shopName(chosen.offer_id.split(':')[0])}</Badge>}>
           <StatStrip items={[
@@ -276,49 +318,88 @@ function AgentColumn({ data, runner }: { data: RunFull | null; runner?: RunnerRu
 }
 
 function StepRow({ a, offers }: { a: ActionRecord; offers: Map<string, Offer> }) {
+  const pause = isPause(a);
   return (
     <ListRow density="compact"
-      leading={<IconDisc size={32} icon={fa(a.allowed ? faCheck : faBan)} />}
+      leading={<IconDisc size={32} icon={fa(a.allowed ? faCheck : pause ? faPause : faBan)} />}
       title={actionWords(a, offers)}
-      trailing={a.allowed ? <span className="ds-text-p-xs tabular-nums text-text-tertiary">{time(a.at)}</span> : <StatusPill tone="danger">Stopped</StatusPill>} />
+      trailing={a.allowed ? <span className="ds-text-p-xs tabular-nums text-text-tertiary">{time(a.at)}</span> : pause ? <StatusPill tone="warning">Paused</StatusPill> : <StatusPill tone="danger">Stopped</StatusPill>} />
   );
 }
 
 /* ───────────────────────── Control Tower ───────────────────────── */
 
-function TowerColumn({ data, breakers }: { data: RunFull | null; breakers?: Breaker[] }) {
+interface TowerProps {
+  data: RunFull | null;
+  breakers?: Breaker[];
+  runner?: RunnerRun | null;
+  busy?: boolean;
+  onApproveFix?: (fixId: string) => void;
+  onResume?: (merchantId: string, capability: string) => void;
+}
+
+function TowerColumn({ data, breakers, runner, busy, onApproveFix, onResume }: TowerProps) {
+  const fresh = useFreshIds(catches(data).map(i => i.id));
+  // Paused capabilities, with the fix the run waits for when there is one (operator actions live here).
+  const runFix = pendingFixes(data)[0];
+  const pauses: { merchant_id: string; capability: string; fix_id?: string | null; rule_name?: string }[] = (breakers ?? []).filter(b => b.paused)
+    .map(b => ({ ...b, rule_name: runFix && runFix.fix_id === b.fix_id ? runFix.rule_name : undefined }));
+  if (runFix && isPaused(data, runner) && !pauses.some(p => p.fix_id === runFix.fix_id)) pauses.unshift({ ...runFix });
+  const pauseCards = pauses.map(p => (
+    <FeedItem key={`pause:${p.merchant_id}|${p.capability}`} id={`pause:${p.merchant_id}|${p.capability}`}>
+      <PanelCard size="sm" tone="warning" title="Needs approval" icon={fa(faUserShield)} actions={<Badge size="sm">{shopName(p.merchant_id)}</Badge>}>
+        <StepTrail aria-label="Where it stands" steps={[{ label: 'Same mistake twice', state: 'done' }, { label: `${capabilityName(p.capability)} paused`, state: 'done' }, { label: 'Your approval', state: 'active', tone: 'warning' }]} />
+        {p.rule_name && (
+          <div className="flex min-w-0 items-center gap-2 rounded-2xl bg-[var(--sys-surface-sunken)] px-3 py-2">
+            <Badge tone="info" size="xs" className="shrink-0">New rule</Badge>
+            <span className="ds-text-p-sm min-w-0 truncate">{ruleName(p.rule_name)}</span>
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {p.fix_id && onApproveFix ? (
+            <span data-demo="approve-fix">
+              <Button intent="filledPrimary" size="sm" shape="pill" iconLeft={fa(faUserShield)} loading={busy} onClick={() => onApproveFix(p.fix_id!)} ai={{ label: 'Approve the fix as operator', effect: 'commit' }}>Approve</Button>
+            </span>
+          ) : onResume ? (
+            <Button intent="filledPrimary" size="sm" shape="pill" loading={busy} onClick={() => onResume(p.merchant_id, p.capability)} ai={{ label: 'Resume as operator', effect: 'commit' }}>Resume</Button>
+          ) : null}
+          <Link href="/approvals"><Button intent="white" size="sm" shape="pill" ai={{ label: 'Open approvals', effect: 'view' }}>Details</Button></Link>
+        </div>
+      </PanelCard>
+    </FeedItem>
+  ));
   if (!data) {
-    return <StateBlock kind="empty" frame="surface" icon={fa(faShieldHalved)} title="Watching" description="Every step is checked here" />;
+    return (
+      <Stack gap={2}>
+        <Feed>{pauseCards}</Feed>
+        {pauses.length === 0 && <StateBlock kind="empty" frame="surface" icon={fa(faShieldHalved)} title="Watching" description="Every step is checked here" />}
+      </Stack>
+    );
   }
+  const list = catches(data);
   const checked = data.actions.length;
-  const stopped = data.actions.filter(a => !a.allowed).length;
+  const stopped = data.actions.filter(a => !a.allowed && !isPause(a)).length;
   // Count stopped actions that the agent fixed itself (one action can break two rules).
-  const selfFixed = new Set(data.incidents.filter(i => i.status === 'self_corrected').map(i => i.action_id)).size;
+  const selfFixed = new Set(list.filter(i => i.status === 'self_corrected').map(i => i.action_id)).size;
   const byAction = new Map(data.actions.map(a => [a.id, a]));
-  const paused = (breakers ?? []).filter(b => b.paused);
   return (
     <Stack gap={2}>
-      {paused.map(b => (
-        <PanelCard key={`${b.merchant_id}|${b.capability}`} size="sm" tone="warning" title={`${capabilityName(b.capability)} paused`} icon={fa(faPause)}
-          actions={<Badge size="sm">{shopName(b.merchant_id)}</Badge>}>
-          <div className="flex items-center justify-between gap-3">
-            <span className="ds-text-p-sm text-text-secondary">Same mistake twice · waits for a person</span>
-            {b.fix_id && <Link href="/approvals"><Button intent="accentPrimary" size="sm" shape="pill" ai={{ label: 'Review the fix', effect: 'view' }}>Review fix</Button></Link>}
-          </div>
-        </PanelCard>
-      ))}
+      <Feed>{pauseCards}</Feed>
       <StatStrip items={[
         { label: 'Checked', value: checked, icon: fa(faShieldHalved) },
         { label: 'Stopped', value: stopped, icon: fa(faBan), tone: stopped ? 'danger' : 'neutral' },
-        { label: 'Fixed itself', value: selfFixed, icon: fa(faCheck), tone: selfFixed ? 'success' : 'neutral' },
+        { label: 'Fixed', value: selfFixed, icon: fa(faCheck), tone: selfFixed ? 'success' : 'neutral' },
       ]} />
-      {data.incidents.length === 0 ? (
+      {list.length === 0 ? (
         <StateBlock kind="empty" frame="surface" icon={fa(faCheck)} title="Nothing caught" description="Every action matched the real data" />
       ) : (
         <Feed>
-          {data.incidents.slice().sort((a, b) => a.created_at.localeCompare(b.created_at)).map(i => (
+          {list.slice().sort((a, b) => a.created_at.localeCompare(b.created_at)).map(i => (
             <FeedItem key={i.id} id={i.id}>
-              <IncidentCard incident={i} action={i.action_id ? byAction.get(i.action_id) : undefined} />
+              <div className="relative" data-incident={i.id}>
+                <IncidentCard incident={i} action={i.action_id ? byAction.get(i.action_id) : undefined} />
+                <AttentionRing on={fresh.has(i.id)} />
+              </div>
             </FeedItem>
           ))}
         </Feed>
@@ -336,12 +417,10 @@ export function IncidentCard({ incident: i, action }: { incident: Incident; acti
         <Claim who="Agent" tone="danger">{agentClaim(i, action)}</Claim>
         <Claim who="Real data" tone="success">{realFact(i)}</Claim>
       </div>
+      <StepTrail aria-label="What happened next" steps={trail(i.status)} />
       <div className="flex flex-wrap items-center gap-2">
         <Badge size="xs">{capabilityName(i.capability)}</Badge>
         <Badge size="xs">{shopName(i.merchant_id)}</Badge>
-        {i.status === 'awaiting_approval' && (
-          <Link href="/approvals"><Button intent="accentPrimary" size="sm" shape="pill" ai={{ label: 'Review the fix', effect: 'view' }}>Review fix</Button></Link>
-        )}
       </div>
     </PanelCard>
   );
@@ -360,12 +439,67 @@ export function Claim({ who, tone, children }: { who: string; tone: 'danger' | '
 export function PageWindow({ icon, title, trailing, width = 760, children }: { icon: ReactNode; title: string; trailing?: ReactNode; width?: number; children: ReactNode }) {
   return (
     <PageFrame>
-      <div className="absolute -inset-2">
+      <div className="absolute inset-0">
         <ScrollContainer framed elevated surface="tinted" radius="window" padding="md" className="h-full"
           header={<div className="mx-auto w-full" style={{ maxWidth: width }}><ColumnHead icon={icon} title={title} trailing={trailing} /></div>}>
           <div className="mx-auto flex w-full min-w-0 flex-col gap-2" style={{ maxWidth: width }}>{children}</div>
         </ScrollContainer>
       </div>
     </PageFrame>
+  );
+}
+
+/** What happened to one caught mistake, as a trail. */
+export function trail(status: Incident['status']): StepTrailStep[] {
+  switch (status) {
+    case 'self_corrected':
+      return [{ label: 'Stopped', state: 'done' }, { label: 'Fixed itself', state: 'done' }];
+    case 'open':
+      return [{ label: 'Stopped', state: 'done' }, { label: 'Fixing', state: 'active', tone: 'info' }];
+    case 'contained':
+    case 'awaiting_approval':
+      return [{ label: 'Stopped', state: 'done' }, { label: 'Paused', state: 'done' }, { label: 'Waiting for approval', state: 'active', tone: 'warning' }];
+    case 'fixed':
+      return [{ label: 'Stopped', state: 'done' }, { label: 'Paused', state: 'done' }, { label: 'Approved', state: 'done' }];
+    case 'rejected':
+      return [{ label: 'Stopped', state: 'done' }, { label: 'Paused', state: 'done' }, { label: 'Rejected', state: 'active', tone: 'danger' }];
+    default:
+      return [{ label: 'Stopped', state: 'done' }];
+  }
+}
+
+/** Ids that appeared since the first render, for a short while (a new catch gets noticed). */
+function useFreshIds(ids: string[]): Set<string> {
+  const seen = useRef<Set<string> | null>(null);
+  const [fresh, setFresh] = useState<Set<string>>(new Set());
+  const key = ids.join(',');
+  useEffect(() => {
+    if (seen.current === null) {
+      seen.current = new Set(ids);
+      return;
+    }
+    const added = ids.filter(id => !seen.current!.has(id));
+    added.forEach(id => seen.current!.add(id));
+    if (!added.length) return;
+     
+    setFresh(new Set(added));
+    const t = window.setTimeout(() => setFresh(new Set()), ATTENTION_PULSE.duration * 1000);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return fresh;
+}
+
+/** A ring that fades in and out around a card that just arrived (the card itself never moves for it). */
+function AttentionRing({ on }: { on: boolean }) {
+  const reduced = useReducedMotion() ?? false;
+  return (
+    <AnimatePresence>
+      {on && (
+        <motion.span aria-hidden className="pointer-events-none absolute -inset-1 rounded-[30px] border-2 border-[var(--ds-bg-states-error-solid-default)]"
+          initial={{ opacity: 0 }} animate={{ opacity: reduced ? 0.6 : [0, 1, 0.7] }} exit={{ opacity: 0, transition: { duration: DURATION.out } }}
+          transition={{ duration: ATTENTION_PULSE.duration / 2, ease: ATTENTION_PULSE.ease }} />
+      )}
+    </AnimatePresence>
   );
 }

@@ -37,6 +37,30 @@ export const SPRING = {
   indicator: { type: 'spring', stiffness: 520, damping: 38 },
 } as const;
 
+/**
+ * The Control Tower's mandate build (components/demo/MandateBuild): each phrase of the person's message
+ * lights up, a line travels to the mandate row it becomes, the row lands. `step` is the time per phrase,
+ * `draw` the line's travel, `lead` the pause before the first phrase, `stamp` the pause before "Signed".
+ * The demo asks the agent to wait for this (start_delay_ms), so keep MANDATE_BUILD_TOTAL_MS in step.
+ */
+export const MANDATE_BUILD = { lead: 0.8, step: 1.3, draw: 0.7, stamp: 0.6 } as const;
+export const MANDATE_BUILD_TOTAL_MS = Math.round((MANDATE_BUILD.lead + 6 * MANDATE_BUILD.step + MANDATE_BUILD.stamp) * 1000);
+/** A catch card flashing when the step it belongs to is stopped (Control Tower column). */
+export const ATTENTION_PULSE = { duration: 1.4, ease: 'easeOut' } as const;
+/** A step that is waiting on someone right now (StepTrail's active mark): a slow ring, only while it waits. */
+export const WAITING_PULSE = { duration: 1.2, repeat: Infinity, ease: 'easeOut' } as const;
+/**
+ * The presentation's pointer (components/demo/DemoPointer): `travel` to the button, `press` down and up,
+ * `linger` before it fades. `beat` is the pause before an automatic tap, so people see what is about to happen.
+ */
+export const DEMO_POINTER = { travel: 0.9, press: 0.16, linger: 0.7, beat: 1.6 } as const;
+/** Presentation pacing: how long a caption about a catch stays, and the pause after a chapter ends. */
+export const PRESENTATION = { caption: 5, outro: 4 } as const;
+/** A chapter of the presentation leaving and the next arriving (Live). */
+export const CHAPTER_SWAP = { out: 0.28, in: 0.4 } as const;
+/** The side navigation folding to its icon rail and back (SideNav). */
+export const SIDE_NAV = { expanded: 232, rail: 72 } as const;
+
 /** Short tweens for opacity and for every exit. */
 export const DURATION = { in: 0.18, out: 0.12, fade: 0.14 } as const;
 export const EASE_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
