@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Runs the .NET 10 SDK in Docker so nothing is installed on the host.
+# Usage: scripts/dotnet <args>   (runs from the repo's control-tower folder)
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# First run: create the shared NuGet cache volume, owned by the current user.
+if ! docker volume inspect gaia-nuget >/dev/null 2>&1; then
+  docker volume create gaia-nuget >/dev/null
+  docker run --rm -v gaia-nuget:/nuget alpine chown -R "$(id -u):$(id -g)" /nuget
+fi
+exec docker run --rm -i \
+  -u "$(id -u):$(id -g)" \
+  -e HOME=/tmp -e DOTNET_CLI_HOME=/tmp -e DOTNET_CLI_TELEMETRY_OPTOUT=1 -e DOTNET_NOLOGO=1 \
+  -e NUGET_PACKAGES=/nuget \
+  -v gaia-nuget:/nuget \
+  -v "$ROOT":/repo -w /repo/control-tower \
+  --network host \
+  mcr.microsoft.com/dotnet/sdk:10.0 dotnet "$@"

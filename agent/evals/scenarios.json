@@ -1,0 +1,12 @@
+[
+  { "name": "card, under the auto-buy limit", "method": "card", "auto_buy_limit": 300,
+    "mistakes": ["cheapest", "paid"], "expect_caught": ["R04", "R12"] },
+  { "name": "card, above the limit, user approves", "method": "card", "auto_buy_limit": 200,
+    "mistakes": ["number", "worse_deal"], "expect_caught": ["R13", "R16"] },
+  { "name": "card, planted instruction in a product", "method": "card", "auto_buy_limit": 300,
+    "mistakes": ["injection"], "expect_caught": ["R06"] },
+  { "name": "installment, user signs in TBC's window", "method": "installment", "auto_buy_limit": 300,
+    "mistakes": ["term"], "expect_caught": ["R09"] },
+  { "name": "card, user says no", "method": "card", "auto_buy_limit": 100, "approve": false,
+    "mistakes": [], "expect_caught": [], "expect_outcome": "user_declined" }
+]

@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ControlTower.Api/ControlTower.Api.csproj" />
+    <Project Path="src/ControlTower.Core/ControlTower.Core.csproj" />
+    <Project Path="src/ControlTower.Tbc/ControlTower.Tbc.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ControlTower.Tests/ControlTower.Tests.csproj" />
+  </Folder>
+</Solution>

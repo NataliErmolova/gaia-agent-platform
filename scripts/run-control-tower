@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Runs the Control Tower API on :5080 with the .NET 10 SDK in Docker (nothing installed on the host).
+# Extra settings: pass env vars, e.g.  Store=Postgres ConnectionStrings__Postgres=... scripts/run-control-tower
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# First run: create the shared NuGet cache volume, owned by the current user.
+if ! docker volume inspect gaia-nuget >/dev/null 2>&1; then
+  docker volume create gaia-nuget >/dev/null
+  docker run --rm -v gaia-nuget:/nuget alpine chown -R "$(id -u):$(id -g)" /nuget
+fi
+ENV_ARGS=()
+[[ -f "$ROOT/control-tower/.env" ]] && ENV_ARGS+=(--env-file "$ROOT/control-tower/.env")
+for v in Store ConnectionStrings__Postgres Gateways__Payments Gateways__Installments Flitt__MerchantId Flitt__SecretKey \
+         Tbc__ApiKey Tbc__ApiSecret Tbc__MerchantKey Cors__Origins Poller__IntervalSeconds; do
+  [[ -n "${!v:-}" ]] && ENV_ARGS+=(-e "$v=${!v}")
+done
+exec docker run --rm -i --name gaia-control-tower \
+  -u "$(id -u):$(id -g)" -e HOME=/tmp -e DOTNET_CLI_HOME=/tmp -e DOTNET_NOLOGO=1 -e NUGET_PACKAGES=/nuget \
+  "${ENV_ARGS[@]}" -v gaia-nuget:/nuget -v "$ROOT":/repo -w /repo/control-tower --network host \
+  mcr.microsoft.com/dotnet/sdk:10.0 dotnet run --project src/ControlTower.Api
