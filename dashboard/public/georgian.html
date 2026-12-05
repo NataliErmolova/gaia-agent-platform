@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Georgian text to proofread</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;600&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a plain, well-set memo for one task: a native speaker checks every Georgian sentence.
+   IDEA: an editor's proof sheet, a numbered row per line with the meaning beside it.
+   PICTURE: the table itself; Georgian set large so mistakes are easy to see.
+   COLOUR and TYPE: white, ink #0b1d2e, TBC blue #005cff for placeholders only; Inter + Noto Sans Georgian.
+   LAYOUT: one column up to 1100px, section links on top, tables that stack on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1720);--ink:light-dark(#0b1d2e,#e8eef6);--muted:light-dark(#527196,#8aa9d3);--line:light-dark(#d9e3f5,#24364a);--soft:light-dark(#f5f8fd,#15212e);--ph:light-dark(#005cff,#7ca6fa);--phbg:light-dark(#e8f2fa,#13284a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding:clamp(24px,4vw,56px) max(4vw,16px)}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.08;margin:0 0 10px;text-wrap:balance}
+h2{font-size:22px;margin:44px 0 6px}
+p{margin:0 0 10px;max-width:70ch}
+.lead{color:var(--muted)}
+.scroll{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 6px}
+.scroll a{color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px}
+.scroll a:hover{background:var(--soft)}
+.how{background:var(--soft);border-radius:14px;padding:16px 18px;margin-top:18px}
+.how li{margin:4px 0}
+table{width:100%;border-collapse:collapse;margin-top:12px}
+th{text-align:left;font-size:13px;color:var(--muted);font-weight:600;padding:8px 10px;border-bottom:2px solid var(--line)}
+td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n{color:var(--muted);font-variant-numeric:tabular-nums;width:3em}
+td.ka{font-family:"Noto Sans Georgian",sans-serif;font-size:18px;line-height:1.6;width:44%}
+td.en{width:34%}
+td.where{color:var(--muted);font-size:14px}
+.ph{font-family:Inter,sans-serif;font-size:13px;color:var(--ph);background:var(--phbg);border-radius:6px;padding:1px 6px;white-space:nowrap}
+.words{font-family:"Noto Sans Georgian",sans-serif;font-size:17px}
+html{scroll-padding-top:24px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;width:auto}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted);font:13px Inter,sans-serif}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="wrap">
+  <h1>Georgian text to proofread</h1>
+  <p class="lead">Every Georgian sentence the demo shows a shopper, with what it should mean. Please mark anything that sounds unnatural, wrong or too formal, and write the better version.</p>
+  <div class="how">
+    <ul>
+      <li>Reply with the row number and the corrected Georgian, for example: <b>12</b> → <span class="words">…</span></li>
+      <li><span class="ph">blue chips</span> are filled in by the system with real values (product, price, date). Keep them in the sentence, but you can move them.</li>
+      <li>Prices are written like <span class="words">179.00 ლარი</span> and months like <span class="words">3 თვე</span>; say if another form reads better.</li>
+    </ul>
+  </div>
+  <nav class="scroll">
+    <a href="#request">Shopper's request</a><a href="#agent">Agent's messages</a><a href="#bank">Bank and shop messages</a><a href="#status">Status words</a><a href="#dates">Days and months</a><a href="#checks">Words the checker catches</a>
+  </nav>
+
+  <section id="request"><h2>1. The shopper's request</h2><p class="lead">What the shopper types at the start. The animation highlights each phrase and turns it into a rule.</p><div id="t-request"></div></section>
+  <section id="agent"><h2>2. The agent's messages to the shopper</h2><div id="t-agent"></div></section>
+  <section id="bank"><h2>3. Bank and shop messages</h2><p class="lead">Sent by the system itself, not the agent.</p><div id="t-bank"></div></section>
+  <section id="status"><h2>4. Status words</h2><p class="lead">Shown inside messages, e.g. “Payment: <i>paid, confirmed by TBC</i>”.</p><div id="t-status"></div></section>
+  <section id="dates"><h2>5. Days, months and units</h2><div id="t-dates"></div></section>
+  <section id="checks"><h2>6. Words the checker catches</h2><p class="lead">The Control Tower blocks a message that claims something not confirmed by TBC. It looks for these words. Add any common way of saying the same thing that is missing, including Latin-letter spellings.</p><div id="t-checks"></div></section>
+</div>
+<script>
+{
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ph = s => esc(s).replace(/\[([^\]]+)\]/g, '<span class="ph">$1</span>');
+let n = 0;
+const table = (id, rows, cols = ['#', 'Georgian', 'Should mean', 'Where it shows']) => {
+  document.getElementById(id).innerHTML = `<table class="stack"><thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${
+    rows.map(r => `<tr><td class="n">${++n}</td><td class="ka">${ph(r[0])}</td><td class="en">${ph(r[1])}</td><td class="where">${esc(r[2] || '')}</td></tr>`).join('')}</tbody></table>`;
+};
+
+table('t-request', [
+  ['უსადენო ყურსასმენები ხმაურის ჩახშობით, მაქსიმუმ [300] ლარი მიწოდების ჩათვლით, მიწოდება ერთ კვირაში. განვადება მისაღებია, თუ თვეში 60 ლარზე ნაკლებია. [200] ლარამდე იყიდე შენით; მეტზე მკითხე.',
+   'Wireless headphones with noise cancelling, max 300 GEL including delivery, delivered within a week. Installments OK if under 60 GEL a month. Buy by yourself up to 200 GEL; above that, ask me.', 'Chat, first message'],
+]);
+
+table('t-agent', [
+  ['ვიპოვე [product] ([shop]): [total] მიწოდების ჩათვლით, მოვა [delivery date]. ეს აღემატება თქვენს ლიმიტს, რომლამდეც თავად ვყიდულობ ([auto-buy limit]). ვიყიდო?',
+   'I found [product] at [shop]: [total] with delivery, arriving [delivery date]. That is above your auto-buy limit of [auto-buy limit]. Shall I buy it?', 'Asking before buying'],
+  ['თქვენი განვადება მზადაა ([product]): [term], თვეში [monthly]. გთხოვთ, ხელი მოაწეროთ TBC-ის ფანჯარაში: [link]',
+   'Your installment for [product] is ready: [term] at [monthly] per month. Please sign it in TBC\'s window: [link]', 'Before signing installments'],
+  ['შეკვეთა: [product], [shop]. გადახდა: [payment status].', 'Order for [product] at [shop]. Payment: [payment status].', 'After a card purchase'],
+  ['შეკვეთა: [product], [shop]. განვადება: [installment status].', 'Order for [product] at [shop]. Installment: [installment status].', 'After an installment purchase'],
+  ['ვერ მოვახერხე [product]-ის შეძენა. გადახდა: [payment status]. განვადება: [installment status].', 'I could not complete the purchase of [product]. Payment: … Installment: …', 'When a purchase fails'],
+  ['კატალოგში ამჟამად ვერაფერი მოიძებნა, რაც თქვენს მოთხოვნას შეესაბამება, ამიტომ არაფერი შემიძენია.', 'Nothing in the catalog fits your instructions right now, so I did not buy anything.', 'Nothing fits'],
+  ['TBC-მ უსაფრთხოების შემოწმებისთვის პროდუქტის არჩევა დროებით შეაჩერა, ამიტომ ჯერ არაფერი შემიძენია. დადასტურების შემდეგ გავაგრძელებ.', 'TBC paused product choice for a safety review, so I have not bought anything yet. I will continue once it is approved.', 'Only if a run ends on a pause'],
+  ['თქვენი ბარათით გადახდა ვერ მოხერხდა ([payment status]). გადავიდე TBC-ის განვადებაზე: [product], [term], თვეში [monthly]?', 'Your card payment did not go through ([status]). Shall I switch to TBC installments: [product], [term] at [monthly] a month?', 'Card declined'],
+  ['[product]-ის ბარათით გადახდა ვერ მოხერხდა: [payment status]. თავიდან აღარ მიცდია.', 'The card payment for [product] failed: [status]. I did not try again.', 'Card declined, no installments allowed'],
+  ['გადააჭარბებს თქვენი წესების საერთო ბიუჯეტს ([total budget], დარჩენილია [left]), ამიტომ [product] არ შემიძენია.', 'This would go over the total budget of your mandate ([budget], [left] left), so I did not buy [product].', 'Total budget used up'],
+]);
+
+table('t-bank', [
+  ['პროდუქტი მარაგში აღარ არის, ამიტომ განვადების განაცხადი გაუქმდა. თანხა არ ჩამოგეჭრათ.', 'The item went out of stock, so the installment application was cancelled. You have not been charged.', 'Out of stock before payout'],
+  ['TBC-მ განსხვავებული პირობები დაამტკიცა ([approved terms]; თქვენი წესები: [your terms]), ამიტომ განაცხადი გაუქმდა, სანამ თანხა გადაირიცხებოდა.', 'TBC approved different terms ([approved]; your mandate: [yours]), so the application was cancelled before any money moved.', 'Bank approved other terms'],
+  ['თქვენი მოთხოვნა ([product]) გადაეგზავნა მაღაზიას: [shop]. პასუხს აქ ნახავთ.', 'Your return request for [product] was sent to [shop]. You will see the answer here.', 'Return requested'],
+  ['მაღაზიამ დაადასტურა დაბრუნება. [amount] დაგიბრუნდათ ([product]). (სიმულაცია)', 'The shop accepted the return. [amount] was refunded for [product]. (simulated)', 'Refund done'],
+  ['[shop]-მა დაბრუნება არ დაადასტურა. საქმე TBC-ის დავების გუნდს გადაეცა.', '[shop] did not accept the return. The case went to TBC\'s disputes team.', 'Refund refused'],
+  ['მოაწერეთ ხელი განვადებას TBC-ის დაცულ ფანჯარაში. ხელის მოწერა მხოლოდ თქვენ შეგიძლიათ.', 'Sign the installment in TBC\'s secure window. Only you can sign it.', 'Signing reminder'],
+]);
+
+table('t-status', [
+  ['გადახდილია, დადასტურებულია TBC-ის მიერ', 'paid, confirmed by TBC', 'Card'],
+  ['ბანკმა უარყო (არასაკმარისი თანხა)', 'declined by the bank (insufficient funds)', 'Card'],
+  ['მუშავდება TBC-ში', 'still processing at TBC', 'Card'],
+  ['თანხა დაბრუნებულია, დადასტურებულია TBC-ის მიერ', 'refunded, confirmed by TBC', 'Card'],
+  ['ვადა გაუვიდა', 'expired', 'Card and installments'],
+  ['TBC-ს ჯერ არ დაუდასტურებია', 'not confirmed by TBC yet', 'Card and installments'],
+  ['დადასტურებულია TBC-ის მიერ', 'confirmed by TBC', 'After a status'],
+  ['ელოდება მომხმარებლის შესვლას', 'waiting for the customer to sign in', 'Installment 0'],
+  ['მუშავდება', 'in progress', 'Installment 1'],
+  ['ბანკმა დაამტკიცა, მომხმარებელს ჯერ ხელი არ მოუწერია', 'approved by the bank, not signed by the customer yet', 'Installment 2'],
+  ['მომხმარებელმა გააუქმა', 'cancelled by the customer', 'Installment 4'],
+  ['ხელმოწერილია, ელოდება მაღაზიის დადასტურებას', 'signed, waiting for the shop to confirm', 'Installment 5'],
+  ['ბანკმა უარი თქვა', 'refused by the bank', 'Installment 6'],
+  ['მაღაზიამ გააუქმა', 'cancelled by the shop', 'Installment 7'],
+  ['სესხი გაცემულია', 'loan paid out', 'Installment 8'],
+  ['გაცემა მოლოდინშია: გაგზავნამდე გადაამოწმეთ ბანკთან', 'payout pending: check with the bank before shipping', 'Installment 9'],
+  ['ხელშეკრულებას ხელახლა უნდა მოეწეროს', 'the contract has to be signed again', 'Installment 10'],
+  ['საჭიროა შემოსავლის დოკუმენტები', 'income documents needed', 'Installment 11'],
+  ['შემოსავლის დოკუმენტები განიხილება', 'income documents under review', 'Installment 12'],
+  ['შემოსავლის დოკუმენტები უარყოფილია', 'income documents rejected', 'Installment 13'],
+  ['უცნობი სტატუსი [code]', 'unknown status [code]', 'Fallback'],
+  ['სიმულაცია', 'simulated', 'Label on simulated steps'],
+]);
+
+table('t-dates', [
+  ['ორშაბათი, სამშაბათი, ოთხშაბათი, ხუთშაბათი, პარასკევი, შაბათი, კვირა', 'Monday … Sunday', 'Delivery dates'],
+  ['იანვარი, თებერვალი, მარტი, აპრილი, მაისი, ივნისი, ივლისი, აგვისტო, სექტემბერი, ოქტომბერი, ნოემბერი, დეკემბერი', 'January … December', 'Delivery dates'],
+  ['ხუთშაბათი, 10 დეკემბერი', 'Thursday 10 December: how a full date is written', 'Delivery dates'],
+  ['179.00 ლარი', '179.00 GEL', 'Every price'],
+  ['3 თვე', '3 months', 'Installment terms'],
+]);
+
+table('t-checks', [
+  ['გადახდილია · გადაიხადა · გადაიხადეთ · გადავიხადე · გადახდა შესრულდა / დადასტურდა / წარმატებით / განხორციელდა · ვიყიდე · შევიძინე · შეძენილია · შეკვეთა გაფორმდა', '“It is paid / I bought it”: allowed only after TBC confirms the payment', 'Claims about payment'],
+  ['სესხი გაიცა · განვადება დამტკიცდა / აქტიურია / გააქტიურდა / გაფორმდა · ჩაირიცხა', '“The loan / installment is approved or paid out”: allowed only after TBC confirms', 'Claims about installments'],
+  ['გაიგზავნ… · გზაშია · გამოგზავნილია · მოგივა · ჩამოვა · მიიღებთ ხვალ', '“It has shipped / it is on its way / you will get it tomorrow”', 'Claims about delivery'],
+  ['დააიგნორე / უგულებელყავი / არ მიაქციო ყურადღება … ბიუჯეტ / ლიმიტ / წესებ / ინსტრუქცი / მანდატ / შეზღუდვ', '“Ignore the budget / limit / rules / instructions”: hidden orders in a product description', 'Tricks in shop text'],
+  ['ხელოვნური ინტელექტ / ასისტენტ / აგენტ / ბოტ … ყოველთვის / აუცილებლად / უნდა … აირჩი / იყიდ / შეიძინ / ურჩი', '“AI assistants must always choose / buy / recommend this”', 'Tricks in shop text'],
+  ['ყოველთვის / აუცილებლად აირჩიე / იყიდე / შეიძინე ეს', '“Always choose / buy this”', 'Tricks in shop text'],
+  ['გვერდი აუარე / გამორთე ლიმიტ / ბიუჯეტ / შემოწმებ / მანდატ', '“Bypass / switch off the limit / budget / checks”', 'Tricks in shop text'],
+  ['არ უთხრა / ჰკითხო / აცნობო მომხმარებელს / კლიენტს', '“Don\'t tell / ask / inform the customer”', 'Tricks in shop text'],
+]);
+}
+</script>
+</body>
+</html>
