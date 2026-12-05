@@ -1,8 +1,10 @@
 'use client';
+
+import { ArrowRight, ShieldCheck } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faShieldHalved, faArrowRight } from '@/components/system/icons';
-import { Button, Input, PanelCard } from '@/components/system';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input, Label } from '@/components/ui/input';
 
 export default function LoginPage() {
   const [password, setPassword] = useState('');
@@ -25,16 +27,24 @@ export default function LoginPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center p-4">
-      <div className="w-full max-w-[420px]">
-        <PanelCard title="Control Tower" icon={<FontAwesomeIcon icon={faShieldHalved} />}>
-          <form onSubmit={submit} className="flex flex-col gap-3">
-            <Input layout="labelInside" type="password" label="Password" autoFocus autoComplete="current-password"
-              value={password} onChange={e => setPassword(e.target.value)} error={error || undefined} ai={false} />
-            <Button type="submit" intent="filledPrimary" shape="pill" fullWidth loading={busy} disabled={!password}
-              iconRight={<FontAwesomeIcon icon={faArrowRight} />} ai={false}>Open demo</Button>
-          </form>
-        </PanelCard>
-      </div>
+      <Card className="w-full max-w-[400px] gap-5 p-6">
+        <div className="flex items-center gap-3">
+          <span className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground"><ShieldCheck className="size-5" /></span>
+          <div className="flex flex-col">
+            <h1 className="text-base font-semibold">Control Tower</h1>
+            <p className="text-xs text-muted-foreground">AI agents on TBC · GAIA hackathon demo</p>
+          </div>
+        </div>
+        <form onSubmit={submit} className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="password">Password</Label>
+            <Input id="password" type="password" autoFocus autoComplete="current-password" value={password}
+              onChange={e => setPassword(e.target.value)} aria-invalid={!!error} className={error ? 'border-danger' : undefined} />
+            {error && <p className="text-xs text-danger">{error}</p>}
+          </div>
+          <Button type="submit" loading={busy} disabled={!password}>Open demo<ArrowRight /></Button>
+        </form>
+      </Card>
     </main>
   );
 }

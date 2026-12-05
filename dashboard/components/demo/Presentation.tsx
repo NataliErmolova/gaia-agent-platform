@@ -1,26 +1,26 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  BarList, Button, IconDisc, Island, ListRow, PanelCard, ScrollContainer, StateBlock, StatStrip, Swap, Tabs, Tooltip, toast,
-  CHAPTER_SWAP, DEMO_POINTER, PRESENTATION, SPRING,
-} from '@/components/system';
-import {
-  faArrowsRotate, faBan, faCheck, faChevronLeft, faChevronRight, faPause, faPlay, faShieldHalved, faUserShield, faWandMagicSparkles, faHourglassHalf,
-} from '@/components/system/icons';
+import { Ban, Check, ChevronLeft, ChevronRight, Hourglass, Pause, Play, RotateCw, ShieldCheck, Sparkles, UserCheck } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { toast } from 'sonner';
+import { BarList, EmptyState, IconDisc, Panel, Stats } from '@/components/app/blocks';
+import { Button } from '@/components/ui/button';
+import { Card, CardHeader } from '@/components/ui/card';
+import { Segmented } from '@/components/ui/tabs';
+import { Tooltip } from '@/components/ui/tooltip';
 import { api, runner, type RunFull } from '@/lib/api';
-import { useRun } from '@/lib/useRun';
+import { cn } from '@/lib/cn';
+import { CHAPTER_SWAP, DEMO_POINTER, PRESENTATION, SPRING } from '@/lib/motion';
 import { usePoll } from '@/lib/usePoll';
+import { useRun } from '@/lib/useRun';
 import { agentClaim, realFact, ruleName, SPEEDS } from '@/lib/words';
-import { catches, isPause, isPaused, pendingFixes, PageFrame, RunView } from './RunView';
 import { useDemoPointer } from './DemoPointer';
 import { START_DELAY_MS } from './Manual';
+import { catches, isPause, isPaused, pendingFixes, RunView } from './RunView';
 import { useHeaderTools } from './Shell';
 
 const OPERATOR = 'Demo operator';
-const fa = (i: Parameters<typeof FontAwesomeIcon>[0]['icon']) => <FontAwesomeIcon icon={i} />;
 
 interface Chapter {
   title: string;
@@ -139,7 +139,7 @@ export function Presentation({ modeSwitch, onExit }: { modeSwitch: ReactNode; on
       setRunId(r.run_id);
       say({ text: 'Your words become a signed mandate', tone: 'neutral' }, START_DELAY_MS / 1000);
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'The run didn’t start');
+      toast.error(e instanceof Error ? e.message : 'The run didn’t start');
     }
   }, [clearTimers, clearPauses, say, speed]);
 
@@ -214,84 +214,76 @@ export function Presentation({ modeSwitch, onExit }: { modeSwitch: ReactNode; on
     });
   }, [clearTimers]);
 
-  // While it plays, the caption bar carries everything (Try it yourself included); the header stays empty.
-  const tools = useMemo(() => (phase === 'intro' ? <div className="flex items-center gap-2">{modeSwitch}</div> : null), [modeSwitch, phase]);
+  // While it plays, the caption bar carries everything; the header only shows the mode switch on the intro.
+  const tools = useMemo(() => (phase === 'intro' ? modeSwitch : null), [modeSwitch, phase]);
   useHeaderTools(tools);
 
-  // What the caption says: the latest beat, else what the agent is doing now.
   const chapter = CHAPTERS[idx];
   const line: Beat = beat ?? (state?.step ? { text: state.step, tone: 'neutral' } : { text: built ? 'Working…' : 'Your words become a signed mandate', tone: 'neutral' });
 
   if (phase === 'intro') {
     return (
-      <PageFrame>
-        <div className="flex h-full items-center justify-center overflow-auto">
-          <div className="w-full max-w-[520px]">
-            <PanelCard title="Control Tower demo" icon={fa(faShieldHalved)} size="md">
-              <div className="flex min-w-0 flex-col gap-1">
-                {CHAPTERS.map((c, i) => (
-                  <ListRow key={c.title} density="compact" leading={<IconDisc size={32} icon={<span className="ds-text-p-sm font-semibold tabular-nums">{i + 1}</span>} />} title={c.title} />
-                ))}
-              </div>
-              <Tabs variant="segmented" size="sm" shape="pill" fullWidth aria-label="Speed" value={speed} onValueChange={setSpeed}
-                items={SPEEDS.map(s => ({ value: s.value, label: s.label }))} />
-              <Button intent="filledPrimary" size="xl" shape="pill" fullWidth iconLeft={fa(faPlay)} onClick={play} ai={{ label: 'Play the demo', effect: 'commit' }}>
-                Play demo
-              </Button>
-              <Button intent="link" onClick={onExit} ai={{ label: 'Try it yourself', effect: 'view' }}>Try it yourself</Button>
-            </PanelCard>
-          </div>
-        </div>
-      </PageFrame>
+      <div className="absolute inset-0 flex items-center justify-center overflow-auto p-2">
+        <Card className="w-full max-w-[520px] gap-4 p-5">
+          <CardHeader icon={<ShieldCheck />} title="Control Tower demo" />
+          <p className="text-sm text-muted-foreground">
+            An AI agent buys headphones for a TBC customer. Every step it takes is checked against real data before it reaches the bank or the customer.
+          </p>
+          <ol className="flex min-w-0 flex-col gap-1">
+            {CHAPTERS.map((c, i) => (
+              <li key={c.title} className="flex items-center gap-3 rounded-xl px-2 py-1.5">
+                <IconDisc icon={<span className="text-sm font-semibold tabular-nums">{i + 1}</span>} tone={i === 0 ? 'info' : 'neutral'} />
+                <span className="text-sm font-medium">{c.title}</span>
+              </li>
+            ))}
+          </ol>
+          <Segmented label="Speed" value={speed} onChange={setSpeed} items={SPEEDS.map(s => ({ value: s.value, label: s.label }))} />
+          <Button size="lg" onClick={play}><Play />Play demo</Button>
+          <Button variant="link" onClick={onExit}>Try it yourself</Button>
+        </Card>
+      </div>
     );
   }
 
+  const toneText = { danger: 'font-semibold text-danger', warning: 'font-semibold text-warning', success: 'font-semibold text-success', neutral: 'text-muted-foreground' }[line.tone];
   return (
     <div className="absolute inset-0 flex flex-col gap-4">
-      <Island size="auto" pad="xs" className="flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-1 sm-layout:flex-nowrap">
-        <div className="hidden shrink-0 items-center gap-1.5 pl-3 sm-layout:flex" role="tablist" aria-label="Chapters">
+      <div className="flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border bg-card p-1.5 shadow-card md:flex-nowrap">
+        <div className="hidden shrink-0 items-center gap-1.5 pl-3 md:flex" role="tablist" aria-label="Chapters">
           {[...CHAPTERS.map(c => c.title), 'Summary'].map((t, i) => {
             const on = phase === 'summary' ? i === CHAPTERS.length : i === idx;
             const past = phase === 'summary' || i < idx;
             return (
               <Tooltip key={t} content={`${i + 1}. ${t}`}>
-                <button type="button" role="tab" aria-selected={on} aria-label={t} onClick={() => void go(i)}
-                  className="flex h-8 items-center justify-center focus-visible:outline-none">
+                <button type="button" role="tab" aria-selected={on} aria-label={t} onClick={() => void go(i)} className="flex h-8 items-center justify-center focus-visible:outline-none">
                   <motion.span layout transition={reduced ? { duration: 0 } : SPRING.snappy}
-                    className={on ? 'h-2 w-6 rounded-full bg-[var(--ds-bg-states-indigo-solid-default)]' : past ? 'size-2 rounded-full bg-[var(--ds-text-default-tertiary)]' : 'size-2 rounded-full bg-[var(--ds-bg-states-gray-accent-hover,var(--ds-bg-states-gray-accent-default))]'} />
+                    className={cn('rounded-full', on ? 'h-2 w-6 bg-primary' : past ? 'size-2 bg-muted-foreground' : 'size-2 bg-border')} />
                 </button>
               </Tooltip>
             );
           })}
         </div>
-        <div className="order-last flex min-w-0 basis-full flex-col px-3 pb-1 sm-layout:order-none sm-layout:basis-auto sm-layout:flex-1 sm-layout:px-0 sm-layout:py-1">
-          <Swap id={phase === 'summary' ? 'summary' : `c${idx}`} className="ds-text-p-sm block truncate font-semibold text-text-primary">
+        <div className="order-last flex min-w-0 basis-full flex-col px-3 pb-1 md:order-none md:basis-auto md:flex-1 md:px-0 md:py-1">
+          <Swap id={phase === 'summary' ? 'summary' : `c${idx}`} className="block truncate text-sm font-semibold">
             {phase === 'summary' ? 'What the Control Tower did' : `${idx + 1} of ${CHAPTERS.length} · ${chapter.title}`}
           </Swap>
           {phase === 'playing' && (
-            <Swap id={line.text} className="block min-w-0">
-              <span title={line.text} className={
-                'ds-text-p-xs block truncate ' + (line.tone === 'danger' ? 'font-semibold text-[var(--ds-text-error-primary,var(--ds-bg-states-error-solid-default))]'
-                  : line.tone === 'warning' ? 'font-semibold text-[var(--ds-text-warning-primary,var(--ds-bg-states-warning-solid-default))]'
-                    : line.tone === 'success' ? 'font-semibold text-[var(--ds-text-success-primary,var(--ds-bg-states-success-solid-default))]' : 'text-text-secondary')}>
-                {paused ? 'Paused' : line.text}
-              </span>
+            <Swap id={paused ? 'paused' : line.text} className="block min-w-0">
+              <span title={line.text} className={cn('block truncate text-xs', toneText)}>{paused ? 'Paused' : line.text}</span>
             </Swap>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-1 max-sm-layout:w-full max-sm-layout:justify-between">
-          <Button intent="surface" size="sm" shape="pill" icon={fa(faChevronLeft)} aria-label="Previous chapter" title="Previous chapter"
-            disabled={phase === 'playing' && idx === 0} onClick={() => void go(phase === 'summary' ? CHAPTERS.length - 1 : idx - 1)} ai={{ label: 'Previous chapter', effect: 'view' }} />
+        <div className="flex shrink-0 items-center gap-1 max-md:w-full max-md:justify-between">
+          <Button variant="ghost" size="icon" aria-label="Previous chapter" title="Previous chapter" disabled={phase === 'playing' && idx === 0}
+            onClick={() => void go(phase === 'summary' ? CHAPTERS.length - 1 : idx - 1)}><ChevronLeft /></Button>
           {phase === 'playing' && (
-            <Button intent="surface" size="sm" shape="pill" icon={fa(paused ? faPlay : faPause)} aria-label={paused ? 'Resume' : 'Pause'} title={paused ? 'Resume' : 'Pause'}
-              onClick={togglePause} ai={{ label: paused ? 'Resume' : 'Pause', effect: 'update' }} />
+            <Button variant="ghost" size="icon" aria-label={paused ? 'Resume' : 'Pause'} title={paused ? 'Resume' : 'Pause'} onClick={togglePause}>{paused ? <Play /> : <Pause />}</Button>
           )}
-          <Button intent="surface" size="sm" shape="pill" icon={fa(faChevronRight)} aria-label="Next chapter" title="Next chapter"
-            disabled={phase === 'summary'} onClick={() => void go(idx + 1)} ai={{ label: 'Next chapter', effect: 'view' }} />
-          <Button intent="surface" size="sm" shape="pill" icon={fa(faArrowsRotate)} aria-label="Restart" title="Restart" onClick={play} ai={{ label: 'Restart', effect: 'update' }} />
-          <Button intent="white" size="sm" shape="pill" onClick={onExit} ai={{ label: 'Exit to manual', effect: 'view' }}>Try it yourself</Button>
+          <Button variant="ghost" size="icon" aria-label="Next chapter" title="Next chapter" disabled={phase === 'summary'} onClick={() => void go(idx + 1)}><ChevronRight /></Button>
+          <Button variant="ghost" size="icon" aria-label="Restart" title="Restart" onClick={play}><RotateCw /></Button>
+          <Button variant="outline" size="sm" onClick={onExit}>Try it yourself</Button>
         </div>
-      </Island>
+      </div>
       <div className="relative min-h-0 flex-1">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div key={phase === 'summary' ? 'summary' : `c${idx}-${runId ?? 'wait'}`} className="absolute inset-0"
@@ -301,7 +293,7 @@ export function Presentation({ modeSwitch, onExit }: { modeSwitch: ReactNode; on
               <Summary results={summary.results} byPeople={summary.byPeople} onReplay={play} onExit={onExit} />
             ) : (
               <RunView data={runId ? data : null} runner={state} breakers={breakers.data ?? []} animateMandate onMandateDone={() => setBuilt(true)}
-                setup={<StateBlock kind="loading" frame="surface" icon={fa(faHourglassHalf)} title="Starting" description={chapter.title} />}
+                setup={<EmptyState kind="loading" icon={<Hourglass />} title="Starting" description={chapter.title} />}
                 onApprove={approve => void api.userApproval(runId!, approve)}
                 onSign={() => {
                   const s = data?.run.session_id ?? data?.application_views?.[0]?.session_id;
@@ -317,6 +309,17 @@ export function Presentation({ modeSwitch, onExit }: { modeSwitch: ReactNode; on
   );
 }
 
+/** Text that cross-fades when its id changes. */
+function Swap({ id, className, children }: { id: string; className?: string; children: ReactNode }) {
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.span key={id} className={className} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.16 }}>
+        {children}
+      </motion.span>
+    </AnimatePresence>
+  );
+}
+
 function Summary({ results, byPeople, onReplay, onExit }: { results: (RunFull | null)[]; byPeople: number; onReplay: () => void; onExit: () => void }) {
   const runs = results.filter((r): r is RunFull => !!r);
   const checked = runs.reduce((n, r) => n + r.actions.length, 0);
@@ -324,29 +327,28 @@ function Summary({ results, byPeople, onReplay, onExit }: { results: (RunFull | 
   const fixedItself = runs.reduce((n, r) => n + new Set(catches(r).filter(i => i.status === 'self_corrected').map(i => i.action_id)).size, 0);
   const bought = runs.filter(r => r.payment_views?.[0]?.verified || r.application_views?.some(a => /disburs/i.test(a.words ?? ''))).length;
   return (
-    <PageFrame>
-      <ScrollContainer framed elevated surface="tinted" radius="window" padding="md" className="h-full">
-        <div className="mx-auto flex w-full max-w-[760px] flex-col gap-2">
-          <StatStrip items={[
-            { label: 'Checked', value: checked, icon: fa(faShieldHalved) },
-            { label: 'Stopped', value: stopped, icon: fa(faBan), tone: 'danger' },
-            { label: 'Self-fixed', value: fixedItself, icon: fa(faWandMagicSparkles), tone: 'success' },
-            { label: 'By people', value: byPeople, icon: fa(faUserShield) },
-            { label: 'Bought', value: `${bought} of ${CHAPTERS.length}`, icon: fa(faCheck), tone: 'success' },
-          ]} />
-          <PanelCard title="Stopped in each story" icon={fa(faBan)} size="sm">
-            <BarList label="Stopped actions per chapter" items={CHAPTERS.map((c, i) => {
-              const r = results[i];
-              const n = r ? r.actions.filter(a => !a.allowed && !isPause(a)).length : 0;
-              return { key: c.title, label: `${i + 1}. ${c.title}`, value: n, display: r ? String(n) : '—' };
-            })} />
-          </PanelCard>
-          <div className="flex flex-wrap justify-center gap-2 py-2">
-            <Button intent="filledPrimary" shape="pill" iconLeft={fa(faArrowsRotate)} onClick={onReplay} ai={{ label: 'Play again', effect: 'commit' }}>Play again</Button>
-            <Button intent="white" shape="pill" onClick={onExit} ai={{ label: 'Try it yourself', effect: 'view' }}>Try it yourself</Button>
-          </div>
+    <Panel icon={<ShieldCheck />} title="Summary">
+      <div className="mx-auto flex w-full max-w-[760px] flex-col gap-3">
+        <Stats items={[
+          { label: 'Checked', value: checked, icon: <ShieldCheck /> },
+          { label: 'Stopped', value: stopped, icon: <Ban />, tone: 'danger' },
+          { label: 'Self-fixed', value: fixedItself, icon: <Sparkles />, tone: 'success' },
+          { label: 'By people', value: byPeople, icon: <UserCheck /> },
+          { label: 'Bought', value: `${bought} of ${CHAPTERS.length}`, icon: <Check />, tone: 'success' },
+        ]} />
+        <Card>
+          <CardHeader icon={<Ban />} title="Stopped in each story" />
+          <BarList label="Stopped actions per chapter" items={CHAPTERS.map((c, i) => {
+            const r = results[i];
+            const n = r ? r.actions.filter(a => !a.allowed && !isPause(a)).length : 0;
+            return { key: c.title, label: `${i + 1}. ${c.title}`, value: n, display: r ? String(n) : '—', tone: 'danger' as const };
+          })} />
+        </Card>
+        <div className="flex flex-wrap justify-center gap-2 py-2">
+          <Button onClick={onReplay}><RotateCw />Play again</Button>
+          <Button variant="outline" onClick={onExit}>Try it yourself</Button>
         </div>
-      </ScrollContainer>
-    </PageFrame>
+      </div>
+    </Panel>
   );
 }

@@ -1,14 +1,13 @@
 'use client';
 
-import { use, useCallback } from 'react';
+import { ShoppingCart } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { StateBlock } from '@/components/system';
-import { faChevronLeft } from '@/components/system/icons';
+import { use, useCallback } from 'react';
+import { EmptyState, PageWindow } from '@/components/app/blocks';
+import { RunView } from '@/components/demo/RunView';
+import { useHeaderBack } from '@/components/demo/Shell';
 import { api, runner } from '@/lib/api';
 import { usePoll } from '@/lib/usePoll';
-import { PageWindow, RunView } from '@/components/demo/RunView';
-import { useHeaderBack } from '@/components/demo/Shell';
 
 export default function PurchasePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -19,7 +18,7 @@ export default function PurchasePage({ params }: { params: Promise<{ id: string 
   useHeaderBack(back);
 
   if (data.error && !data.data) {
-    return <PageWindow icon={<FontAwesomeIcon icon={faChevronLeft} />} title="Purchase"><StateBlock kind="error" frame="surface" title="This run didn’t load" onRetry={() => void data.reload()} /></PageWindow>;
+    return <PageWindow icon={<ShoppingCart />} title="Purchase"><EmptyState kind="error" title="This run didn’t load" onRetry={() => void data.reload()} /></PageWindow>;
   }
   return <RunView data={data.data} runner={state.data} />;
 }

@@ -1,9 +1,9 @@
 'use client';
 
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useCallback, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { DEMO_POINTER, DURATION, SPRING } from '@/components/system';
+import { DEMO_POINTER, DURATION, SPRING } from '@/lib/motion';
 
 /*
   The presentation's hand: a pointer that travels to a button, presses it and fades. The tap calls the
@@ -63,11 +63,11 @@ export function useDemoPointer() {
         <motion.div key="pointer" aria-hidden className="pointer-events-none fixed left-0 top-0 z-[2147483000]"
           initial={{ opacity: 0, x: pos.x, y: pos.y }} animate={{ opacity: 1, x: pos.x, y: pos.y }} exit={{ opacity: 0, transition: { duration: DURATION.out } }}
           transition={{ x: reduced ? { duration: 0 } : SPRING.smooth, y: reduced ? { duration: 0 } : SPRING.smooth, opacity: { duration: DURATION.in } }}>
-          <motion.span className="absolute -left-5 -top-5 size-10 rounded-full bg-[var(--ds-bg-states-indigo-solid-default)]"
+          <motion.span className="absolute -left-5 -top-5 size-10 rounded-full bg-accent"
             initial={false} animate={{ scale: pressing ? 1.3 : 0.6, opacity: pressing ? 0.35 : 0 }} transition={SPRING.snappy} />
           <motion.svg width="28" height="28" viewBox="0 0 24 24" className="relative -translate-x-1 -translate-y-1 drop-shadow-md"
             initial={false} animate={{ scale: pressing ? 0.86 : 1 }} transition={SPRING.snappy} style={{ transformOrigin: '4px 4px' }}>
-            <path d="M4 2.5 19.5 11l-6.6 1.6-3 6.4L4 2.5Z" fill="var(--ds-text-default-primary)" stroke="var(--ds-bg-surface-white-solid, white)" strokeWidth="1.6" strokeLinejoin="round" />
+            <path d="M4 2.5 19.5 11l-6.6 1.6-3 6.4L4 2.5Z" fill="rgb(var(--foreground))" stroke="rgb(var(--card))" strokeWidth="1.6" strokeLinejoin="round" />
           </motion.svg>
         </motion.div>
       )}

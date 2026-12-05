@@ -1,16 +1,17 @@
 'use client';
 
+import { Ban, Info, Scale, ShieldCheck, Sparkles } from 'lucide-react';
 import { useMemo } from 'react';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { Badge, Help, ListRow, PanelCard, SkeletonRow, StateBlock, StatStrip, StatusPill } from '@/components/system';
-import { faScaleBalanced, faShieldHalved, faWandMagicSparkles, faBan } from '@/components/system/icons';
+import { EmptyState, PageWindow, Row, Stats } from '@/components/app/blocks';
+import { Badge, StatusPill, type Tone } from '@/components/ui/badge';
+import { Card, CardHeader } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Tooltip } from '@/components/ui/tooltip';
 import { api, type RuleInfo } from '@/lib/api';
 import { usePoll } from '@/lib/usePoll';
 import { ruleName, shopName } from '@/lib/words';
-import { PageWindow } from '@/components/demo/RunView';
 
-const fa = (i: Parameters<typeof FontAwesomeIcon>[0]['icon']) => <FontAwesomeIcon icon={i} />;
-const STATUS: Record<string, { label: string; tone: 'success' | 'warning' | 'neutral' | 'danger' }> = {
+const STATUS: Record<string, { label: string; tone: Tone }> = {
   active: { label: 'On', tone: 'success' },
   proposed: { label: 'Waiting approval', tone: 'warning' },
   disabled: { label: 'Off', tone: 'neutral' },
@@ -29,35 +30,34 @@ export default function RulesPage() {
     const s = STATUS[r.status ?? 'active'] ?? { label: r.status ?? '', tone: 'neutral' as const };
     const n = fired.get(r.id) ?? 0;
     return (
-      <ListRow key={r.id} density="compact"
-        leading={<Badge size="sm" className="w-12 justify-center">{r.id}</Badge>}
-        title={ruleName(r.name)}
+      <Row key={r.id} leading={<Badge className="w-12 justify-center">{r.id}</Badge>} title={ruleName(r.name)}
         meta={r.merchant_scope ? <Badge size="xs">{shopName(r.merchant_scope)}</Badge> : undefined}
-        trailing={<span className="flex items-center gap-2">
-          {n > 0 && <Badge size="xs" tone="danger" iconLeft={fa(faBan)}>{n}</Badge>}
+        trailing={<>
+          {n > 0 && <Badge size="xs" tone="danger"><Ban />{n}</Badge>}
           {r.status && r.status !== 'active' && <StatusPill tone={s.tone}>{s.label}</StatusPill>}
-          {r.description && <Help side="left">{r.description}</Help>}
-        </span>} />
+          {r.description && <Tooltip content={r.description} side="left"><button type="button" aria-label={`About ${r.id}`} className="text-muted-foreground hover:text-foreground"><Info className="size-4" /></button></Tooltip>}
+        </>} />
     );
   };
+  const skeleton = <div className="flex flex-col gap-2"><Skeleton className="h-9" /><Skeleton className="h-9" /><Skeleton className="h-9" /></div>;
 
   return (
-    <PageWindow icon={fa(faScaleBalanced)} title="Rules" width={820} trailing={<Badge size="sm">Plain code · no AI judge</Badge>}>
-      <StatStrip items={[
-        { label: 'Built in', value: builtIn.length, icon: fa(faShieldHalved), loading: rules.loading },
-        { label: 'Added by fixes', value: added.length, icon: fa(faWandMagicSparkles), loading: rules.loading },
-        { label: 'Times they stopped a mistake', value: metrics.data?.blocked ?? 0, icon: fa(faBan), tone: 'danger', loading: metrics.loading },
+    <PageWindow icon={<Scale />} title="Rules" width={820} trailing={<Badge>Plain code · no AI judge</Badge>}>
+      <Stats items={[
+        { label: 'Built in', value: builtIn.length, icon: <ShieldCheck />, loading: rules.loading },
+        { label: 'Added by fixes', value: added.length, icon: <Sparkles />, loading: rules.loading },
+        { label: 'Times they stopped a mistake', value: metrics.data?.blocked ?? 0, icon: <Ban />, tone: 'danger', loading: metrics.loading },
       ]} />
-      {rules.error && !rules.data ? <StateBlock kind="error" frame="surface" onRetry={() => void rules.reload()} /> : (
+      {rules.error && !rules.data ? <EmptyState kind="error" onRetry={() => void rules.reload()} /> : (
         <>
-          <PanelCard size="sm" title="Built in" icon={fa(faShieldHalved)} count={builtIn.length}>
-            <div className="flex flex-col gap-1">{rules.loading ? <><SkeletonRow /><SkeletonRow /><SkeletonRow /></> : builtIn.map(row)}</div>
-          </PanelCard>
-          <PanelCard size="sm" title="Added by fixes" icon={fa(faWandMagicSparkles)} count={added.length}>
-            {added.length === 0 && !rules.loading ? <StateBlock kind="empty" size="line" title="None yet" description="Approved fixes add rules here" /> : (
-              <div className="flex flex-col gap-1">{added.map(row)}</div>
-            )}
-          </PanelCard>
+          <Card className="gap-2">
+            <CardHeader icon={<ShieldCheck />} title="Built in" count={builtIn.length} />
+            {rules.loading ? skeleton : <div className="flex flex-col">{builtIn.map(row)}</div>}
+          </Card>
+          <Card className="gap-2">
+            <CardHeader icon={<Sparkles />} title="Added by fixes" count={added.length} />
+            {added.length === 0 && !rules.loading ? <EmptyState compact title="None yet" description="Approved fixes add rules here" /> : <div className="flex flex-col">{added.map(row)}</div>}
+          </Card>
         </>
       )}
     </PageWindow>

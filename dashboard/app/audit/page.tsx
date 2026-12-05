@@ -1,15 +1,19 @@
 'use client';
 
+import { Fingerprint, Link2, Lock, RotateCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { Badge, Button, PanelCard, SkeletonRow, StateBlock, StatStrip, StatusPill, Timeline, toast, type TimelineGroup, type TimelineTone } from '@/components/system';
-import { faFingerprint, faLink, faLock, faRotateRight } from '@/components/system/icons';
+import { toast } from 'sonner';
+import { EmptyState, PageWindow, Stats } from '@/components/app/blocks';
+import { Badge, StatusPill } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardHeader } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { api, type AuditEntry } from '@/lib/api';
+import { cn } from '@/lib/cn';
 import { usePoll } from '@/lib/usePoll';
 import { capabilityName, day, shopName, time } from '@/lib/words';
-import { PageWindow } from '@/components/demo/RunView';
 
-const fa = (i: Parameters<typeof FontAwesomeIcon>[0]['icon']) => <FontAwesomeIcon icon={i} />;
+type Tone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger';
 
 const TOOL: Record<string, string> = {
   search_offers: 'Agent searched the shops',
@@ -25,7 +29,7 @@ const TOOL: Record<string, string> = {
   get_context: 'Agent read the purchase',
 };
 
-function words(e: AuditEntry): { title: string; tone: TimelineTone } {
+function words(e: AuditEntry): { title: string; tone: Tone } {
   const p = (e.payload ?? {}) as Record<string, unknown>;
   const who = e.actor.replace(/^human:/, '');
   switch (e.kind) {
@@ -53,13 +57,17 @@ function words(e: AuditEntry): { title: string; tone: TimelineTone } {
   }
 }
 
+const DOT: Record<Tone, string> = { neutral: 'bg-muted-foreground/50', primary: 'bg-primary', success: 'bg-success', warning: 'bg-warning', danger: 'bg-danger' };
+
+interface Group { key: string; title: string; items: { seq: number; title: string; tone: Tone; at: string; hash: string }[] }
+
 export default function AuditPage() {
   const log = usePoll(() => api.audit({ limit: 300 }), 5000);
   const [check, setCheck] = useState<{ intact: boolean; entries: number } | null>(null);
   const [checking, setChecking] = useState(false);
 
-  const groups = useMemo<TimelineGroup[]>(() => {
-    const out: TimelineGroup[] = [];
+  const groups = useMemo<Group[]>(() => {
+    const out: Group[] = [];
     for (const e of log.data ?? []) {
       // Consecutive entries of one purchase share a group, so the log stays in time order.
       const key = e.run_id ?? 'system';
@@ -69,10 +77,7 @@ export default function AuditPage() {
         out.push(g);
       }
       const w = words(e);
-      g.items.push({
-        key: String(e.seq), tone: w.tone, title: w.title, time: time(e.at),
-        body: <span className="ds-text-p-xs font-mono text-text-tertiary">#{e.seq} · {e.hash.slice(0, 12)}…</span>,
-      });
+      g.items.push({ seq: e.seq, title: w.title, tone: w.tone, at: e.at, hash: e.hash });
     }
     return out;
   }, [log.data]);
@@ -82,34 +87,50 @@ export default function AuditPage() {
     try {
       const r = await api.verifyAudit();
       setCheck(r);
-      toast(r.intact ? 'Every entry matches its hash' : `Broken at entry ${r.broken_at}`);
+      if (r.intact) toast.success('Every entry matches its hash');
+      else toast.error(`Broken at entry ${r.broken_at}`);
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'The check didn’t run');
+      toast.error(e instanceof Error ? e.message : 'The check didn’t run');
     } finally {
       setChecking(false);
     }
   };
 
   return (
-    <PageWindow icon={fa(faFingerprint)} title="Audit log" width={820}
-      trailing={check ? <StatusPill tone={check.intact ? 'success' : 'danger'}>{check.intact ? 'Chain intact' : 'Chain broken'}</StatusPill> : <Badge size="sm">Append only</Badge>}>
-      <PanelCard size="sm" title="Tamper check" icon={fa(faLock)}
-        actions={<Button intent="filledPrimary" size="sm" shape="pill" iconLeft={fa(faRotateRight)} loading={checking} onClick={() => void verify()} ai={{ label: 'Verify the chain', effect: 'view' }}>Verify</Button>}>
-        <StatStrip items={[
-          { label: 'Entries', value: check?.entries ?? log.data?.length ?? 0, icon: fa(faFingerprint), loading: log.loading },
-          { label: 'Each linked to the last', value: 'SHA-256', icon: fa(faLink) },
+    <PageWindow icon={<Fingerprint />} title="Audit log" width={820}
+      trailing={check ? <StatusPill tone={check.intact ? 'success' : 'danger'}>{check.intact ? 'Chain intact' : 'Chain broken'}</StatusPill> : <Badge>Append only</Badge>}>
+      <Card>
+        <CardHeader icon={<Lock />} title="Tamper check" actions={<Button size="sm" loading={checking} onClick={() => void verify()}><RotateCw />Verify</Button>} />
+        <Stats items={[
+          { label: 'Entries', value: check?.entries ?? log.data?.length ?? 0, icon: <Fingerprint />, loading: log.loading },
+          { label: 'Each linked to the last', value: 'SHA-256', icon: <Link2 /> },
           { label: 'Chain', value: check ? (check.intact ? 'Intact' : 'Broken') : 'Not checked', tone: check ? (check.intact ? 'success' : 'danger') : 'neutral' },
         ]} />
-      </PanelCard>
-      {log.loading ? (
-        <PanelCard size="sm"><SkeletonRow /><SkeletonRow /><SkeletonRow /></PanelCard>
-      ) : log.error ? (
-        <StateBlock kind="error" frame="surface" onRetry={() => void log.reload()} />
-      ) : groups.length === 0 ? (
-        <StateBlock kind="empty" frame="surface" title="Nothing logged yet" />
-      ) : (
-        <PanelCard size="sm"><Timeline groups={groups} label="Audit log" /></PanelCard>
-      )}
+      </Card>
+      {log.loading ? <Skeleton className="h-64 w-full rounded-2xl" />
+        : log.error ? <EmptyState kind="error" onRetry={() => void log.reload()} />
+          : groups.length === 0 ? <EmptyState title="Nothing logged yet" />
+            : (
+              <Card className="gap-4">
+                {groups.map(g => (
+                  <section key={g.key} className="flex min-w-0 flex-col gap-1">
+                    <h3 className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g.title}</h3>
+                    <ol className="relative ml-2 flex flex-col border-l pl-4">
+                      {g.items.map(i => (
+                        <li key={i.seq} className="relative flex min-w-0 items-start justify-between gap-3 py-1.5">
+                          <span className={cn('absolute -left-[21px] top-3 size-2.5 rounded-full ring-4 ring-card', DOT[i.tone])} />
+                          <span className="flex min-w-0 flex-col">
+                            <span className={cn('text-sm', i.tone === 'danger' && 'font-medium text-danger')}>{i.title}</span>
+                            <span className="font-mono text-[11px] text-muted-foreground">#{i.seq} · {i.hash.slice(0, 12)}…</span>
+                          </span>
+                          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{time(i.at)}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  </section>
+                ))}
+              </Card>
+            )}
     </PageWindow>
   );
 }

@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from 'next';
-import { firaGO } from './fonts';
+import { Inter, Noto_Sans_Georgian } from 'next/font/google';
 import './globals.css';
-import './brand.css';
 import { ShellGate } from '@/components/demo/ShellGate';
+
+const sans = Inter({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
+const georgian = Noto_Sans_Georgian({ subsets: ['georgian'], variable: '--font-georgian', display: 'swap' });
 
 export const metadata: Metadata = {
   title: 'Control Tower · AI agents on TBC',
@@ -16,11 +18,11 @@ const themeScript = `(function(){try{var t=localStorage.getItem('ct-theme');if(t
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning className={`${sans.variable} ${georgian.variable}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className={`${firaGO.className} min-h-screen bg-bg-solid-base text-text-primary antialiased`} suppressHydrationWarning>
+      <body className="min-h-screen font-sans" suppressHydrationWarning>
         <ShellGate>{children}</ShellGate>
       </body>
     </html>
