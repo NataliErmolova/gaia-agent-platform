@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 ORDER = [
     "overview.md", "architecture.md", "flows.md", "control-tower.md", "error-lifecycle.md",
-    "error-prevention.md", "tbc-integration.md", "data-model.md", "api.md", "setup.md", "roadmap.md",
+    "error-prevention.md", "tbc-integration.md", "data-model.md", "api.md", "setup.md", "demo-scenarios.md", "roadmap.md",
 ]
 
 

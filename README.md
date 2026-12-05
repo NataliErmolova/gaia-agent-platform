@@ -56,7 +56,7 @@ cd dashboard && npm install && npm run dev
 | [After a mistake](docs/error-lifecycle.md) | Block → self-correct → contain → fix → one-click approval |
 | [Fewer mistakes](docs/error-prevention.md) | How the agent is kept from erring |
 | [TBC integration](docs/tbc-integration.md) | Endpoints, sandboxes, credentials, blockers |
-| [Data model](docs/data-model.md) · [API](docs/api.md) · [Setup](docs/setup.md) · [Roadmap](docs/roadmap.md) · [Decisions](docs/decisions/) | |
+| [Data model](docs/data-model.md) · [API](docs/api.md) · [Setup](docs/setup.md) · [Demo scenarios](docs/demo-scenarios.md) · [Roadmap](docs/roadmap.md) · [Decisions](docs/decisions/) | |
 
 ## Status
 
