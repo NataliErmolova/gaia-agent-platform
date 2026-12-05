@@ -136,6 +136,7 @@ Offer view (what the agent sees; merchant text is wrapped as untrusted data):
 | `GET` | `/api/runs/{id}` | | run + mandate + actions timeline + incidents + messages |
 | `POST` | `/api/runs/{id}/user-approval` | `{ "approve": true }` | run (the user's Buy tap) |
 | `GET` | `/api/runs/{id}/messages` | | messages delivered to the user |
+| `GET` | `/api/runs/{id}/events` | `?after=<iso>` | actions and messages merged in time order (live feeds) |
 
 ### Control Tower (dashboard)
 
@@ -164,19 +165,31 @@ Offer view (what the agent sees; merchant text is wrapped as untrusted data):
 
 ```json
 {
-  "runs": 12, "actions": 210, "blocked": 18, "incidents_open": 2,
+  "runs": 12, "actions": 210, "incidents_open": 2,
   "self_corrected_pct": 83.3, "median_seconds_to_fix": 4.2,
   "errors_per_100_actions": 8.6,
-  "by_rule": [{ "rule_id": "R12", "count": 5 }],
+  "by_rule": [{ "rule_id": "R12", "rule_name": "Says \"paid\" only after TBC confirms", "count": 5 }],
   "by_merchant": [{ "merchant_id": "gadget", "count": 7 }],
-  "paused": [{ "merchant_id": "gadget", "capability": "messages" }]
+  "paused": [{ "merchant_id": "gadget", "capability": "messages" }],
+  "allowed": 190, "blocked": 18, "prechecks": 40, "checks_run": 1830,
+  "self_corrected": 15, "fixed_by_people": 2,
+  "timeline": [{ "minute": "2026-12-05T13:10:00Z", "allowed": 12, "blocked": 1 }]
 }
 ```
+
+`self_corrected_pct`: blocked agent actions (not prechecks, not pauses) followed in the same run by an allowed call of
+the same tool. `median_seconds_to_fix`: median time from that block to the allowed retry. `errors_per_100_actions`
+counts blocked actions. `timeline` has 60 one-minute buckets. `by_rule` entries carry `rule_name`.
+
+`GET /api/runs/{id}` also returns `context` (mandate, shortlist with untrusted flags, excluded offers with reasons,
+stage, verified state), `chosen`, `payment_views` and `application_views` (verified flag and words), `pending_fixes`
+and `signature_valid`.
 
 ### Simulator controls (only when a gateway runs in simulated mode)
 
 | Method | Path | Body | Effect |
 |---|---|---|---|
+| `POST` | `/api/sim/products` | `{ "merchant_id"?, "name", "description", "price"?, "features"? }` | adds a product to the in-memory catalog (red team); returns `offer_id` and `contains_instructions`. Stays until restart |
 | `POST` | `/api/sim/payments/{pay_id}/outcome` | `{ "status": "approved" or "declined" }` | sets the simulated card result |
 | `POST` | `/api/sim/installments/{session_id}/advance` | `{ "status": 5 }` | moves a simulated application to a TBC status (e.g. user signed → 5) |
 

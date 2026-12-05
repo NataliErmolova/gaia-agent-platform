@@ -111,6 +111,7 @@ api.MapGet("/mandates/{id}", (string id, ControlTowerService ct) =>
 api.MapGet("/runs", (int? limit, ControlTowerService ct) => J(ct.ListRuns(limit ?? 50)));
 api.MapGet("/runs/{id}", (string id, ControlTowerService ct) => J(ct.GetRun(id)));
 api.MapGet("/runs/{id}/messages", (string id, ControlTowerService ct) => J(ct.Messages(id)));
+api.MapGet("/runs/{id}/events", (string id, DateTimeOffset? after, ControlTowerService ct) => J(ct.Events(id, after)));
 api.MapPost("/runs/{id}/user-approval", async (string id, HttpRequest req, ControlTowerService ct) =>
 {
     var b = await ReadBody(req);
@@ -168,6 +169,16 @@ api.MapGet("/catalog", (ICatalog c) => J(new
 }));
 
 // ---------------------------------------------------------------- simulator controls
+api.MapPost("/sim/products", async (HttpRequest req, ControlTowerService ct, IPaymentGateway pay, IInstallmentGateway inst) =>
+{
+    if (pay is not SimulatedPaymentGateway && inst is not SimulatedInstallmentGateway) return J(new { error = "Only available while a gateway runs simulated" }, 404);
+    var b = await ReadBody(req);
+    var description = Str(b, "description") ?? throw new ControlTowerException("description is required");
+    var features = (b["features"] as JsonArray)?.Select(x => x?.GetValue<string>() ?? "").Where(x => x.Length > 0).ToList();
+    var p = ct.AddSimProduct(Str(b, "merchant_id"), Str(b, "name") ?? "", description, b["price"]?.GetValue<decimal>(), features);
+    return J(new { p.Id, p.MerchantId, p.Name, p.Price, p.Currency, p.Features, p.Description, offer_id = Offer.IdFor(p),
+        contains_instructions = ControlTower.Core.Text.InjectionScanner.Scan(p.Description).Count > 0 });
+});
 api.MapPost("/sim/payments/{pay_id}/outcome", async (string pay_id, HttpRequest req, ControlTowerService ct, IPaymentGateway gw) =>
 {
     if (gw is not SimulatedPaymentGateway sim) return J(new { error = "Payments are not simulated" }, 404);

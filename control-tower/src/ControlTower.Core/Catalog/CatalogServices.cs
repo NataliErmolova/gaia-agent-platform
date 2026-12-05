@@ -17,7 +17,8 @@ public interface ICatalog
 public sealed class InMemoryCatalog(IEnumerable<Merchant> merchants, IEnumerable<Product> products, IEnumerable<Campaign> campaigns) : ICatalog
 {
     private readonly List<Merchant> _merchants = merchants.ToList();
-    private readonly List<Product> _products = products.ToList();
+    private volatile List<Product> _products = products.ToList();
+    private readonly Lock _addLock = new();
     private readonly List<Campaign> _campaigns = campaigns.ToList();
 
     public IReadOnlyList<Merchant> Merchants => _merchants;
@@ -26,6 +27,12 @@ public sealed class InMemoryCatalog(IEnumerable<Merchant> merchants, IEnumerable
     public Merchant? GetMerchant(string id) => _merchants.FirstOrDefault(m => m.Id == id);
     public Product? GetProduct(string merchantId, string productId) => _products.FirstOrDefault(p => p.MerchantId == merchantId && p.Id == productId);
     public Campaign DefaultCampaign => _campaigns[0];
+
+    /// <summary>Adds a product at runtime (simulator only, e.g. a red-team product typed into the demo). Copy-on-write so readers never see a half-changed list.</summary>
+    public void AddProduct(Product p)
+    {
+        lock (_addLock) _products = [.. _products.Where(x => !(x.MerchantId == p.MerchantId && x.Id == p.Id)), p];
+    }
 
     /// <summary>Resolves an offer id ("merchant:product") to a fresh offer, or null if it doesn't exist.</summary>
     public Offer? ResolveOffer(string offerId, DateOnly today) => OfferBuilder.Resolve(this, offerId, today);

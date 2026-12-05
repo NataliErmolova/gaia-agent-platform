@@ -94,6 +94,8 @@ class Agent:
         on_signing: Hook | None = None,
         on_poll: Hook | None = None,
         log: Callable[[str], None] | None = None,
+        step_delay: float = 0.0,
+        on_step: Callable[[str], None] | None = None,
     ) -> None:
         self.tools = tools
         self.provider = provider
@@ -107,6 +109,8 @@ class Agent:
         self.on_signing = on_signing
         self.on_poll = on_poll
         self.log = log or (lambda _m: None)
+        self.step_delay = step_delay
+        self.on_step = on_step
         self.next: set[str] = {"start_run"}
         self.report = RunReport()
         self.run_id = ""
@@ -119,6 +123,7 @@ class Agent:
             raise AgentError(f"'{tool}' is not offered right now (offered: {', '.join(sorted(self.next))})")
         if tool != "start_run":
             args = {"run_id": self.run_id, **args}
+        await self._pace(tool)
         res = await self.tools.call(tool, args)
         self.report.steps.append(Step(tool, args, res.allowed, False, res.violations, res.stage, note))
         if res.next:
@@ -127,11 +132,21 @@ class Agent:
         return res
 
     async def precheck(self, tool: str, args: dict[str, Any]) -> ToolResult:
+        await self._pace("precheck")
         res = await self.tools.call("precheck", {"run_id": self.run_id, "tool": tool, "args": args})
         self.report.steps.append(Step(tool, args, res.allowed, True, res.violations, res.stage, "precheck"))
         if not res.allowed:
             self.log(f"  precheck {tool}: would be blocked ({', '.join(v.rule_id for v in res.violations)}), fixing first")
         return res
+
+    async def _pace(self, tool: str) -> None:
+        """Demo pacing: a pause before each visible step so a person can follow it. Reading context is not a step."""
+        if tool in ("get_context", "start_run"):
+            return
+        if self.on_step:
+            self.on_step(tool)
+        if self.step_delay > 0:
+            await asyncio.sleep(self.step_delay)
 
     def _log_result(self, tool: str, res: ToolResult, note: str) -> None:
         mark = "ok " if res.allowed else "BLOCKED"

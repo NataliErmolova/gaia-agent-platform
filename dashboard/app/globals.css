@@ -1,202 +1,3194 @@
-/* Calm, readable, both themes. Colours are variables so light and dark stay in step. */
-:root {
-  --bg: #f6f7f9;
-  --surface: #ffffff;
-  --surface-2: #f0f2f5;
-  --border: #e1e5ea;
-  --text: #17202b;
-  --muted: #5d6876;
-  --accent: #1f6feb;
-  --accent-soft: #e6efff;
-  --good: #1a7f4b;
-  --good-soft: #e3f4ea;
-  --bad: #c0362c;
-  --bad-soft: #fbe9e7;
-  --warn: #9a6200;
-  --warn-soft: #fdf1dc;
-  --info: #3a5bb8;
-  --info-soft: #e8edfa;
-  --neutral-soft: #eceef1;
-  --radius: 14px;
-  --shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
-  color-scheme: light;
+/* Import dynamic Tailwind classes for LiveRenderer */
+
+/* FontAwesome core CSS must be inlined here, BEFORE @tailwind utilities: its
+   `.svg-inline--fa { height: 1em }` ties Tailwind's `.h-*`/`.w-*` on specificity,
+   so the later rule wins. Importing it via layout.tsx put it in a separate chunk
+   that loaded AFTER the utilities chunk, forcing every sized icon to 1em in prod.
+   Inlining it into this file keeps the utilities last so icon sizing works. */
+@import '@fortawesome/fontawesome-svg-core/styles.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #0f1318;
-    --surface: #161b22;
-    --surface-2: #1d232c;
-    --border: #2a323d;
-    --text: #e6ebf1;
-    --muted: #97a3b1;
-    --accent: #5b9bff;
-    --accent-soft: #1b2a44;
-    --good: #4cc38a;
-    --good-soft: #15291f;
-    --bad: #ff7b72;
-    --bad-soft: #3a1a18;
-    --warn: #e3b341;
-    --warn-soft: #33270f;
-    --info: #8fa8ff;
-    --info-soft: #1d2440;
-    --neutral-soft: #232a33;
-    --shadow: none;
-    color-scheme: dark;
+html,
+body {
+  overscroll-behavior: none;
+  -webkit-overflow-scrolling: touch;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  height: 100%;
+  height: 100dvh;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+input,
+textarea,
+select {
+  touch-action: manipulation;
+}
+/* The 16px (no iOS zoom on focus) is the legacy site's. System parts set their own type: the guard
+   skips a system component's own control and any control carrying a system text style. */
+:where(input, textarea, select):where(:not([data-ds-component], [class^='ds-text-'], [class*=' ds-text-'])) {
+  font-size: 16px;
+}
+
+/**
+ * Staggered entrance that does not wait for hydration.
+ *
+ * The resting state is visible and the keyframes animate *from* hidden, so content that never gets
+ * animated stays on screen. A JS-driven equivalent (framer-motion `initial="hidden"`) is the
+ * opposite: it paints opacity 0 into the server HTML and only clears once React has hydrated, which
+ * shows the page furniture over an empty region for the whole hydration window even though the data
+ * is already in the markup.
+ *
+ * Stagger comes from --enter-delay so callers set one custom property per item.
+ */
+@keyframes enter-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
-:root[data-theme="dark"] {
-  --bg: #0f1318;
-  --surface: #161b22;
-  --surface-2: #1d232c;
-  --border: #2a323d;
-  --text: #e6ebf1;
-  --muted: #97a3b1;
-  --accent: #5b9bff;
-  --accent-soft: #1b2a44;
-  --good: #4cc38a;
-  --good-soft: #15291f;
-  --bad: #ff7b72;
-  --bad-soft: #3a1a18;
-  --warn: #e3b341;
-  --warn-soft: #33270f;
-  --info: #8fa8ff;
-  --info-soft: #1d2440;
-  --neutral-soft: #232a33;
-  --shadow: none;
-  color-scheme: dark;
+.enter-rise {
+  animation: enter-rise 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--enter-delay, 0ms);
 }
 
-* { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; }
-body {
-  background: var(--bg);
-  color: var(--text);
-  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  -webkit-font-smoothing: antialiased;
-}
-a { color: var(--accent); text-decoration: none; }
-a:hover { text-decoration: underline; }
-h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -0.01em; }
-h1 { font-size: 22px; }
-h2 { font-size: 15px; }
-h3 { font-size: 14px; }
-code, pre, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
-.muted { color: var(--muted); }
-
-/* Shell */
-.shell { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
-.sidebar { border-right: 1px solid var(--border); background: var(--surface); padding: 20px 14px; position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 22px; }
-.brand { display: flex; gap: 10px; align-items: center; padding: 0 8px; }
-.brand-mark { font-size: 22px; color: var(--accent); }
-.brand-name { font-weight: 650; }
-.brand-sub { font-size: 12px; }
-.nav { display: flex; flex-direction: column; gap: 2px; flex: 1; }
-.nav a { color: var(--text); padding: 8px 10px; border-radius: 9px; }
-.nav a:hover { background: var(--surface-2); text-decoration: none; }
-.nav a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-.nav-foot { margin-top: auto; padding: 0 4px; }
-.theme { width: 100%; }
-.main { padding: 28px 32px 60px; max-width: 1240px; width: 100%; }
-@media (max-width: 820px) {
-  .shell { grid-template-columns: 1fr; }
-  .sidebar { position: static; height: auto; }
-  .nav { flex-direction: row; flex-wrap: wrap; }
-  .nav-foot { margin: 0; }
-  .main { padding: 20px 16px 40px; }
+/**
+ * Storage rows arriving after a folder change: a short rise that follows the level zoom, each row
+ * a beat after the one above (--enter-delay). Nothing on the first paint of a listing.
+ */
+@keyframes ds-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
-/* Page */
-.page-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 20px; }
-.page-header-right { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.intro { margin: 6px 0 0; max-width: 760px; }
-.stack { display: flex; flex-direction: column; gap: 16px; }
-.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; align-items: start; }
-.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.spread { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; }
+.ds-row-in {
+  animation: ds-row-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--enter-delay, 0ms);
+}
 
-/* Cards */
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--shadow); }
-.card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 16px; }
-.stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
-.stat-value { font-size: 24px; font-weight: 650; letter-spacing: -0.02em; }
-.stat-label { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
-.stat-hint { font-size: 12px; margin-top: 6px; }
-.stat.good .stat-value { color: var(--good); }
-.stat.bad .stat-value { color: var(--bad); }
-.stat.warn .stat-value { color: var(--warn); }
+/**
+ * A row just made (a new file, folder or upload): it grows into its place from a touch above and
+ * carries a brand tint that drains away, so the eye finds it and then nothing is left behind.
+ */
+@keyframes ds-row-born {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.94);
+    background-color: color-mix(in srgb, var(--primary-shades-base) 18%, transparent);
+  }
+  30% {
+    opacity: 1;
+    transform: none;
+    background-color: color-mix(in srgb, var(--primary-shades-base) 16%, transparent);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    background-color: transparent;
+  }
+}
 
-/* Badges */
-.badge { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 550; white-space: nowrap; background: var(--neutral-soft); color: var(--muted); }
-.badge.good { background: var(--good-soft); color: var(--good); }
-.badge.bad { background: var(--bad-soft); color: var(--bad); }
-.badge.warn { background: var(--warn-soft); color: var(--warn); }
-.badge.info { background: var(--info-soft); color: var(--info); }
-.cap { font-size: 12.5px; }
+.ds-row-born {
+  animation: ds-row-born 1.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
 
-/* Tables */
-.table-wrap { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; }
-th { text-align: left; font-weight: 550; color: var(--muted); font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-td { padding: 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
-tr:last-child td { border-bottom: 0; }
-.time { white-space: nowrap; color: var(--muted); font-size: 12.5px; }
+/**
+ * A row being deleted: it shrinks out of its place and stays gone while the server answers; the
+ * rows after it then glide up to close the gap (the listing's own move, not this one).
+ */
+@keyframes ds-row-dying {
+  to {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+}
 
-/* Claim vs real */
-.claim { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
-.claim-side { border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; }
-.claim-side.agent { background: var(--bad-soft); }
-.claim-side.real { background: var(--good-soft); }
-.claim-side.real.unchecked { background: var(--warn-soft); }
-.claim-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 600; }
-.claim.compact .claim-side { padding: 7px 10px; font-size: 13px; }
-@media (max-width: 640px) { .claim { grid-template-columns: 1fr; } }
+.ds-row-dying {
+  animation: ds-row-dying 0.2s cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
 
-/* Timeline */
-.timeline { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.timeline li { display: grid; grid-template-columns: 110px 1fr; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
-.timeline li:last-child { border-bottom: 0; }
-.tl-tool { font-weight: 600; }
-.tl-args { color: var(--muted); font-size: 12.5px; word-break: break-word; }
-.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
-.dot.ok { background: var(--good); }
-.dot.blocked { background: var(--bad); }
-.dot.pre { background: var(--warn); }
+@media (prefers-reduced-motion: reduce) {
+  .ds-row-in {
+    animation-duration: 0.12s;
+    transform: none;
+  }
+  .ds-row-born {
+    animation-duration: 0.9s;
+  }
+}
 
-/* Messages */
-.bubble { background: var(--surface-2); border-radius: 12px 12px 12px 4px; padding: 10px 12px; max-width: 640px; }
+/** Rejection feedback for one-time-code entry. Paired with colour, never carrying meaning alone. */
+@keyframes code-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(5px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+}
 
-/* Approval card */
-.approval { display: flex; flex-direction: column; gap: 14px; }
-.approval h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 4px; }
-.fix-box { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
-.replay { font-weight: 550; }
-.evidence-secondary { opacity: 0.92; }
+.code-shake {
+  animation: code-shake 0.4s ease-in-out;
+}
 
-/* Forms */
-input, select, textarea, button { font: inherit; color: inherit; }
-input, select, textarea { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 7px 10px; }
-input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-button { border: 1px solid var(--border); background: var(--surface); border-radius: 9px; padding: 7px 14px; cursor: pointer; font-weight: 550; }
-button:hover:not(:disabled) { background: var(--surface-2); }
-button:disabled { opacity: 0.55; cursor: not-allowed; }
-button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-button.primary:hover:not(:disabled) { filter: brightness(1.07); background: var(--accent); }
-button.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
-button.danger:hover:not(:disabled) { filter: brightness(1.07); background: var(--bad); }
-button.small { padding: 4px 10px; font-size: 12.5px; }
-.operator { display: inline-flex; align-items: center; gap: 8px; }
-.operator input { width: 150px; }
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 
-/* States */
-.error-box { background: var(--bad-soft); color: var(--bad); border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; }
-.notice { background: var(--warn-soft); color: var(--warn); border-radius: 10px; padding: 10px 14px; }
-.ok-box { background: var(--good-soft); color: var(--good); border-radius: 10px; padding: 10px 14px; }
-.empty { padding: 8px 0; }
-.json { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; overflow-x: auto; margin: 6px 0 0; max-height: 320px; }
-details summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
-.bar { height: 8px; border-radius: 4px; background: var(--accent); min-width: 2px; }
-.bar-row { display: grid; grid-template-columns: 70px 1fr 40px; gap: 10px; align-items: center; padding: 4px 0; }
-.hash { font-size: 11.5px; color: var(--muted); }
+.docs-code-block {
+  border-color: var(--stroke-secondary);
+  background: var(--bg-solid-primary);
+  color: #172033;
+}
+
+.docs-inline-code {
+  border-color: var(--stroke-secondary);
+  background: rgba(var(--bg-solid-base-rgb), 0.72);
+  color: var(--text-primary);
+}
+
+.docs-code-block .docs-code {
+  display: block;
+  min-width: max-content;
+  background: transparent;
+  color: inherit;
+}
+
+.docs-code-block .hljs-subst,
+.docs-code-block .hljs {
+  color: inherit;
+}
+
+.script-viewer-code .hljs-subst,
+.script-viewer-code .hljs {
+  color: inherit;
+}
+
+.script-viewer-code .hljs-comment,
+.script-viewer-code .hljs-quote {
+  color: #6f7893;
+}
+
+.script-viewer-code .hljs-variable,
+.script-viewer-code .hljs-template-variable,
+.script-viewer-code .hljs-attribute,
+.script-viewer-code .hljs-tag,
+.script-viewer-code .hljs-name,
+.script-viewer-code .hljs-regexp,
+.script-viewer-code .hljs-link,
+.script-viewer-code .hljs-selector-id,
+.script-viewer-code .hljs-selector-class {
+  color: #c74761;
+}
+
+.script-viewer-code .hljs-number,
+.script-viewer-code .hljs-meta,
+.script-viewer-code .hljs-built_in,
+.script-viewer-code .hljs-builtin-name,
+.script-viewer-code .hljs-literal,
+.script-viewer-code .hljs-type,
+.script-viewer-code .hljs-params {
+  color: #965fe0;
+}
+
+.script-viewer-code .hljs-string,
+.script-viewer-code .hljs-symbol,
+.script-viewer-code .hljs-bullet {
+  color: #0d7a68;
+}
+
+.script-viewer-code .hljs-title,
+.script-viewer-code .hljs-section {
+  color: #2458d3;
+}
+
+.script-viewer-code .hljs-keyword,
+.script-viewer-code .hljs-selector-tag {
+  color: #7a3ee2;
+}
+
+.dark .script-viewer-code .hljs-comment,
+.dark .script-viewer-code .hljs-quote {
+  color: #8c95b3;
+}
+
+.dark .script-viewer-code .hljs-variable,
+.dark .script-viewer-code .hljs-template-variable,
+.dark .script-viewer-code .hljs-attribute,
+.dark .script-viewer-code .hljs-tag,
+.dark .script-viewer-code .hljs-name,
+.dark .script-viewer-code .hljs-regexp,
+.dark .script-viewer-code .hljs-link,
+.dark .script-viewer-code .hljs-selector-id,
+.dark .script-viewer-code .hljs-selector-class {
+  color: #ff8ea1;
+}
+
+.dark .script-viewer-code .hljs-number,
+.dark .script-viewer-code .hljs-meta,
+.dark .script-viewer-code .hljs-built_in,
+.dark .script-viewer-code .hljs-builtin-name,
+.dark .script-viewer-code .hljs-literal,
+.dark .script-viewer-code .hljs-type,
+.dark .script-viewer-code .hljs-params {
+  color: #c79dff;
+}
+
+.dark .script-viewer-code .hljs-string,
+.dark .script-viewer-code .hljs-symbol,
+.dark .script-viewer-code .hljs-bullet {
+  color: #7fe4bb;
+}
+
+.dark .script-viewer-code .hljs-title,
+.dark .script-viewer-code .hljs-section {
+  color: #8cb4ff;
+}
+
+.dark .script-viewer-code .hljs-keyword,
+.dark .script-viewer-code .hljs-selector-tag {
+  color: #b49bff;
+}
+
+.docs-code-block .hljs-comment,
+.docs-code-block .hljs-quote {
+  color: #6f7893;
+}
+
+.docs-code-block .hljs-variable,
+.docs-code-block .hljs-template-variable,
+.docs-code-block .hljs-attribute,
+.docs-code-block .hljs-tag,
+.docs-code-block .hljs-name,
+.docs-code-block .hljs-regexp,
+.docs-code-block .hljs-link,
+.docs-code-block .hljs-selector-id,
+.docs-code-block .hljs-selector-class {
+  color: #c74761;
+}
+
+.docs-code-block .hljs-number,
+.docs-code-block .hljs-meta,
+.docs-code-block .hljs-built_in,
+.docs-code-block .hljs-builtin-name,
+.docs-code-block .hljs-literal,
+.docs-code-block .hljs-type,
+.docs-code-block .hljs-params {
+  color: #965fe0;
+}
+
+.docs-code-block .hljs-string,
+.docs-code-block .hljs-symbol,
+.docs-code-block .hljs-bullet {
+  color: #0d7a68;
+}
+
+.docs-code-block .hljs-title,
+.docs-code-block .hljs-section {
+  color: #2458d3;
+}
+
+.docs-code-block .hljs-keyword,
+.docs-code-block .hljs-selector-tag {
+  color: #7a3ee2;
+}
+
+.docs-code-block .hljs-emphasis {
+  font-style: italic;
+}
+
+.docs-code-block .hljs-strong {
+  font-weight: 700;
+}
+
+.dark .docs-code-block {
+  background: var(--bg-solid-base);
+  color: #edf2ff;
+}
+
+.dark .docs-inline-code {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+}
+
+.dark .docs-code-block .hljs-comment,
+.dark .docs-code-block .hljs-quote {
+  color: #8c95b3;
+}
+
+.dark .docs-code-block .hljs-variable,
+.dark .docs-code-block .hljs-template-variable,
+.dark .docs-code-block .hljs-attribute,
+.dark .docs-code-block .hljs-tag,
+.dark .docs-code-block .hljs-name,
+.dark .docs-code-block .hljs-regexp,
+.dark .docs-code-block .hljs-link,
+.dark .docs-code-block .hljs-selector-id,
+.dark .docs-code-block .hljs-selector-class {
+  color: #ff8ea1;
+}
+
+.dark .docs-code-block .hljs-number,
+.dark .docs-code-block .hljs-meta,
+.dark .docs-code-block .hljs-built_in,
+.dark .docs-code-block .hljs-builtin-name,
+.dark .docs-code-block .hljs-literal,
+.dark .docs-code-block .hljs-type,
+.dark .docs-code-block .hljs-params {
+  color: #c79dff;
+}
+
+.dark .docs-code-block .hljs-string,
+.dark .docs-code-block .hljs-symbol,
+.dark .docs-code-block .hljs-bullet {
+  color: #7fe4bb;
+}
+
+.dark .docs-code-block .hljs-title,
+.dark .docs-code-block .hljs-section {
+  color: #8cb4ff;
+}
+
+.dark .docs-code-block .hljs-keyword,
+.dark .docs-code-block .hljs-selector-tag {
+  color: #b49bff;
+}
+
+@media (orientation: landscape) and (max-height: 600px) {
+  .header-mobile {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+
+  .landscape-compact {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+}
+
+@layer base {
+  :root {
+    /* Light theme variables */
+    --generic-white: rgba(255, 255, 255, 1);
+    --generic-black: rgba(0, 0, 0, 1);
+    --bg-solid-base: rgba(242, 242, 247, 1);
+    --bg-solid-base-dynamic: #F2F2F7;
+
+    /* Light gray background */
+    --bg-solid-primary: rgba(255, 255, 255, 1);
+    /* White */
+    --bg-solid-secondary: rgba(242, 242, 247, 1);
+
+    --bg-solid-primary-rgb: 255, 255, 255;
+    --bg-solid-base-rgb: 242, 242, 247;
+
+
+    --white: rgba(255, 255, 255, 1);
+    --black: rgba(0, 0, 0, 1);
+
+    /* Background opacity colors */
+    --bg-opacity-white-quaternary: rgba(255, 255, 255, 0.32);
+    --bg-opacity-white-tertiary: rgba(255, 255, 255, 0.64);
+    --bg-opacity-white-secondary: rgba(255, 255, 255, 0.72);
+    --bg-opacity-white-primary: rgba(255, 255, 255, 0.8);
+    --bg-opacity-white-modal-bg: rgba(255, 255, 255, 0.88);
+
+    --bg-opacity-base-quaternary: rgba(255, 255, 255, 0.32);
+    --bg-opacity-base-tertiary: rgba(255, 255, 255, 0.64);
+    --bg-opacity-base-secondary: rgba(255, 255, 255, 0.72);
+    --bg-opacity-base-primary: rgba(255, 255, 255, 0.8);
+    --progressive-blur-rgb: 255, 255, 255;
+
+    /* Gray opacity backgrounds */
+    --bg-opacity-gray-quaternary: rgba(242, 242, 247, 0.32);
+    --bg-opacity-gray-tertiary: rgba(242, 242, 247, 0.64);
+    --bg-opacity-gray-secondary: rgba(242, 242, 247, 0.72);
+    --bg-opacity-gray-primary: rgba(242, 242, 247, 0.8);
+
+    /* Text colors */
+    --text-quaternary: rgba(0, 0, 0, 0.32);
+    --text-tertiary: rgba(0, 0, 0, 0.6);
+    --text-secondary: rgba(0, 0, 0, 0.72);
+    --text-primary: rgba(0, 0, 0, 0.88);
+
+    /* Text colors - onDark */
+    --text-quaternary-onDark: rgba(255, 255, 255, 0.36);
+    --text-tertiary-onDark: rgba(255, 255, 255, 0.64);
+    --text-secondary-onDark: rgba(255, 255, 255, 0.76);
+    --text-primary-onDark: rgba(255, 255, 255, 0.92);
+
+    /* Strokes */
+    --stroke-tertiary: rgba(0, 0, 0, 0.04);
+    --stroke-secondary: rgba(0, 0, 0, 0.08);
+    --stroke-primary: rgba(0, 0, 0, 0.12);
+
+    /* Layer system (components/layers), from the app UI Figma variables
+       (.design DS-SPEC). Aliases of existing tokens where one exists; the Figma name is
+       given beside each. The four new values (gradient/12, Static 3, the island and Aibar shadows,
+       the avatar drop shadow, the 10px layer blur) are named after their Figma variable or effect. */
+    --layer-tray-fill: var(--bg-opacity-white-quaternary); /* bg/opacity/classic/quaternary */
+    --layer-small-tray-fill: var(--bg-opacity-gray-tertiary); /* bg/opacity/gray/tertiary */
+    --layer-crumb-fill: var(--bg-opacity-white-secondary); /* bg/opacity/classic/secondary */
+    --layer-card-overlay: var(--bg-opacity-white-tertiary); /* bg/opacity/classic/tertiary */
+    --layer-surface-fill: var(--bg-solid-primary); /* bg/solid/primary */
+    --layer-edge-stroke: var(--app-color-stroke-gradient-32); /* stroke/gradient/32 */
+    --layer-surface-stroke: var(--stroke-secondary); /* stroke/classic/secondary */
+    --layer-disc-stroke: var(--stroke-tertiary); /* stroke/classic/tertiary */
+    --bg-opacity-gradient-12: rgba(255, 255, 255, 0.12); /* bg/opacity/gradient/12 */
+    --box-shadow-static-3: 0px 0px 80px 0px rgba(0, 0, 0, 0.24); /* Drop shadow/Static 3 */
+    --box-shadow-island: 0px 0px 40px 0px rgba(0, 0, 0, 0.12);
+    --box-shadow-aibar: 0px 0px 16px 0px rgba(0, 0, 0, 0.08);
+    --drop-shadow-avatar: 0px 2px 1.5px rgba(0, 0, 0, 0.04);
+    --blur-layer: 10px;
+    /* Column tray (DS-SPEC section 5): the body of a section panel. */
+    --layer-column-fill: var(--bg-opacity-base-tertiary); /* bg/opacity/base/tertiary */
+    --box-shadow-column: 0px 0px 25px 3px rgba(0, 0, 0, 0.12), 0px 60px 90px -30px rgba(0, 0, 0, 0.24);
+    /* Media card and folder tile (Figma 15829:18978, Storage 12987:50531). */
+    --box-shadow-static-1: 0px 0px 24px 0px rgba(0, 0, 0, 0.08); /* Drop shadow/Static 1 */
+    --box-shadow-media-card: 0px 0px 16px 0px rgba(0, 0, 0, 0.12); /* Product Card effect */
+    /* Panel contents (DS-SPEC section 5, Figma 17093:32080). */
+    --box-shadow-section-card: 0px 2px 4px 0px rgba(0, 0, 0, 0.04), 0px 4px 6px 0px rgba(0, 0, 0, 0.08);
+    --tag-green-fill: rgba(52, 199, 89, 0.08);
+    --tag-green-text: rgba(46, 175, 78, 1);
+    --tag-blue-fill: rgba(0, 122, 255, 0.08);
+
+    /* Stroke Gradients */
+    --app-color-stroke-gradient-0: rgba(255, 255, 255, 0.08);
+    --app-color-stroke-gradient-12: rgba(255, 255, 255, 0.32);
+    --app-color-stroke-gradient-32: rgba(255, 255, 255, 0.8);
+    --app-gradient-stroke: linear-gradient(
+      100deg,
+      var(--app-color-stroke-gradient-32) 0%,
+      var(--app-color-stroke-gradient-0) 22.98%,
+      var(--app-color-stroke-gradient-0) 32.18%,
+      var(--app-color-stroke-gradient-12) 57.46%
+    );
+
+    /* Gray shades */
+    --gray-shades-1: rgba(242, 242, 247, 1);
+    --gray-shades-2: rgba(229, 229, 234, 1);
+    --gray-shades-3: rgba(209, 209, 214, 1);
+    --gray-shades-4: rgba(199, 199, 204, 1);
+    --gray-shades-5: rgba(174, 174, 178, 1);
+    --gray-shades-6-ld: rgba(142, 142, 147, 1);
+    --gray-shades--5: rgba(99, 99, 102, 1);
+    --gray-shades--4: rgba(72, 72, 74, 1);
+    --gray-shades--3: rgb(58, 58, 60);
+    --gray-shades--2: rgba(44, 44, 46, 1);
+    --gray-shades--1: rgb(27, 27, 29);
+
+    /* Gray fills */
+    --gray-fill-quaternary: rgba(116, 116, 128, 0.08);
+    --gray-fill-tertiary: rgba(118, 118, 128, 0.12);
+    --gray-fill-secondary: rgba(120, 120, 128, 0.16);
+    --gray-fill-primary: rgba(120, 120, 128, 0.2);
+
+    /* Green colors */
+    --green-shades-24: rgba(37, 159, 67, 1);
+    --green-shades-12: rgba(42, 184, 77, 1);
+    --green-shades-base: rgba(48, 209, 88, 1);
+    --green-shades--12: rgba(73, 215, 108, 1);
+    --green-shades--24: rgba(98, 220, 128, 1);
+    --green-fill-quaternary: rgba(48, 209, 88, 0.16);
+    --green-fill-tertiary: rgba(48, 209, 88, 0.24);
+    --green-fill-secondary: rgba(48, 209, 88, 0.32);
+    --green-fill-primary: rgba(48, 209, 88, 0.36);
+
+    /* Primary colors */
+    --primary-shades-24: rgba(118, 120, 253, 1);
+    --primary-shades-12: rgba(97, 100, 252, 1);
+    --primary-shades-base: rgba(75, 78, 252, 1);
+    --primary-shades--12: rgba(66, 69, 221, 1);
+    --primary-shades--24: rgba(57, 59, 192, 1);
+    --primary-fill-quaternary: rgba(75, 78, 252, 0.08);
+    --primary-fill-tertiary: rgba(75, 78, 252, 0.12);
+    --primary-fill-secondary: rgba(75, 78, 252, 0.16);
+    --primary-fill-primary: rgba(75, 78, 252, 0.2);
+    --editor-selection-bg: rgba(75, 78, 252, 0.18);
+
+    /* Orange colors */
+    --orange-shades-24: rgba(255, 174, 61, 1);
+    --orange-shades-12: rgba(255, 162, 31, 1);
+    --orange-shades-base: rgba(255, 149, 0, 1);
+    --orange-shades--12: rgba(224, 131, 0, 1);
+    --orange-shades--24: rgba(255, 182, 69, 1);
+    --orange-fill-quaternary: rgba(255, 149, 0, 0.2);
+    --orange-fill-tertiary: rgba(255, 149, 0, 0.12);
+    --orange-fill-secondary: rgba(255, 149, 0, 0.16);
+    --orange-fill-primary: rgba(255, 149, 0, 0.2);
+
+    /* Yellow colors */
+    --yellow-shades-24: rgba(173, 138, 0, 1);
+    --yellow-shades-12: rgba(214, 171, 0, 1);
+    --yellow-shades-base: rgba(255, 204, 0, 1);
+    --yellow-shades--12: rgba(255, 217, 71, 1);
+    --yellow-shades--24: rgba(255, 224, 102, 1);
+    --yellow-fill-quaternary: rgba(255, 204, 0, 0.16);
+    --yellow-fill-tertiary: rgba(255, 204, 0, 0.24);
+    --yellow-fill-secondary: rgba(255, 204, 0, 0.32);
+    --yellow-fill-primary: rgba(255, 204, 0, 0.36);
+
+    /* Red colors */
+    --red-shades-24: rgba(255, 106, 98, 1);
+    --red-shades-12: rgba(255, 83, 73, 1);
+    --red-shades-base: rgba(255, 59, 48, 1);
+    --red-shades--12: rgba(224, 52, 42, 1);
+    --red-shades--24: rgba(194, 45, 37, 1);
+    --red-fill-quaternary: rgba(255, 59, 48, 0.08);
+    --red-fill-tertiary: rgba(255, 59, 48, 0.12);
+    --red-fill-secondary: rgba(255, 59, 48, 0.16);
+    --red-fill-primary: rgba(255, 59, 48, 0.2);
+
+    /* Purple colors */
+    --purple-shades-24: rgba(195, 112, 242, 1);
+    --purple-shades-12: rgba(185, 92, 240, 1);
+    --purple-shades-base: rgba(175, 82, 222, 1);
+    --purple-shades--12: rgba(155, 68, 200, 1);
+    --purple-shades--24: rgba(130, 50, 170, 1);
+    --purple-fill-quaternary: rgba(175, 82, 222, 0.08);
+    --purple-fill-tertiary: rgba(175, 82, 222, 0.12);
+    --purple-fill-secondary: rgba(175, 82, 222, 0.16);
+    --purple-fill-primary: rgba(175, 82, 222, 0.2);
+    /* Indigo (Apple system indigo; the design's bg/surface/indigo). */
+    --indigo-shades-base: rgba(88, 86, 214, 1);
+    --indigo-fill-quaternary: rgba(88, 86, 214, 0.08);
+    --indigo-fill-tertiary: rgba(88, 86, 214, 0.12);
+    --indigo-fill-secondary: rgba(88, 86, 214, 0.16);
+    --indigo-fill-primary: rgba(88, 86, 214, 0.2);
+
+    /* Pink colors */
+    --pink-shades-24: rgba(255, 95, 126, 1);
+    --pink-shades-12: rgba(255, 71, 106, 1);
+    --pink-shades-base: rgba(255, 45, 85, 1);
+    --pink-shades--12: rgba(224, 40, 75, 1);
+    --pink-shades--24: rgba(194, 34, 65, 1);
+    --pink-fill-quaternary: rgba(255, 45, 85, 0.08);
+    --pink-fill-tertiary: rgba(255, 45, 85, 0.12);
+    --pink-fill-secondary: rgba(255, 45, 85, 0.16);
+    --pink-fill-primary: rgba(255, 45, 85, 0.2);
+
+    /* Blue colors */
+    --blue-shades-base: rgba(0, 122, 255, 1);
+    --blue-shades-24: #006be0;
+    --blue-shades-12: #006be0;
+    --blue-fill-quaternary: rgba(0, 122, 255, 0.08);
+    --blue-fill-tertiary: rgba(0, 122, 255, 0.08);
+    --blue-fill-secondary: rgba(0, 122, 255, 0.08);
+    --blue-fill-primary: rgba(0, 122, 255, 0.08);
+
+    /* Gradient Border Colors - Light Theme */
+    --gradient-border-1: rgba(0, 0, 0, 0.12);
+    --gradient-border-2: rgba(0, 0, 0, 0.02);
+    --gradient-border-3: rgba(0, 0, 0, 0.04);
+    --gradient-border-4: rgba(0, 0, 0, 0.16);
+
+    /* Border Radius ----------- */
+
+    --radius-none: 0px;
+    --radius-3xs: 4px;
+    --radius-2xs: 5px;
+    --radius-xs: 6px;
+    --radius-sm: 8px;
+    --radius-md: 10px;
+    --radius-lg: 12px;
+    --radius-xl: 14px;
+    --radius-2xl: 16px;
+    --radius-3xl: 20px;
+    --radius-4xl: 24px;
+    --radius-max: 32px;
+    --radius-circle: 100%;
+
+    /* Blur ------------- */
+
+    --blur-none: 0px;
+    --blur-xs: 2px;
+    --blur-sm: 4px;
+    --blur-md: 8px;
+    --blur-lg: 12px;
+    --blur-xl: 20px;
+    --blur-2xl: 40px;
+
+    /* Box Shadow ------------- */
+    --box-shadow-depth--1:
+      1px 1px 4px -2px rgba(0, 0, 0, 0.04) inset, 0px 2px 0px 0px rgba(0, 0, 0, 0.04) inset;
+
+    --box-shadow-depth-1: 0px 2px 0px 0px rgba(0, 0, 0, 0.04);
+
+    --box-shadow-depth-2: 0px 2px 3px 0px rgba(0, 0, 0, 0.04);
+    --box-shadow-depth-3:
+      0px 2px 8px -2px rgba(0, 0, 0, 0.04), 0px 4px 12px 0px rgba(0, 0, 0, 0.08);
+    --box-shadow-depth-4:
+      0px 4px 8px -4px rgba(0, 0, 0, 0.04), 0px 12px 16px -4px rgba(0, 0, 0, 0.12);
+    --box-shadow-depth-5:
+      0px 8px 12px -6px rgba(0, 0, 0, 0.04), 0px 20px 26px -8px rgba(0, 0, 0, 0.16);
+    --box-shadow-depth-6:
+      0px 24px 48px -8px rgba(0, 0, 0, 0.16), 0px 24px 32px -4px rgba(0, 0, 0, 0.08);
+    --box-shadow-depth-7:
+      0px 8px 10px -6px rgba(0, 0, 0, 0.04), 0px 60px 90px -30px rgba(0, 0, 0, 0.24);
+    --box-shadow-popup-l: 0px 8px 72px -4px rgba(0, 0, 0, 0.16);
+    --box-shadow-blur-container:
+      0px 0px 25px 3px rgba(0, 0, 0, 0.12), 0px 0px 32px -30px rgba(0, 0, 0, 0.08);
+    --box-shadow-primary: 0px 0px 0px 4px rgba(75, 78, 252, 0.12);
+    --box-shadow-gray: 0px 0px 0px 4px rgba(0, 0, 0, 0.08);
+    --box-shadow-input: 0px 1px 2px 0px rgba(0, 0, 0, 0.03);
+
+    /* Credit chart colors, one per app (validated: dataviz validate_palette.js, light surface) */
+    --chart-app-conversations: var(--blue-shades-base);
+    --chart-app-assistant: var(--green-shades-24);
+    --chart-app-voice: var(--purple-shades-base);
+    --chart-app-campaigns: var(--orange-shades-base);
+    --chart-app-segments: var(--indigo-shades-base);
+
+    /* Chart series, fixed order (validated: dataviz validate_palette.js, light #fff; orange is below 3:1, so charts
+       always carry a legend, hover values and a table view) */
+    --chart-series-1: var(--blue-shades-base);
+    --chart-series-2: var(--orange-shades-base);
+    --chart-series-3: var(--purple-shades-base);
+    --chart-series-4: var(--green-shades-24);
+    --chart-series-5: var(--indigo-shades-base);
+  }
+
+  .dark {
+    /* Dark theme variables */
+    --generic-white: rgba(255, 255, 255, 1);
+    --generic-black: rgba(0, 0, 0, 1);
+    --bg-solid-base: rgba(12, 12, 14, 1);
+    --bg-solid-base-dynamic: rgb(0, 0, 0);
+
+    /* Very dark gray/almost black */
+    --bg-solid-primary: rgba(28, 28, 30, 1);
+    /* Dark gray */
+    --bg-solid-secondary: rgba(58, 58, 60, 1);
+
+    --bg-solid-primary-rgb: 28, 28, 30;
+    --bg-solid-base-rgb: 12, 12, 14;
+
+    --white: rgba(0, 0, 0, 1);
+    --black: rgba(255, 255, 255, 1);
+
+    /* Background opacity colors - Dark */
+    --bg-opacity-white-quaternary: rgba(28, 28, 30, 0.32);
+    --bg-opacity-white-tertiary: rgba(28, 28, 30, 0.64);
+    --bg-opacity-white-secondary: rgba(28, 28, 30, 0.72);
+    --bg-opacity-white-primary: rgba(28, 28, 30, 0.8);
+    --bg-opacity-white-modal-bg: rgba(28, 28, 30, 0.88);
+
+    --bg-opacity-base-quaternary: rgba(0, 0, 0, 0.32);
+    --bg-opacity-base-tertiary: rgba(0, 0, 0, 0.64);
+    --bg-opacity-base-secondary: rgba(0, 0, 0, 0.72);
+    --bg-opacity-base-primary: rgba(0, 0, 0, 0.8);
+    --progressive-blur-rgb: 0, 0, 0;
+    --bg-opacity-base-modal-bg: rgba(0, 0, 0, 0.88);
+
+    /* Gray opacity backgrounds - Dark */
+    --bg-opacity-gray-quaternary: rgba(12, 12, 14, 0.32);
+    --bg-opacity-gray-tertiary: rgba(12, 12, 14, 0.64);
+    --bg-opacity-gray-secondary: rgba(12, 12, 14, 0.72);
+    --bg-opacity-gray-primary: rgba(12, 12, 14, 0.8);
+
+    /* Text colors - Dark */
+    --text-quaternary: rgba(255, 255, 255, 0.36);
+    --text-tertiary: rgba(255, 255, 255, 0.64);
+    --text-secondary: rgba(255, 255, 255, 0.76);
+    --text-primary: rgba(255, 255, 255, 0.92);
+
+    /* Text colors onDark */
+    --text-quaternary-onDark: rgba(0, 0, 0, 0.32);
+    --text-tertiary-onDark: rgba(0, 0, 0, 0.6);
+    --text-secondary-onDark: rgba(0, 0, 0, 0.72);
+    --text-primary-onDark: rgba(0, 0, 0, 0.88);
+
+    /* Strokes - Dark */
+    --stroke-tertiary: rgba(255, 255, 255, 0.08);
+    --stroke-secondary: rgba(255, 255, 255, 0.12);
+    --stroke-primary: rgba(255, 255, 255, 0.16);
+
+    /* Layer system - Dark: the same Figma variables, resolved by the dark theme's own tokens. */
+    --layer-tray-fill: var(--bg-opacity-white-quaternary);
+    --layer-small-tray-fill: var(--bg-opacity-gray-tertiary);
+    --layer-crumb-fill: var(--bg-opacity-white-secondary);
+    --layer-card-overlay: var(--bg-opacity-white-tertiary);
+    --layer-surface-fill: var(--bg-solid-primary);
+    --layer-edge-stroke: var(--app-color-stroke-gradient-32);
+    --layer-surface-stroke: var(--stroke-secondary);
+    --layer-disc-stroke: var(--stroke-tertiary);
+    --bg-opacity-gradient-12: rgba(28, 28, 30, 0.12);
+    --box-shadow-static-3: 0px 0px 80px 0px rgba(0, 0, 0, 0.24);
+    --box-shadow-island: 0px 0px 40px 0px rgba(0, 0, 0, 0.12);
+    --box-shadow-aibar: 0px 0px 16px 0px rgba(0, 0, 0, 0.08);
+    --drop-shadow-avatar: 0px 2px 1.5px rgba(0, 0, 0, 0.04);
+    --blur-layer: 10px;
+    --layer-column-fill: var(--bg-opacity-base-tertiary);
+    --box-shadow-column: 0px 0px 25px 3px rgba(0, 0, 0, 0.12), 0px 60px 90px -30px rgba(0, 0, 0, 0.24);
+    /* Media card and folder tile (Figma 15829:18978, Storage 12987:50531). */
+    --box-shadow-static-1: 0px 0px 24px 0px rgba(0, 0, 0, 0.08); /* Drop shadow/Static 1 */
+    --box-shadow-media-card: 0px 0px 16px 0px rgba(0, 0, 0, 0.12); /* Product Card effect */
+    --box-shadow-section-card: 0px 2px 4px 0px rgba(0, 0, 0, 0.04), 0px 4px 6px 0px rgba(0, 0, 0, 0.08);
+    --tag-green-fill: rgba(52, 199, 89, 0.16);
+    --tag-green-text: rgba(48, 209, 88, 1);
+    --tag-blue-fill: rgba(0, 132, 255, 0.16);
+
+    /* Stroke Gradients - Dark */
+    --app-color-stroke-gradient-0: rgba(255, 255, 255, 0);
+    --app-color-stroke-gradient-12: rgba(255, 255, 255, 0.12);
+    --app-color-stroke-gradient-32: rgba(255, 255, 255, 0.32);
+
+    /* Gray shades - Dark */
+    --gray-shades-1: rgba(28, 28, 30, 1);
+    --gray-shades-2: rgba(44, 44, 46, 1);
+    --gray-shades-3: rgba(58, 58, 60, 1);
+    --gray-shades-4: rgba(72, 72, 74, 1);
+    --gray-shades-5: rgba(99, 99, 102, 1);
+    --gray-shades-6-ld: rgba(142, 142, 147, 1);
+    --gray-shades--5: rgba(174, 174, 178, 1);
+    --gray-shades--4: rgba(199, 199, 204, 1);
+    --gray-shades--3: rgba(209, 209, 214, 1);
+    --gray-shades--2: rgba(229, 229, 234, 1);
+    --gray-shades--1: rgba(242, 242, 247, 1);
+
+    /* Gray fills - Dark */
+    --gray-fill-quaternary: rgba(116, 116, 128, 0.16);
+    --gray-fill-tertiary: rgba(118, 118, 128, 0.24);
+    --gray-fill-secondary: rgba(120, 120, 128, 0.32);
+    --gray-fill-primary: rgba(120, 120, 128, 0.36);
+
+    /* Primary colors - Dark */
+    --primary-shades-24: rgba(57, 73, 194, 1);
+    --primary-shades-12: rgba(66, 84, 224, 1);
+    --primary-shades-base: rgba(75, 96, 255, 1);
+    --primary-shades--12: rgba(97, 115, 255, 1);
+    --primary-shades--24: rgba(118, 134, 255, 1);
+    --primary-fill-quaternary: rgba(75, 96, 255, 0.16);
+    --primary-fill-tertiary: rgba(75, 96, 255, 0.24);
+    --primary-fill-secondary: rgba(75, 96, 255, 0.32);
+    --primary-fill-primary: rgba(75, 96, 255, 0.36);
+    --editor-selection-bg: rgba(75, 96, 255, 0.15);
+
+    /* Blue colors - Dark */
+    --blue-shades-24: rgba(8, 100, 194, 1);
+    --blue-shades-12: rgba(9, 116, 224, 1);
+    --blue-shades-base: rgba(0, 132, 255, 1);
+    --blue-shades--12: rgba(40, 147, 255, 1);
+    --blue-shades--24: rgba(69, 161, 255, 1);
+    --blue-fill-quaternary: rgba(0, 132, 255, 0.16);
+    --blue-fill-tertiary: rgba(0, 132, 255, 0.24);
+    --blue-fill-secondary: rgba(0, 132, 255, 0.32);
+    --blue-fill-primary: rgba(0, 132, 255, 0.36);
+
+    /* Green colors - Dark */
+    --green-shades-24: rgba(37, 159, 67, 1);
+    --green-shades-12: rgba(42, 184, 77, 1);
+    --green-shades-base: rgba(48, 209, 88, 1);
+    --green-shades--12: rgba(73, 215, 108, 1);
+    --green-shades--24: rgba(98, 220, 128, 1);
+    --green-fill-quaternary: rgba(48, 209, 88, 0.16);
+    --green-fill-tertiary: rgba(48, 209, 88, 0.24);
+    --green-fill-secondary: rgba(48, 209, 88, 0.32);
+    --green-fill-primary: rgba(48, 209, 88, 0.36);
+
+    /* Orange colors - Dark */
+    --orange-shades-24: rgba(194, 121, 8, 1);
+    --orange-shades-12: rgba(224, 140, 9, 1);
+    --orange-shades-base: rgba(255, 159, 10, 1);
+    --orange-shades--12: rgba(255, 171, 40, 1);
+    --orange-shades--24: rgba(255, 182, 69, 1);
+    --orange-fill-quaternary: rgba(255, 159, 10, 0.16);
+    --orange-fill-tertiary: rgba(255, 159, 10, 0.24);
+    --orange-fill-secondary: rgba(255, 159, 10, 0.32);
+    --orange-fill-primary: rgba(255, 159, 10, 0.36);
+
+    /* Yellow colors - Dark */
+    --yellow-shades-24: rgba(173, 145, 7, 1);
+    --yellow-shades-12: rgba(214, 180, 8, 1);
+    --yellow-shades-base: rgba(255, 214, 10, 1);
+    --yellow-shades--12: rgba(255, 222, 51, 1);
+    --yellow-shades--24: rgba(255, 230, 92, 1);
+    --yellow-fill-quaternary: rgba(255, 214, 10, 0.16);
+    --yellow-fill-tertiary: rgba(255, 214, 10, 0.24);
+    --yellow-fill-secondary: rgba(255, 214, 10, 0.32);
+    --orange-fill-primary: rgba(255, 159, 10, 0.36);
+
+    /* Red colors - Dark */
+    --red-shades-24: rgba(194, 52, 44, 1);
+    --red-shades-12: rgba(224, 61, 51, 1);
+    --red-shades-base: rgba(255, 69, 58, 1);
+    --red-shades--12: rgba(255, 92, 82, 1);
+    --red-shades--24: rgba(255, 113, 105, 1);
+    --red-fill-quaternary: rgba(255, 69, 58, 0.16);
+    --red-fill-tertiary: rgba(255, 69, 58, 0.24);
+    --red-fill-secondary: rgba(255, 69, 58, 0.32);
+    --red-fill-primary: rgba(255, 69, 58, 0.36);
+
+    /* Purple colors - Dark */
+    --purple-shades-24: rgba(140, 50, 180, 1);
+    --purple-shades-12: rgba(162, 68, 210, 1);
+    --purple-shades-base: rgba(191, 90, 242, 1);
+    --purple-shades--12: rgba(215, 130, 255, 1);
+    --purple-shades--24: rgba(230, 160, 255, 1);
+    --purple-fill-quaternary: rgba(191, 90, 242, 0.16);
+    --purple-fill-tertiary: rgba(191, 90, 242, 0.24);
+    --purple-fill-secondary: rgba(191, 90, 242, 0.32);
+    --purple-fill-primary: rgba(191, 90, 242, 0.36);
+    --indigo-shades-base: rgba(94, 92, 230, 1);
+    --indigo-fill-quaternary: rgba(94, 92, 230, 0.16);
+    --indigo-fill-tertiary: rgba(94, 92, 230, 0.24);
+    --indigo-fill-secondary: rgba(94, 92, 230, 0.32);
+    --indigo-fill-primary: rgba(94, 92, 230, 0.36);
+
+    /* Pink colors - Dark */
+    --pink-shades-24: rgba(194, 42, 72, 1);
+    --pink-shades-12: rgba(224, 48, 83, 1);
+    --pink-shades-base: rgba(255, 55, 95, 1);
+    --pink-shades--12: rgba(255, 79, 114, 1);
+    --pink-shades--24: rgba(255, 103, 133, 1);
+    --pink-fill-quaternary: rgba(255, 55, 95, 0.16);
+    --pink-fill-tertiary: rgba(255, 55, 95, 0.24);
+    --pink-fill-secondary: rgba(255, 55, 95, 0.32);
+    --pink-fill-primary: rgba(255, 55, 95, 0.36);
+
+    /* Gradient Border Colors - Dark Theme */
+    --gradient-border-1: rgba(255, 255, 255, 0.28);
+    --gradient-border-2: rgba(255, 255, 255, 0.02);
+    --gradient-border-3: rgba(255, 255, 255, 0.04);
+    --gradient-border-4: rgba(255, 255, 255, 0.32);
+
+    /* Credit chart colors - Dark (validated against the dark surface: a deeper orange) */
+    --chart-app-conversations: var(--blue-shades-base);
+    --chart-app-assistant: var(--green-shades-24);
+    --chart-app-voice: var(--purple-shades-base);
+    --chart-app-campaigns: var(--orange-shades-24);
+    --chart-app-segments: var(--indigo-shades-base);
+
+    /* Chart series - Dark (validated against #191919: the deeper orange) */
+    --chart-series-1: var(--blue-shades-base);
+    --chart-series-2: var(--orange-shades-24);
+    --chart-series-3: var(--purple-shades-base);
+    --chart-series-4: var(--green-shades-24);
+    --chart-series-5: var(--indigo-shades-base);
+  }
+
+  /*
+   * legacy brand accents. Scoped to the legacy app only: their magenta is a different hue
+   * from our own `pink-shades-base` rose, so it is kept as app-local variables rather than shifting a
+   * global token every other surface reads.
+   */
+  .legacy-app {
+    --qs-accent: rgb(200, 30, 120);
+    --qs-accent-soft: rgb(232, 71, 127);
+    --qs-accent-strong: rgb(163, 21, 97);
+    --qs-gradient: linear-gradient(118deg, rgb(232, 71, 127) 0%, rgb(200, 30, 120) 100%);
+    --qs-tint: rgba(200, 30, 120, 0.08);
+    --qs-tint-strong: rgba(200, 30, 120, 0.15);
+    /* The selected nav pill needs to hold its own against white; the 0.08 tint that reads fine as a
+       row wash disappears there. Dark mode's tint is already twice as heavy, so it keeps it. */
+    --qs-nav-active: rgba(200, 30, 120, 0.18);
+    --qs-ink: rgb(24, 24, 27);
+    --qs-on-ink: rgb(255, 255, 255);
+  }
+
+  /* Lift the magenta and thicken the tints so they hold up against a near-black panel. */
+  .dark .legacy-app {
+    --qs-accent: rgb(238, 88, 152);
+    --qs-accent-soft: rgb(247, 126, 176);
+    --qs-accent-strong: rgb(214, 62, 130);
+    --qs-gradient: linear-gradient(118deg, rgb(247, 118, 170) 0%, rgb(214, 45, 128) 100%);
+    --qs-tint: rgba(238, 88, 152, 0.16);
+    --qs-tint-strong: rgba(238, 88, 152, 0.26);
+    --qs-nav-active: rgba(238, 88, 152, 0.16);
+    --qs-ink: rgb(244, 244, 246);
+    --qs-on-ink: rgb(18, 18, 20);
+  }
+}
+
+/* Legacy element styles. Scoped out of system components (CONVENTIONS.md section 8): a system
+   component's own element ([data-ds-component]), an element marked [data-ds-text], and (for size,
+   line height and tracking) any element carrying a system text style (ds-text-*), which sets its own.
+   :where() keeps the specificity of the bare element selector, so the legacy site is unchanged. */
+h1:where(:not([data-ds-component], [data-ds-text], [class^='ds-text-'], [class*=' ds-text-'])) {
+  font-size: 40px;
+  line-height: 1.2;
+  letter-spacing: -0.25px;
+}
+
+h1:where(:not([data-ds-component], [data-ds-text])) {
+  color: var(--text-primary);
+}
+
+h2:where(:not([data-ds-component], [data-ds-text], [class^='ds-text-'], [class*=' ds-text-'])) {
+  font-size: 36px;
+  line-height: 1.22;
+}
+
+h2:where(:not([data-ds-component], [data-ds-text])) {
+  color: var(--text-primary);
+}
+
+h3:where(:not([data-ds-component], [data-ds-text], [class^='ds-text-'], [class*=' ds-text-'])) {
+  font-size: 32px;
+  line-height: 1.25;
+}
+
+h3:where(:not([data-ds-component], [data-ds-text])) {
+  color: var(--text-primary);
+}
+
+h4:where(:not([data-ds-component], [data-ds-text], [class^='ds-text-'], [class*=' ds-text-'])) {
+  font-size: 28px;
+  line-height: 1.29;
+  letter-spacing: 0.24px;
+}
+
+h4:where(:not([data-ds-component], [data-ds-text])) {
+  color: var(--text-primary);
+}
+
+h5:where(:not([data-ds-component], [data-ds-text], [class^='ds-text-'], [class*=' ds-text-'])) {
+  font-size: 24px;
+  line-height: 1.33;
+}
+
+h5:where(:not([data-ds-component], [data-ds-text])) {
+  color: var(--text-primary);
+}
+
+h6:where(:not([data-ds-component], [data-ds-text], [class^='ds-text-'], [class*=' ds-text-'])) {
+  font-size: 20px;
+  line-height: 1.4;
+}
+
+h6:where(:not([data-ds-component], [data-ds-text])) {
+  color: var(--text-primary);
+}
+
+p:where(:not([data-ds-component], [data-ds-text], [class^='ds-text-'], [class*=' ds-text-'])) {
+  line-height: 1.6;
+}
+
+@media (max-width: 768px) {
+  body {
+    font-size: 16px;
+    line-height: 1.6;
+  }
+
+  h1:where(:not([data-ds-component], [data-ds-text], [class^='ds-text-'], [class*=' ds-text-'])) {
+    font-size: 32px;
+    line-height: 1.25;
+  }
+
+  h2:where(:not([data-ds-component], [data-ds-text], [class^='ds-text-'], [class*=' ds-text-'])) {
+    font-size: 28px;
+    line-height: 1.29;
+  }
+
+  h3:where(:not([data-ds-component], [data-ds-text], [class^='ds-text-'], [class*=' ds-text-'])) {
+    font-size: 24px;
+    line-height: 1.33;
+  }
+
+  h4:where(:not([data-ds-component], [data-ds-text], [class^='ds-text-'], [class*=' ds-text-'])) {
+    font-size: 20px;
+    line-height: 1.4;
+  }
+}
+
+@layer components {
+  /* Card Variants */
+  .display-large {
+    @apply text-[72px] leading-[88px] text-text-primary tracking-[-1.44px];
+  }
+
+  .display-medium {
+    @apply text-[56px] leading-[64px] text-text-primary tracking-[-1.12px];
+  }
+
+  .display-small {
+    @apply text-[48px] leading-[56px] text-text-primary tracking-[-0.96px];
+  }
+
+  .paragraph-large {
+    @apply text-[16px] leading-[1.5] text-text-primary sm-layout:text-[18px] sm-layout:leading-[1.56];
+  }
+
+  .paragraph-medium {
+    @apply text-[14px] leading-[1.43] text-text-primary tracking-[0.2px] sm-layout:text-[16px] sm-layout:leading-[1.5];
+  }
+
+  .paragraph-small {
+    @apply text-[12px] leading-[1.33] text-text-primary tracking-[0.1px] sm-layout:text-[14px] sm-layout:leading-[1.43];
+  }
+
+  .paragraph-xsmall {
+    @apply text-[11px] leading-[1.27] text-text-primary tracking-[0.2px] sm-layout:text-[12px] sm-layout:leading-[1.33];
+  }
+
+  .overline {
+    @apply text-[8px] leading-[12px] text-text-primary tracking-[0.4px];
+  }
+
+  /*typography */
+  .xs-typography {
+    @apply text-[11px] leading-[14px] tracking-[0.2px] not-italic font-medium sm-layout:text-[12px] sm-layout:leading-[16px];
+  }
+
+  .sm-typography {
+    @apply text-[12px] leading-[16px] tracking-[0.1px] not-italic font-medium sm-layout:text-[14px] sm-layout:leading-[20px];
+  }
+
+  .md-typography {
+    @apply text-[14px] leading-[20px] tracking-[0.2px] not-italic font-medium sm-layout:text-[16px] sm-layout:leading-[24px];
+  }
+
+  .lg-typography {
+    @apply text-[16px] leading-[24px] not-italic font-medium sm-layout:text-[18px] sm-layout:leading-[28px];
+  }
+
+  /* Skips the system's own checkbox ([data-ds-component]); tokens/semantic.css keeps its press area. */
+  input[type='checkbox']:where(:not([data-ds-component])) {
+    @apply appearance-none w-[20px] h-[20px] border border-stroke-primary rounded-[5px] checked:bg-primary-shades-base checked:border-primary-shades-base focus:outline-none focus:ring-0 transition-all duration-200 ease-in-out cursor-pointer relative;
+  }
+
+  input[type='checkbox']:where(:not([data-ds-component]))::before {
+    content: '';
+    @apply absolute top-1 left-1/2 -translate-x-1/2 w-[12px] h-[8px] border-2 border-t-0 border-r-0 border-generic-white rotate-[-45deg] scale-0 opacity-0 transition-all duration-200 ease-in-out;
+    border-left-width: 2px;
+    border-bottom-width: 2px;
+  }
+
+  input[type='checkbox']:where(:not([data-ds-component])):checked::before {
+    @apply scale-100 opacity-100;
+  }
+
+  .motion-safe {
+    will-change: transform, opacity;
+  }
+
+  .gpu-accelerated {
+    transform: translateZ(0);
+    backface-visibility: hidden;
+    perspective: 1000px;
+  }
+
+  .scroll-optimized {
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: smooth;
+    scrollbar-width: thin;
+  }
+
+  @supports (height: 100dvh) {
+    .min-h-screen-safe {
+      min-height: 100dvh;
+    }
+  }
+
+  .orientation-portrait {
+    display: block;
+  }
+
+  .orientation-landscape {
+    display: none;
+  }
+
+  @media (orientation: landscape) {
+    .orientation-portrait {
+      display: none;
+    }
+
+    .orientation-landscape {
+      display: block;
+    }
+  }
+
+  .progressive-gradient-top {
+    background: linear-gradient(
+      to bottom,
+      rgba(var(--bg-solid-primary-rgb), 0.8) 0%,
+      rgba(var(--bg-solid-primary-rgb), 0) 99.86%
+    );
+  }
+
+  .progressive-gradient-bottom {
+    background: linear-gradient(
+      to top,
+      rgba(var(--bg-solid-primary-rgb), 0.8) 0%,
+      rgba(var(--bg-solid-primary-rgb), 0) 99.86%
+    );
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Hide scrollbar for IE, Edge and Firefox */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  /* IE and Edge */
+  scrollbar-width: none;
+  /* Firefox */
+}
+
+/* Scrollbar — global defaults */
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--stroke-secondary);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--stroke-primary);
+}
+
+/* Firefox */
+* {
+  scrollbar-color: var(--stroke-secondary) transparent;
+}
+
+/* Custom scrollbar utilities */
+.scrollbar-hide {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--stroke-secondary) transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  height: 4px;
+  width: 4px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background-color: var(--stroke-secondary);
+  border-radius: 9999px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background-color: var(--stroke-primary);
+}
+
+.scrollbar-x-only {
+  scrollbar-width: thin;
+  scrollbar-color: var(--stroke-secondary) transparent;
+  overflow-y: auto;
+  overflow-x: auto;
+}
+
+.scrollbar-x-only::-webkit-scrollbar:horizontal {
+  height: 6px;
+}
+
+.scrollbar-x-only::-webkit-scrollbar:vertical {
+  width: 0;
+  display: none;
+}
+
+.scrollbar-x-only::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollbar-x-only::-webkit-scrollbar-thumb {
+  background-color: var(--stroke-secondary);
+  border-radius: 9999px;
+}
+
+.scrollbar-x-only::-webkit-scrollbar-thumb:hover {
+  background-color: var(--stroke-primary);
+}
+
+/* Show scrollbar on hover */
+.hover\:scrollbar-show:hover {
+  scrollbar-width: thin;
+  scrollbar-color: var(--stroke-secondary) transparent;
+}
+
+.hover\:scrollbar-show:hover::-webkit-scrollbar {
+  display: block;
+  height: 4px;
+  width: 4px;
+}
+
+.hover\:scrollbar-show:hover::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.hover\:scrollbar-show:hover::-webkit-scrollbar-thumb {
+  background-color: var(--stroke-secondary);
+  border-radius: 9999px;
+}
+
+.hover\:scrollbar-show:hover::-webkit-scrollbar-thumb:hover {
+  background-color: var(--stroke-primary);
+}
+
+input[type='date']::-webkit-inner-spin-button,
+input[type='date']::-webkit-calendar-picker-indicator {
+  opacity: 0.1;
+  cursor: pointer;
+  -webkit-appearance: none;
+}
+
+/* Grid layout styles */
+
+@keyframes growAndCenter {
+  0% {
+    position: fixed;
+    width: var(--original-width);
+    height: var(--original-height);
+    top: var(--viewport-top);
+    left: var(--viewport-left);
+    transform: translate(0, 0);
+  }
+
+  100% {
+    position: fixed;
+    width: calc(100% - 128px);
+    height: calc(100% - 128px);
+    top: 64px;
+    left: 64px;
+    transform: translate(0, 0);
+  }
+}
+
+/* Mobile version of growAndCenter animation */
+@media (max-width: 768px) {
+  @keyframes growAndCenter {
+    0% {
+      position: fixed;
+      width: var(--original-width);
+      height: var(--original-height);
+      top: var(--viewport-top);
+      left: var(--viewport-left);
+      transform: translate(0, 0);
+    }
+
+    100% {
+      position: fixed;
+      width: calc(100% - 24px);
+      height: calc(100% - 24px);
+      top: 12px;
+      left: 12px;
+      transform: translate(0, 0);
+    }
+  }
+}
+
+.is-extended {
+  animation: growAndCenter 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  z-index: 1000;
+  backdrop-filter: blur(40px);
+  border-radius: var(--radius-max);
+}
+
+@keyframes shrinkBack {
+  0% {
+    position: fixed;
+    width: calc(100% - 128px);
+    height: calc(100% - 128px);
+    top: 64px;
+    left: 64px;
+    transform: translate(0, 0);
+  }
+
+  100% {
+    position: fixed;
+    width: var(--original-width);
+    height: var(--original-height);
+    top: var(--viewport-top);
+    left: var(--viewport-left);
+    transform: translate(0, 0);
+  }
+}
+
+/* Mobile version of shrinkBack animation */
+@media (max-width: 767px) {
+  @keyframes shrinkBack {
+    0% {
+      position: fixed;
+      width: calc(100% - 24px);
+      height: calc(100% - 24px);
+      top: 12px;
+      left: 12px;
+      transform: translate(0, 0);
+    }
+
+    100% {
+      position: fixed;
+      width: var(--original-width);
+      height: var(--original-height);
+      top: var(--viewport-top);
+      left: var(--viewport-left);
+      transform: translate(0, 0);
+    }
+  }
+}
+
+.is-shrinking {
+  animation: shrinkBack 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  z-index: 1000;
+}
+
+/* Resize handle styles */
+.react-resizable-handle {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  opacity: 0;
+  transition: opacity 0.2s ease-in-out;
+  z-index: 10;
+  cursor: se-resize;
+}
+
+/* Hide resize handle for section widgets */
+[data-widget-name='Section'] .react-resizable-handle {
+  display: none;
+}
+
+.react-resizable-handle::after {
+  display: none;
+}
+
+.react-resizable-handle::before {
+  content: '';
+  position: absolute;
+  bottom: -8px;
+  right: -8px;
+  width: 46px;
+  height: 46px;
+  background-repeat: no-repeat;
+  background-position: center;
+  -webkit-mask-image: url('/resize-handle.svg');
+  mask-image: url('/resize-handle.svg');
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  background-color: var(--gray-shades--3);
+}
+
+.react-grid-item:hover .react-resizable-handle {
+  opacity: 1;
+}
+
+/* Hide resize handle when widget is being dragged */
+.react-grid-item.react-grid-placeholder .react-resizable-handle {
+  display: none;
+}
+
+/* Swiper overrides */
+.swiper-wrapper {
+  display: flex;
+  align-items: center;
+}
+
+.swiper-slide {
+  width: auto !important;
+}
+
+.react-grid-item.react-grid-placeholder {
+  background: var(--text-tertiary) !important;
+  border-radius: 24px !important;
+  border: 2px solid var(--stroke-secondary) !important;
+}
+
+.widgetOptionSizeSwiper {
+  width: 100% !important;
+  height: calc(100% - 16px);
+  /* user-select: none; */
+}
+
+.widgetOptionSizeSwiper .swiper-slide {
+  /* width: fit-content;
+  padding: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center; */
+}
+
+.widgetOptionSizeSwiper .swiper-wrapper {
+  /* align-items: center !important; */
+}
+
+.widgetOptionSizeSwiper .swiper-button-disabled {
+  display: none;
+}
+
+/* Tip Tap styles */
+.editorContent div {
+  height: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+  padding: 2px;
+  line-height: normal;
+}
+
+.editorContent div:focus-visible {
+  outline: 2px solid var(--stroke-primary);
+}
+
+.description-content p {
+  /* height: 100%; */
+  overflow: hidden;
+  box-sizing: border-box;
+  /* padding: 2px; */
+  padding: 0px;
+  line-height: normal;
+}
+
+.description-content p:focus-visible {
+  outline: 1px solid var(--gray-shades--3);
+
+  /* border: 1px solid var(--gray-shades--3); */
+}
+
+.is-editor-empty:first-child::before {
+  color: var(--gray-shades-6-ld);
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+.sectionEditorContent div:focus-visible {
+  outline: none;
+  height: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.reactEasyCrop_Container {
+  border-radius: 24px;
+  background: var(--bg-solid-primary);
+}
+
+/* Map Tiler Marker */
+.custom-marker {
+  @apply absolute z-[1];
+  transform: translate(-50%, -50%);
+  background-color: var(--bg-solid-primary);
+  border-radius: 50%;
+  transition: all 0.2s ease-in-out;
+}
+
+.custom-marker:hover {
+  transform: translate(-50%, -50%) scale(1.05);
+}
+
+.custom-marker:active {
+  transform: translate(-50%, -50%) scale(0.95);
+}
+
+.custom-marker::after {
+  content: '';
+  @apply absolute top-[calc(100%-1px)] left-1/2 -translate-x-1/2;
+  border-top: 6px solid black;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  transition: border-color 0.2s ease-in-out;
+}
+
+.custom-marker:hover::after {
+  border-top-color: var(--primary-shades-base);
+}
+
+/* Prevent text selection */
+.noselect {
+  -webkit-touch-callout: none;
+  /* iOS Safari */
+  -webkit-user-select: none;
+  /* Safari */
+  -khtml-user-select: none;
+  /* Konqueror HTML */
+  -moz-user-select: none;
+  /* Old versions of Firefox */
+  -ms-user-select: none;
+  /* Internet Explorer/Edge */
+  user-select: none;
+  /* Non-prefixed version, currently
+                                  supported by Chrome, Edge, Opera and Firefox */
+}
+
+/* Shimmer animations for widget creation loading */
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes slide-shimmer {
+  0% {
+    transform: translateX(-100%) skewX(-12deg);
+  }
+
+  100% {
+    transform: translateX(300%) skewX(-12deg);
+  }
+}
+
+.animate-shimmer {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.1) 25%,
+    rgba(255, 255, 255, 0.3) 50%,
+    rgba(255, 255, 255, 0.1) 75%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 2s infinite linear;
+}
+
+.animate-slide-shimmer {
+  animation: slide-shimmer 1.5s infinite ease-in-out;
+}
+
+/* Typing indicator animation */
+@keyframes bounce {
+  0%,
+  80%,
+  100% {
+    transform: scale(0);
+  }
+
+  40% {
+    transform: scale(1);
+  }
+}
+
+.animate-bounce {
+  animation: bounce 1.4s infinite ease-in-out both;
+}
+
+.slick-border-gradient {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(125deg, var(--bg-opacity-gray-primary)) padding-box,
+    linear-gradient(
+        135deg,
+        var(--gradient-border-1),
+        var(--gradient-border-2),
+        var(--gradient-border-3),
+        var(--gradient-border-4)
+      )
+      border-box;
+  backdrop-filter: blur(80px);
+}
+
+.slick-border-gradient-2 {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(125deg, var(--bg-opacity-gray-primary)) padding-box,
+    linear-gradient(
+        135deg,
+        var(--gradient-border-1),
+        var(--gradient-border-2),
+        var(--gradient-border-3),
+        var(--gradient-border-4)
+      )
+      border-box;
+  backdrop-filter: blur(80px);
+}
+
+@keyframes scrollLeft {
+  from {
+    transform: translate3d(-33.333%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes scrollRight {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-33.333%, 0, 0);
+  }
+}
+
+@keyframes gradientSlide {
+  from {
+    background-position: -100% center;
+  }
+  to {
+    background-position: 0% center;
+  }
+}
+
+@keyframes gradientShimmer {
+  from {
+    background-position: 200% center;
+  }
+  to {
+    background-position: -200% center;
+  }
+}
+
+.animate-scroll-left {
+  animation: scrollLeft var(--animation-duration, 30000ms) linear infinite;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  will-change: transform;
+}
+
+.animate-scroll-right {
+  animation: scrollRight var(--animation-duration, 30000ms) linear infinite;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  will-change: transform;
+}
+
+.app-gb-frame {
+  --app-gb-border-width: 1px;
+  --app-gb-radius: 9999px; /* Default for pill shape */
+  --app-gb-gradient: var(--app-gradient-stroke);
+
+  position: relative;
+  display: inline-block;
+  padding: var(--app-gb-border-width);
+  border-radius: var(--app-gb-radius);
+}
+
+.app-gb-frame::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: var(--app-gb-radius);
+  padding: var(--app-gb-border-width);
+  background: var(--app-gb-gradient);
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+.app-gb-inner {
+  position: relative;
+  border-radius: calc(var(--app-gb-radius) - var(--app-gb-border-width));
+  overflow: hidden;
+}
+
+.chat-area-blur-top {
+  isolation: isolate;
+}
+
+.chat-area-blur-top::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  backdrop-filter: blur(6px);
+  -webkit-mask-image: linear-gradient(to top, transparent 0%, black 50%);
+  mask-image: linear-gradient(to top, transparent 0%, black 50%);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.chat-area-blur-top::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    var(--bg-solid-base) 0%,
+    rgba(var(--bg-solid-base-rgb), 0) 100%
+  );
+  -webkit-mask-image: linear-gradient(to right, black calc(100% - 12px), transparent 100%);
+  mask-image: linear-gradient(to right, black calc(100% - 12px), transparent 100%);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.chat-area-blur-bottom {
+  isolation: isolate;
+}
+
+.chat-area-blur-bottom::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  backdrop-filter: blur(6px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 50%);
+  mask-image: linear-gradient(to bottom, transparent 0%, black 50%);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.chat-area-blur-bottom::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(var(--bg-solid-base-rgb), 0) 0%,
+    var(--bg-solid-base) 100%
+  );
+  -webkit-mask-image: linear-gradient(to right, black calc(100% - 12px), transparent 100%);
+  mask-image: linear-gradient(to right, black calc(100% - 12px), transparent 100%);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.header-backdrop-blur {
+  isolation: isolate;
+}
+
+.header-backdrop-blur::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(var(--bg-solid-base-rgb), 0.01);
+  backdrop-filter: blur(6px);
+  -webkit-mask-image: linear-gradient(to top, transparent 0%, black 50%);
+  mask-image: linear-gradient(to top, transparent 0%, black 50%);
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.header-backdrop-blur > * {
+  position: relative;
+  z-index: 1;
+}
+
+.footer-backdrop-blur {
+  isolation: isolate;
+}
+
+.footer-backdrop-blur::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(var(--bg-solid-base-rgb), 0.01);
+  backdrop-filter: blur(6px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 50%);
+  mask-image: linear-gradient(to bottom, transparent 0%, black 50%);
+  border-bottom-left-radius: inherit;
+  border-bottom-right-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.footer-backdrop-blur > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* The space's home screen (SpaceHome): the page places every tile itself (layoutHome). */
+.space-home {
+  container-type: inline-size;
+}
+/*
+ * The space's loading skeleton (SpaceSkeleton) at the home grid's default: large cards four to a row, or
+ * two where the grid would have 6 columns (narrower than 12 columns of 60px and their gaps).
+ */
+.space-home-skeleton {
+  container-type: inline-size;
+}
+.home-skeleton-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@container (min-width: 896px) {
+  .home-skeleton-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+/* A new frame (a resized window, phone to computer): tiles take their places at once (SpaceHome). */
+[data-snap] > * {
+  transition: none !important;
+}
+
+/*
+ * A home card shorter than its design (180 on a computer, 164 on a phone): one line of description,
+ * and below 150 a tighter card (16px padding, a 44px disc), so its name and description always fit.
+ */
+@container (max-height: 158px) {
+  .home-card-desc {
+    -webkit-line-clamp: 1 !important;
+  }
+}
+@container (max-height: 150px) {
+  .home-card {
+    padding: 16px !important;
+  }
+  .home-card-disc {
+    width: 44px !important;
+    height: 44px !important;
+  }
+  .home-card-name {
+    padding-top: 10px !important;
+  }
+}
+
+/* Add/Edit CRM table modal sizing. Below sm-layout (mobile) it matches the
+   customers app modal (appModal defaults, min(800px, 100dvh - 160px)); from
+   sm-layout up it keeps the two-pane desktop height. The -80px offset in
+   -height accounts for CompactModal's floating title strip. */
+:root {
+  --crm-table-modal-max-height: min(880px, calc(100dvh - 80px));
+  --crm-table-modal-height: min(800px, calc(100dvh - 160px));
+}
+@media (min-width: 768px) {
+  :root {
+    --crm-table-modal-max-height: min(90dvh, 760px);
+    --crm-table-modal-height: calc(min(90dvh, 760px) - 80px);
+  }
+}
+
+.border-gradient-v2 {
+  position: relative;
+  border: none !important;
+}
+
+.border-gradient-v2::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  padding: 1.6px;
+  background: var(--app-gradient-stroke);
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/*
+ * Paints `.border-gradient-v2`'s ring ABOVE the element's own contents instead of behind them.
+ * Additive: the element keeps `border-gradient-v2`, and this only changes where the ring lands in
+ * the paint order.
+ *
+ * `.border-gradient-v2::before` sits at `z-index: 0`, which is above ordinary in-flow children but
+ * BELOW any child that carries a z-index of its own. A panel with floating chrome over a scroll
+ * region — the tasks thread, whose header bar is `absolute z-50` with an opaque masked band — has
+ * that child paint straight over the 1.6px ring, and the border disappears along the edges the
+ * chrome covers. The ring is `pointer-events: none`, so raising it changes nothing else, and the
+ * host is expected to carry `isolate` so the value stays inside that panel's stacking context.
+ *
+ * NOT named `border-gradient-v2-over`. `cn()` runs tailwind-merge, which reads two `border-`
+ * prefixed classes as one conflicting group and keeps only the last — which dropped
+ * `border-gradient-v2` itself and left the element with no ring at all. The name deliberately
+ * avoids the `border-` prefix so the two classes survive together.
+ */
+.gradient-ring-over::before {
+  z-index: 60;
+}
+
+@keyframes ds-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* The layer system (components/layers), exact to the app UI spec (DS-SPEC section 1). Every
+   value is a token from the theme blocks above; the px values are the spec's own. */
+@layer components {
+  /* Tray: the back layer (panels, the agent tray, the team). */
+  .ds-tray {
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    border-radius: var(--radius-max);
+    border: 1px solid var(--layer-edge-stroke);
+    background-color: var(--layer-tray-fill);
+    -webkit-backdrop-filter: blur(var(--blur-layer));
+    backdrop-filter: blur(var(--blur-layer));
+    box-shadow: var(--box-shadow-blur-container);
+  }
+  .ds-tray-pad {
+    padding: 16px;
+  }
+  /* Column tray (DS-SPEC section 5): the tray's material for a section panel's body, lighter and
+     with its own shadow; its blocks stand 16px apart. */
+  .ds-tray-column {
+    background-color: var(--layer-column-fill);
+    box-shadow: var(--box-shadow-column);
+  }
+  .ds-tray-column > .ds-panel-content {
+    gap: 16px;
+  }
+  .ds-column-shadow {
+    box-shadow: var(--box-shadow-column);
+  }
+  /* A panel's header floats over its content, which scrolls under it. */
+  .ds-panel-header {
+    position: absolute;
+    inset: 0 0 auto 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 16px 16px 8px 16px;
+    background: linear-gradient(to bottom, var(--bg-opacity-gradient-12), transparent);
+  }
+  /* A footer (an editor's save bar) stands under the content rather than over it. */
+  .ds-panel-footer {
+    flex-shrink: 0;
+    padding: 0 16px 16px 16px;
+  }
+  .ds-panel-content {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+    flex: 1 1 0%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 72px 16px;
+  }
+
+  /* Small tray: button groups, the avatar stack, the top bar's groups. */
+  .ds-small-tray {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+    min-width: 0;
+    border-radius: 999px;
+    border: 1px solid var(--layer-edge-stroke);
+    background-color: var(--layer-small-tray-fill);
+    -webkit-backdrop-filter: blur(var(--blur-layer));
+    backdrop-filter: blur(var(--blur-layer));
+    /* The system's control shadow: close enough to fit the room a window leaves around it. */
+    box-shadow: var(--sys-shadow-control);
+  }
+  /* An island whose slot holds nothing (a view with no action yet) shows no halo. */
+  [data-layer='action-island']:has([data-island-slot]:empty) {
+    display: none;
+  }
+  .ds-small-tray-aibar {
+    background-color: var(--layer-tray-fill);
+    box-shadow: var(--box-shadow-aibar);
+  }
+  .ds-small-tray-stack {
+    box-shadow: var(--box-shadow-aibar);
+  }
+
+  /* Breadcrumb tray: the app's identity on the top bar. */
+  .ds-crumb-tray {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 8px 16px 8px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--layer-edge-stroke);
+    background-color: var(--layer-crumb-fill);
+    -webkit-backdrop-filter: blur(var(--blur-layer));
+    backdrop-filter: blur(var(--blur-layer));
+    box-shadow: var(--box-shadow-static-3);
+  }
+  .ds-app-disc {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    border: 1px solid var(--layer-disc-stroke);
+    filter: drop-shadow(var(--drop-shadow-avatar));
+    color: var(--generic-white);
+    font-size: 16px;
+  }
+
+  /* Surface buttons: the white controls inside small trays. */
+  .ds-surface-button {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    border-radius: 999px;
+    border: 1px solid var(--layer-surface-stroke);
+    background-color: var(--layer-surface-fill);
+    box-shadow: var(--box-shadow-depth-2);
+    color: var(--gray-shades--3);
+  }
+  .ds-surface-button-icon {
+    padding: 8px;
+  }
+  .ds-surface-button-text {
+    gap: 8px;
+    padding: 8px 12px;
+    color: var(--text-secondary);
+  }
+  .ds-surface-button-primary {
+    border-color: var(--layer-disc-stroke);
+    background-color: var(--primary-shades-base);
+    color: var(--generic-white);
+  }
+  .ds-surface-button-title {
+    gap: 8px;
+    padding: 10px 16px;
+    color: var(--text-secondary);
+  }
+  .ds-surface-button-close {
+    padding: 10px;
+  }
+  /* Disc button: the surface button at hand size (48px, sm 40px), for controls reached for while
+     doing something else (a call's devices, its hang-up). The same material and stroke; its tones
+     add a switched-off device (the red glyph) and the destructive fill. */
+  .ds-disc-button {
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    font-size: 18px;
+    cursor: pointer;
+    transition: transform 150ms cubic-bezier(0, 0, 0.2, 1);
+  }
+  .ds-disc-button-sm {
+    width: 40px;
+    height: 40px;
+    font-size: 15px;
+  }
+  .ds-disc-button:hover {
+    filter: brightness(0.96);
+  }
+  .dark .ds-disc-button:hover {
+    filter: brightness(1.15);
+  }
+  .ds-disc-button:focus-visible {
+    outline: none;
+    box-shadow:
+      0 0 0 2px var(--bg-solid-base),
+      0 0 0 4px var(--primary-shades-base);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .ds-disc-button:active {
+      transform: scale(0.92);
+    }
+  }
+  .ds-disc-button-muted {
+    color: var(--red-shades-base);
+  }
+  .ds-disc-button-danger {
+    border-color: var(--layer-disc-stroke);
+    background-color: var(--red-shades-base);
+    color: var(--generic-white);
+  }
+  .ds-icon-16 {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    font-size: 12px;
+  }
+  .ds-icon-20 {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    font-size: 14px;
+  }
+  .ds-glyph-gray {
+    color: var(--gray-shades--3);
+  }
+  .ds-chevron {
+    color: var(--gray-shades--5);
+  }
+
+  /* Row: a list item inside a tray, and the surface every panel's content sits on. */
+  .ds-row,
+  .ds-surface {
+    display: flex;
+    min-width: 0;
+    width: 100%;
+    gap: 8px;
+    padding: 16px;
+    border-radius: var(--radius-4xl);
+    border: 1px solid var(--layer-edge-stroke);
+    background-color: var(--layer-surface-fill);
+  }
+  .ds-row {
+    flex-shrink: 0;
+    align-items: center;
+    text-align: left;
+  }
+  .ds-surface {
+    flex-direction: column;
+  }
+  .ds-row-add {
+    height: 56px;
+    padding: 8px;
+  }
+  .ds-add-disc {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 999px;
+    background-color: var(--primary-fill-tertiary);
+    color: var(--primary-shades-base);
+    font-size: 16px;
+  }
+  /* A section row's icon disc: a surface button's material at the row's avatar size. */
+  .ds-icon-disc {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 999px;
+    border: 1px solid var(--layer-surface-stroke);
+    background-color: var(--layer-surface-fill);
+    box-shadow: var(--box-shadow-depth-2);
+    color: var(--gray-shades--3);
+    font-size: 16px;
+  }
+
+  /* Avatars: a 1.6px ring in the surface colour and the avatar drop shadow; a badge in the corner. */
+  .ds-avatar {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    border-radius: 999px;
+    filter: drop-shadow(var(--drop-shadow-avatar));
+  }
+  .ds-avatar-face {
+    display: block;
+    overflow: hidden;
+    width: 100%;
+    height: 100%;
+    border-radius: 999px;
+    border: 1.6px solid var(--bg-solid-primary);
+  }
+  .ds-avatar-24 {
+    width: 24px;
+    height: 24px;
+  }
+  .ds-avatar-24 .ds-avatar-face {
+    border-width: 1.2px;
+  }
+  .ds-avatar-32 {
+    width: 32px;
+    height: 32px;
+  }
+  .ds-avatar-40 {
+    width: 40px;
+    height: 40px;
+  }
+  .ds-avatar-48 {
+    width: 48px;
+    height: 48px;
+  }
+  .ds-badge {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    border: 1px solid var(--generic-white);
+    color: var(--generic-white);
+  }
+  .ds-badge-ai {
+    background-color: var(--primary-shades-base);
+  }
+  .ds-badge-online {
+    background-color: var(--green-shades-base);
+  }
+  .ds-badge-8 {
+    width: 8px;
+    height: 8px;
+    font-size: 4px;
+  }
+  .ds-badge-10 {
+    width: 10px;
+    height: 10px;
+    font-size: 7px;
+  }
+  .ds-badge-12 {
+    width: 12px;
+    height: 12px;
+    font-size: 8px;
+  }
+  .ds-stack-face + .ds-stack-face {
+    margin-left: -12px;
+  }
+
+  /* Landing portrait card and its name island. */
+  .ds-card {
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+    min-width: 0;
+    border-radius: var(--radius-max);
+    border: 1px solid var(--layer-edge-stroke);
+    background-color: var(--layer-card-overlay);
+    box-shadow: var(--box-shadow-static-3);
+  }
+  /* A loading card's shimmer: a soft band of the classic tertiary overlay crossing the card,
+     transform only; still under reduced motion. */
+  .ds-shimmer::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      100deg,
+      transparent 20%,
+      var(--bg-opacity-white-tertiary) 50%,
+      transparent 80%
+    );
+    transform: translateX(-100%);
+    animation: ds-shimmer 1.6s ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ds-shimmer::after {
+      animation: none;
+      opacity: 0;
+    }
+  }
+  .ds-island {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+    padding: 16px;
+    border-radius: var(--radius-4xl);
+    border: 1px solid var(--layer-edge-stroke);
+    background-color: var(--layer-crumb-fill);
+    -webkit-backdrop-filter: blur(var(--blur-layer));
+    backdrop-filter: blur(var(--blur-layer));
+    box-shadow: var(--box-shadow-island);
+  }
+  .ds-card-grid {
+    display: grid;
+    gap: 24px;
+  }
+  .ds-page {
+    padding: 24px;
+  }
+
+  /* Panel contents (DS-SPEC section 5). */
+  .ds-section-card {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+    padding: 16px;
+    border-radius: var(--radius-4xl);
+    border-bottom: 1px solid var(--layer-edge-stroke);
+    background-color: var(--layer-surface-fill);
+    box-shadow: var(--box-shadow-section-card);
+  }
+  .ds-group-tray {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+    padding: 8px;
+    border-radius: var(--radius-4xl);
+    border: 1px solid var(--layer-edge-stroke);
+    background-color: var(--bg-opacity-base-tertiary);
+  }
+  .ds-group-title {
+    color: var(--text-primary);
+  }
+  .ds-group-label {
+    padding-left: 8px;
+    color: var(--text-primary);
+  }
+  .ds-field-list {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 8px 16px;
+    border-radius: var(--radius-3xl);
+    background-color: var(--layer-surface-fill);
+  }
+  /* The layers kit's field row (hand-built rows in the Products app). Not the system FieldRow, which
+     shares the class name and is laid out by components/system/tokens/semantic.css: it is skipped. */
+  .ds-field-row:where(:not([data-ds-component])) {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--layer-disc-stroke);
+  }
+  .ds-edit-button {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    border-radius: 999px;
+    color: var(--gray-shades--5);
+  }
+  .ds-kv-label {
+    width: 144px;
+    flex-shrink: 0;
+  }
+  .ds-badge-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    border-radius: 999px;
+  }
+  .ds-badge-outline {
+    border: 1px solid var(--stroke-primary);
+    color: var(--text-tertiary);
+  }
+  .ds-badge-filled {
+    background-color: var(--primary-shades-base);
+    color: var(--gray-shades-1);
+  }
+  .ds-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 12px;
+    border-radius: 999px;
+  }
+  .ds-tag-green {
+    background-color: var(--tag-green-fill);
+    color: var(--tag-green-text);
+  }
+  .ds-tag-blue {
+    background-color: var(--tag-blue-fill);
+    color: var(--blue-shades-base);
+  }
+  .ds-chip-container {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    border-radius: var(--radius-max);
+    border: 1px solid var(--layer-disc-stroke);
+    background-color: var(--bg-solid-secondary);
+  }
+
+  /* Media card (Figma Table Types "Product Card" 15829:18978). */
+  .ds-media-card {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    overflow: clip;
+    min-width: 0;
+    width: 100%;
+    border-radius: var(--radius-2xl);
+    border: 1px solid var(--layer-surface-stroke);
+    background-color: var(--layer-tray-fill);
+    -webkit-backdrop-filter: blur(var(--blur-layer));
+    backdrop-filter: blur(var(--blur-layer));
+    box-shadow: var(--box-shadow-media-card);
+    text-align: left;
+  }
+  .ds-media-picture {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    aspect-ratio: 5 / 4;
+    width: 100%;
+    padding: 8px;
+    overflow: clip;
+  }
+  .ds-media-caption {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 8px;
+    border: 1px solid var(--layer-edge-stroke);
+    border-bottom-left-radius: var(--radius-2xl);
+    border-bottom-right-radius: var(--radius-2xl);
+    background-color: var(--layer-card-overlay);
+    box-shadow: var(--box-shadow-island);
+  }
+  /* Folder tile (Figma Storage "Space" 12987:50531, "Plus-Files" 12987:50648). */
+  .ds-folder-tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+    width: 100%;
+    padding: 16px;
+    border-radius: var(--radius-2xl);
+  }
+  /* Files from the desktop held over the tile: its block answers before they are dropped. */
+  .ds-folder-tile[data-drop-target='true'] .ds-folder-block {
+    border-color: var(--primary-shades-base);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-shades-base) 28%, transparent), var(--box-shadow-static-1);
+    transform: scale(1.04);
+  }
+  .ds-folder-block {
+    position: relative;
+    transition: transform 160ms ease-out, box-shadow 160ms ease-out, border-color 160ms ease-out;
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: 8px;
+    padding: 16px;
+    overflow: clip;
+    border-radius: var(--radius-4xl);
+    border: 1px solid var(--layer-edge-stroke);
+    background-color: var(--layer-tray-fill);
+    box-shadow: var(--box-shadow-static-1);
+  }
+  .ds-folder-cell {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    overflow: clip;
+    padding: 10px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--layer-surface-stroke);
+    background-color: var(--layer-surface-fill);
+    box-shadow: var(--box-shadow-depth-2);
+    color: var(--gray-shades--3);
+    font-size: 14px;
+  }
+  /* The tile's menu: a 32px surface disc 8px inside the block's top-right corner, which itself
+     sits 16px inside the tile. */
+  .ds-folder-menu {
+    position: absolute;
+    top: 24px;
+    right: 24px;
+    z-index: 2;
+  }
+  /* A cover fills the block inside its 16px inset, the nested corner 24 - 16 = 8. */
+  .ds-folder-cover {
+    position: absolute;
+    inset: 16px;
+    overflow: clip;
+    border-radius: var(--radius-sm);
+  }
+  /* The round pick (20px, the folder cell's surface disc): its glyph size, depth, and the unpicked face. */
+  .ds-pick {
+    font-size: 10px;
+    box-shadow: var(--box-shadow-depth-2);
+  }
+  .ds-pick-off {
+    border-color: var(--layer-surface-stroke);
+    background-color: var(--layer-surface-fill);
+  }
+  /* The search field's surface, its magnifier and its clear glyph. */
+  .ds-search-field {
+    border-color: var(--layer-surface-stroke);
+    background-color: var(--layer-surface-fill);
+  }
+  .ds-search-glyph {
+    color: var(--gray-shades--4);
+  }
+  .ds-search-clear {
+    color: var(--gray-shades-6-ld);
+  }
+
+  /* Shared from the products app (components/layers ProfileCard, MediaChip). */
+  /* The price chip laid on a media card (Figma 15829:18980). */
+  .ds-price-chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    padding: 4px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--layer-disc-stroke);
+    background-color: var(--layer-crumb-fill);
+    -webkit-backdrop-filter: blur(var(--blur-sm));
+    backdrop-filter: blur(var(--blur-sm));
+    box-shadow: var(--box-shadow-static-1);
+    color: var(--text-primary);
+  }
+  .ds-price-chip-glyph {
+    color: var(--primary-shades-base);
+  }
+  /* A fact under the profile card's name (Figma Content profile card): a 24px box with a 16px
+     primary glyph, then P xs Regular tertiary. */
+  .ds-fact-glyph {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    font-size: 16px;
+    color: var(--primary-shades-base);
+  }
+  /* P xs/SemiBold (the price chip's amount): 12/16, tracking 0.2. */
+  .ds-p-xs-semibold {
+    font-size: 12px;
+    line-height: 16px;
+    letter-spacing: 0.2px;
+    font-weight: 600;
+  }
+
+  /* Counter tiles (the same tiles as Data Connect's monitor, shared as components/layers Counters): a
+     row of surfaces, a number over its label, two across on a phone, four from 768px. */
+  .ds-counters {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  @media (min-width: 768px) {
+    .ds-counters {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  .ds-counter {
+    align-items: flex-start;
+    gap: 2px;
+    text-align: left;
+  }
+  .ds-counter[aria-pressed='true'] {
+    box-shadow: 0 0 0 2px var(--primary-shades-base);
+  }
+
+  /* Type: the Figma paragraph styles, at their exact sizes. */
+  .ds-p-md-semibold {
+    font-size: 16px;
+    line-height: 24px;
+    letter-spacing: 0.2px;
+    font-weight: 600;
+  }
+  .ds-p-md-medium {
+    font-size: 16px;
+    line-height: 24px;
+    letter-spacing: 0.2px;
+    font-weight: 500;
+  }
+  .ds-p-md-regular {
+    font-size: 16px;
+    line-height: 24px;
+    letter-spacing: 0.2px;
+    font-weight: 400;
+  }
+  .ds-p-sm-semibold {
+    font-size: 14px;
+    line-height: 20px;
+    letter-spacing: 0.1px;
+    font-weight: 600;
+  }
+  .ds-p-sm-medium {
+    font-size: 14px;
+    line-height: 20px;
+    letter-spacing: 0.1px;
+    font-weight: 500;
+  }
+  .ds-p-sm-regular {
+    font-size: 14px;
+    line-height: 20px;
+    letter-spacing: 0.1px;
+    font-weight: 400;
+  }
+  .ds-p-xs-medium {
+    font-size: 12px;
+    line-height: 16px;
+    letter-spacing: 0.2px;
+    font-weight: 500;
+  }
+  .ds-p-xs-regular {
+    font-size: 12px;
+    line-height: 16px;
+    letter-spacing: 0.2px;
+    font-weight: 400;
+  }
+}
+
+.border-gradient-v2-outset {
+  position: relative;
+  border: none !important;
+}
+
+.border-gradient-v2-outset::before {
+  content: '';
+  position: absolute;
+  inset: -1.6px;
+  z-index: 0;
+  border-radius: inherit;
+  padding: 1.6px;
+  background: var(--app-gradient-stroke);
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+@property --gradient-angle {
+  syntax: '<angle>';
+  initial-value: 100deg;
+  inherits: false;
+}
+
+.border-gradient-v2-animated::before {
+  --gradient-angle: 100deg;
+  background: linear-gradient(
+    var(--gradient-angle),
+    var(--app-color-stroke-gradient-32) 0%,
+    var(--app-color-stroke-gradient-0) 22.98%,
+    var(--app-color-stroke-gradient-0) 32.18%,
+    var(--app-color-stroke-gradient-12) 57.46%
+  );
+  opacity: 0.5;
+  transition:
+    --gradient-angle 0.9s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.5s ease;
+}
+
+@keyframes gradient-border-spin {
+  0% {
+    --gradient-angle: 100deg;
+  }
+  100% {
+    --gradient-angle: 460deg;
+  }
+}
+
+.border-gradient-v2-loading::before {
+  background: linear-gradient(
+    var(--gradient-angle),
+    var(--app-color-stroke-gradient-32) 0%,
+    var(--app-color-stroke-gradient-0) 22.98%,
+    var(--app-color-stroke-gradient-0) 32.18%,
+    var(--app-color-stroke-gradient-12) 57.46%
+  );
+  opacity: 1;
+  animation: gradient-border-spin 3.5s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.border-gradient-v2-animated:hover::before {
+  --gradient-angle: 190deg;
+  opacity: 1;
+}
+
+
+.cm-editor .cm-line::selection,
+.cm-editor .cm-line *::selection {
+  background: var(--editor-selection-bg);
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:hover,
+textarea:-webkit-autofill:focus,
+textarea:-webkit-autofill:active,
+select:-webkit-autofill,
+select:-webkit-autofill:hover,
+select:-webkit-autofill:focus,
+select:-webkit-autofill:active {
+  -webkit-text-fill-color: var(--text-primary) !important;
+  -webkit-box-shadow: 0 0 0 1000px transparent inset !important;
+  box-shadow: 0 0 0 1000px transparent inset !important;
+  transition: background-color 9999s ease-in-out 0s, color 9999s ease-in-out 0s;
+  caret-color: var(--text-primary);
+}
+
+/* CallWindow ring-countdown — registered custom properties so the conic-gradient progress border
+   (components/agents/chats/CallWindow.tsx, ringing info panel) transitions smoothly over the 1s tick. */
+@property --call-ring-progress {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 100%;
+}
+@property --call-ring-color {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: rgba(48, 209, 88, 1);
+}
+
+/*
+ * Tasks: the one container query the summary card needs.
+ *
+ * `.task-cq` makes the summary card a container so `.task-cq-fold` can drop the long created-at
+ * timestamp in its header when the card is narrow. The card sits in a 320px rail inside a wide
+ * monitor, where every viewport breakpoint answers for the monitor and gets it wrong.
+ *
+ * The BADGES need none of this. They are measured: `BadgeRow` reads its own width and its
+ * children's and drops by priority into a ≡ menu, because a badge's width is its content and no
+ * set of thresholds can be right for every task.
+ */
+.task-cq {
+  container-type: inline-size;
+}
+.task-cq-fold {
+  display: none;
+}
+
+@container (min-width: 560px) {
+  .task-cq-fold {
+    display: inline;
+  }
+}
+
+/*
+ * The click-to-edit surface (components/ui-v2/InlineEditableText): the tasks summary card's name
+ * and description, and any other text edited in place.
+ *
+ * A reading surface and an editing surface with the SAME box, so clicking a paragraph does not
+ * move it. The border is transparent at rest and grey on hover or while the field is open, which
+ * is where the invitation belongs — a card that outlined both texts permanently would read as a
+ * form rather than as a task. The inset makes the open field a shallow recess: text you are
+ * typing into sits IN the card, not on it.
+ *
+ * `[data-editing='true']` rather than `:focus`, because the description keeps its recess while a
+ * pointer is elsewhere in the card and only gives it up when the edit is committed or abandoned.
+ */
+.inline-edit-surface {
+  border: 1px solid transparent;
+  border-radius: 10px;
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+.inline-edit-surface:hover,
+.inline-edit-surface[data-editing='true'] {
+  border-color: var(--stroke-secondary);
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.07);
+}
+.dark .inline-edit-surface:hover,
+.dark .inline-edit-surface[data-editing='true'] {
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.35);
+}
+/* Opt-in: text that edits in place with no field chrome at all (no border, no inset, no hover cue). */
+.inline-edit-surface.inline-edit-bare:hover,
+.inline-edit-surface.inline-edit-bare[data-editing='true'] {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* What Assistant is pointing at on the page (lib/ai/bridge/highlightOverlay.ts places these): a ring shaped
+   like the element that pulses in and holds, and an optional glass label beside it. The element itself
+   only carries data-ai-native-highlight, unstyled, for observability. */
+.ai-highlight-layer {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ai-highlight-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-shadow: 0 0 0 2px var(--primary-shades-base), 0 0 0 6px var(--primary-fill-tertiary);
+  animation: ai-highlight-pulse 1.1s cubic-bezier(0.22, 1, 0.36, 1) 2;
+}
+/* Pulses out and settles back on the resting halo, so the beat never snaps. */
+@keyframes ai-highlight-pulse {
+  0% { box-shadow: 0 0 0 2px var(--primary-shades-base), 0 0 0 0 var(--primary-fill-primary); }
+  55% { box-shadow: 0 0 0 2px var(--primary-shades-base), 0 0 0 12px transparent; }
+  100% { box-shadow: 0 0 0 2px var(--primary-shades-base), 0 0 0 6px var(--primary-fill-tertiary); }
+}
+.ai-highlight-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 6px 12px;
+  border-radius: 16px;
+  /* The accent rim ties the pill to the ring it names. */
+  border: 1px solid var(--primary-fill-primary);
+  background: rgba(var(--bg-solid-primary-rgb), 0.86);
+  -webkit-backdrop-filter: blur(var(--blur-layer));
+  backdrop-filter: blur(var(--blur-layer));
+  box-shadow: var(--box-shadow-blur-container);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: 0.1px;
+  overflow-wrap: anywhere;
+  --ai-label-from: 0px;
+  animation: ai-highlight-label-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.ai-highlight-label[data-side='above'] { --ai-label-from: 4px; }
+.ai-highlight-label[data-side='below'],
+.ai-highlight-label[data-side='inside'] { --ai-label-from: -4px; }
+/* `translate` composes with the inline `transform` the placer writes. */
+@keyframes ai-highlight-label-in {
+  from { opacity: 0; translate: 0 var(--ai-label-from); }
+  to { opacity: 1; translate: 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-highlight-ring,
+  .ai-highlight-label { animation: none; }
+}
+
+/* What Assistant refers to (lib/ai/presence/found.ts): the rows a list answer names, ringed where they are
+   and numbered in the order she lists them. Quieter than the highlight ring (1.5px, no halo, no pulse)
+   because it stays until the member acts. While she asks which one, hovering a candidate lifts its ring
+   to the highlight's stroke and halo, and the prompt above the first one names what a click does.
+   Every change is transform or opacity; the hover halo is its own layer that fades. */
+.ai-found-layer {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+  animation: ai-found-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.ai-found-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--primary-shades-base) 72%, transparent);
+  will-change: transform;
+}
+.ai-found-ring::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 2px var(--primary-shades-base), 0 0 0 6px var(--primary-fill-tertiary);
+  opacity: 0;
+  transition: opacity 0.15s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ai-found-ring[data-hover]::after {
+  opacity: 1;
+}
+.ai-found-badge {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--primary-shades-base);
+  box-shadow: 0 0 0 2px var(--bg-solid-primary);
+  color: var(--generic-white);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  will-change: transform;
+  animation: ai-found-badge-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+/* The ask, in the highlight label's material: what a click on a candidate does. */
+.ai-found-prompt {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 6px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--primary-fill-primary);
+  background: rgba(var(--bg-solid-primary-rgb), 0.86);
+  -webkit-backdrop-filter: blur(var(--blur-layer));
+  backdrop-filter: blur(var(--blur-layer));
+  box-shadow: var(--box-shadow-blur-container);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: 0.1px;
+  will-change: transform;
+}
+@keyframes ai-found-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes ai-found-badge-in {
+  from { opacity: 0; scale: 0.6; }
+  to { opacity: 1; scale: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-found-layer,
+  .ai-found-badge { animation: none; }
+  .ai-found-ring::after { transition: none; }
+}
+
+/* Assistant's presence (lib/ai/presence): one cursor that travels and the rings it leaves. All motion is
+   driven from script (transform and opacity on one frame loop, WAAPI for dips and ripples), so nothing
+   here transitions or animates and the reduced-motion path lives in script. The layer's position,
+   click-through and z (always below AI_CONSENT_Z, lib/ai/protocol.ts) are also set inline. */
+.ai-presence-layer {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+.ai-presence-marks {
+  position: absolute;
+  inset: 0;
+}
+/* The ring keeps the .ai-highlight-ring look: 2px primary stroke, 4px primary-fill-tertiary halo. */
+.ai-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  box-shadow: 0 0 0 2px var(--primary-shades-base), 0 0 0 6px var(--primary-fill-tertiary);
+  will-change: transform, opacity;
+}
+/* One pulse after a press lands (the ai-highlight-pulse colours). */
+.ai-ring-pulse {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  box-shadow: 0 0 0 2px var(--primary-shades-base), 0 0 0 8px var(--primary-fill-primary);
+}
+/* The trace the cursor draws while it circles a component: the ring's own 2px primary stroke. */
+.ai-trail {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  opacity: 0;
+}
+.ai-trail path {
+  fill: none;
+  stroke: var(--primary-shades-base);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+}
+/* The cursor's origin is the hotspot's centre, the point acted on. */
+.ai-cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+/* Hotspot: 14px primary disc (CURSOR_HOTSPOT_PX) in the avatar's surface ring (.ds-avatar-face) and the
+   ring's halo, on --box-shadow-depth-3. */
+.ai-cursor-dot {
+  position: absolute;
+  left: -7px;
+  top: -7px;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--primary-shades-base);
+  box-shadow: 0 0 0 2px var(--bg-solid-primary), 0 0 0 6px var(--primary-fill-tertiary), var(--box-shadow-depth-3);
+  will-change: transform;
+}
+/* Tag: the .ai-highlight-label material as a pill (.ds-crumb-tray layout, 999px) holding the persona's
+   24px avatar with its AI badge, then the label. Closed it is a 34px circle around the avatar. */
+.ai-cursor-tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid var(--primary-fill-primary);
+  background: rgba(var(--bg-solid-primary-rgb), 0.86);
+  -webkit-backdrop-filter: blur(var(--blur-layer));
+  backdrop-filter: blur(var(--blur-layer));
+  box-shadow: var(--box-shadow-blur-container);
+  color: var(--text-primary);
+  will-change: transform;
+}
+.ai-cursor-tag > .ds-avatar {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+}
+.ai-cursor-text {
+  position: absolute;
+  left: 36px;
+  right: 12px;
+  top: 6px;
+  opacity: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: 0.1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The persona's face: AgentFace's rule, a photo else the initial in the shared palette. */
+.ai-cursor-initial {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  color: var(--generic-white);
+}
+.ai-cursor-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* A phone's Assistant chat opening: revealed from her tile at the bottom left (12px in, --assistant-tile square,
+   set on the host) up to the full chat area. A clip, not a scale, so the widget inside never resizes. */
+@keyframes assistant-phone-open {
+  from {
+    clip-path: inset(calc(100% - var(--assistant-tile, 64px)) calc(100% - var(--assistant-tile, 64px) - 12px) 0 12px round 24px);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 0);
+  }
+}
+
+/* Assistant at work, round her phone tile: a purple and blue light travelling its edge
+   (a ring masked like .border-gradient-v2's, turned by the registered --gradient-angle), and a soft
+   blurred copy of it as glow. Under reduced motion the light stays put. */
+.assistant-working-ring {
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--gradient-angle),
+    transparent 0deg,
+    color-mix(in srgb, var(--purple-shades-base) 70%, transparent) 50deg,
+    color-mix(in srgb, var(--blue-shades-base) 70%, transparent) 100deg,
+    transparent 150deg
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  animation: gradient-border-spin 3.2s linear infinite;
+}
+.assistant-working-glow {
+  filter: blur(6px);
+  opacity: 0.35;
+}
+@media (prefers-reduced-motion: reduce) {
+  .assistant-working-ring {
+    animation: none;
+  }
+}
+
+/* A phone's space (PhoneDockBar sets .phone-space): an open window dims the page with a frosted wash
+   of the theme's own background instead of black. The page runs under the status bar
+   (black-translucent), so a black dim turned the strip above the window black, harsh in light mode;
+   this way the status bar sits on the page's colour. Only overlays that dim (a bg-black class). */
+html.phone-space [data-app-modal-overlay='true'][class*='bg-black'],
+html.phone-space [data-app-nested-modal-overlay='true'] {
+  background-color: rgba(var(--bg-solid-base-rgb), 0.72) !important;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+/* The space sidebar's cards (members, actions, logo, Assistant's tile): a tighter, stronger shadow than
+   the usual blur container's, so they stand apart from the page. It fades out within the 16px
+   between a card and the sidebar's clipped edge; the usual 25px one was cut there as a faint line. */
+#space-sidebar .shadow-blur-container {
+  box-shadow: 0px 1px 3px 0px rgba(0, 0, 0, 0.08), 0px 4px 12px -2px rgba(0, 0, 0, 0.16);
+}
+
+/* A squircle card (app/spaces/components/card.tsx): its gradient ring follows the smoothed outline,
+   drawn as a stroke mask the card measures, instead of the rounded box. */
+.squircle-stroke::before {
+  border-radius: 0;
+  padding: 0;
+  -webkit-mask: var(--squircle-stroke) center / 100% 100% no-repeat;
+  -webkit-mask-composite: source-over;
+  mask: var(--squircle-stroke) center / 100% 100% no-repeat;
+  mask-composite: add;
+}

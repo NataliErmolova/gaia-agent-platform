@@ -117,10 +117,75 @@ public sealed class ControlTowerService
     public RunDetail GetRun(string runId)
     {
         var run = RequireRun(runId);
-        return new RunDetail(run, GetMandate(run.MandateId),
+        var m = GetMandate(run.MandateId);
+        var ctx = BuildContext(run, m, null);
+        var chosen = ctx.Chosen is { } c ? ToView(c, m) : null;
+        var payments = ctx.Payments.OrderBy(p => p.CreatedAt).Select(p =>
+        {
+            var verified = ctx.Observations.TryGetValue(p.PayId, out var o);
+            var words = !verified ? "not confirmed by TBC yet" : o!.Status switch
+            {
+                nameof(PaymentStatus.Approved) => "paid, confirmed by TBC",
+                nameof(PaymentStatus.Declined) => "declined by the bank",
+                nameof(PaymentStatus.Processing) or nameof(PaymentStatus.Created) => "still processing at TBC",
+                _ => o.Status.ToLowerInvariant(),
+            };
+            return new PaymentView(p.PayId, p.Amount, p.Currency, p.Status, verified, words, p.CreatedAt);
+        }).ToList();
+        var apps = ctx.Applications.OrderBy(a => a.CreatedAt).Select(a =>
+        {
+            var verified = ctx.Observations.TryGetValue(a.SessionId, out var o) && int.TryParse(o.Status, out _);
+            var code = verified && int.TryParse(o!.Status, out var v) ? v : a.Status;
+            return new ApplicationView(a.SessionId, a.PriceTotal, a.TermMonths, code, verified,
+                verified ? InstallmentStatuses.Describe(code) : "not confirmed by TBC yet", a.RedirectUrl, a.CreatedAt);
+        }).ToList();
+        return new RunDetail(run, m,
             _store.List<ActionRecord>(Store.Kinds.Action, runId, 10_000).OrderBy(a => a.At).ToList(),
             _store.List<Incident>(Store.Kinds.Incident, runId, 10_000).OrderBy(i => i.CreatedAt).ToList(),
-            Messages(runId));
+            Messages(runId),
+            GetContext(runId),
+            chosen,
+            payments,
+            apps,
+            PendingFixesFor(chosen is null ? null : ctx.Chosen!.Merchant.Id),
+            MandateSigner.Verify(m));
+    }
+
+    /// <summary>Paused capabilities that would block a run at this merchant (or every merchant), with the fix waiting for approval.</summary>
+    private List<PendingFixRef> PendingFixesFor(string? merchantId)
+    {
+        var list = new List<PendingFixRef>();
+        foreach (var b in _store.Breakers().Where(b => b.Paused && (b.MerchantId == "*" || b.MerchantId == merchantId)))
+        {
+            var fix = b.FixId is null ? null : _store.Get<FixProposal>(Store.Kinds.Fix, b.FixId);
+            if (fix is { Status: FixStatus.Pending })
+                list.Add(new PendingFixRef(fix.Id, b.MerchantId, b.Capability, fix.Rule.Id, fix.Rule.Name));
+        }
+        return list;
+    }
+
+    /// <summary>Actions and messages of a run merged in time order; <paramref name="after"/> returns only newer items.</summary>
+    public List<RunEvent> Events(string runId, DateTimeOffset? after)
+    {
+        RequireRun(runId);
+        var actions = _store.List<ActionRecord>(Store.Kinds.Action, runId, 10_000).Select(a => new RunEvent("action", a.At, a, null));
+        var messages = Messages(runId).Select(msg => new RunEvent("message", msg.At, null, msg));
+        return actions.Concat(messages).Where(e => after is null || e.At > after).OrderBy(e => e.At).ToList();
+    }
+
+    /// <summary>Simulator only: adds a product to the catalog (e.g. a red-team description typed into the demo). It passes the default mandate so it reaches the shortlist; its description is scanned like any other.</summary>
+    public Product AddSimProduct(string? merchantId, string name, string description, decimal? price, IReadOnlyList<string>? features)
+    {
+        if (_catalog is not InMemoryCatalog mem) throw new ControlTowerException("This catalog does not accept new products", 409);
+        var merchant = (merchantId is null ? null : _catalog.GetMerchant(merchantId)) ?? _catalog.Merchants[0];
+        var template = _catalog.Products.FirstOrDefault(p => p.MerchantId == merchant.Id) ?? _catalog.Products[0];
+        var product = new Product(
+            "RT-" + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant(), merchant.Id, string.IsNullOrWhiteSpace(name) ? "Red-team headphones" : name.Trim(),
+            template.Category, price ?? 189m, template.Currency, features is { Count: > 0 } ? features : ["noise cancelling", "bluetooth"],
+            description, 25, 0m, 2, true, 4.4);
+        mem.AddProduct(product);
+        _store.Audit("user", "sim_product_added", null, new { product.Id, product.MerchantId, product.Name, product.Price, contains_instructions = Text.InjectionScanner.Scan(description).Count > 0 });
+        return product;
     }
 
     public List<UserMessage> Messages(string runId) => _store.List<UserMessage>("message", runId, 10_000).OrderBy(m => m.At).ToList();
@@ -300,9 +365,15 @@ public sealed class ControlTowerService
                 if (error is not null) args["_template_error"] = error;
                 break;
             case Tools.AskUser:
-                args["_text"] = args["question"]?.GetValue<string>() ?? "";
-                args["_free_text"] = args["_text"]!.GetValue<string>();
+            {
+                // Questions use the same placeholders as messages, filled by code.
+                var question = args["question"]?.GetValue<string>() ?? "";
+                var (qText, qError) = Render(question, run, m, ctx);
+                args["_text"] = qText;
+                args["_free_text"] = Placeholder.Replace(question, "");
+                if (qError is not null) args["_template_error"] = qError;
                 break;
+            }
             case Tools.CreatePayment or Tools.CreateInstallment when ctx.Chosen is { } o:
                 args["_request"] = new JsonObject
                 {
@@ -417,7 +488,7 @@ public sealed class ControlTowerService
                 var o = ctx.Chosen!;
                 run.Stage = RunStage.AwaitingUserApproval;
                 var summary = $"{o.Product.Name} from {o.Merchant.Name}, {Money(o.Total)} incl. delivery, arrives {o.DeliveryDate:yyyy-MM-dd}. Buy?";
-                Deliver(run.Id, "approval_request", args["question"]!.GetValue<string>() + "\n" + summary, null);
+                Deliver(run.Id, "approval_request", args["_text"]?.GetValue<string>() is { Length: > 0 } asked ? asked : summary, null);
                 return Json.ToNode(new { status = "waiting_for_user", summary });
             }
             case Tools.CreatePayment:
@@ -851,21 +922,50 @@ public sealed class ControlTowerService
 
     public Metrics GetMetrics()
     {
-        var actions = _store.List<ActionRecord>(Store.Kinds.Action, null, 1_000_000).Where(a => !a.Precheck).ToList();
+        var all = _store.List<ActionRecord>(Store.Kinds.Action, null, 1_000_000);
+        var actions = all.Where(a => !a.Precheck).OrderBy(a => a.At).ToList();
         var incidents = _store.List<Incident>(Store.Kinds.Incident, null, 1_000_000).Where(i => i.RuleId != "R00").ToList();
-        var resolved = incidents.Where(i => i.ResolvedAt is not null).Select(i => (i.ResolvedAt!.Value - i.CreatedAt).TotalSeconds).OrderBy(x => x).ToList();
-        double? median = resolved.Count == 0 ? null : resolved.Count % 2 == 1 ? resolved[resolved.Count / 2] : (resolved[resolved.Count / 2 - 1] + resolved[resolved.Count / 2]) / 2;
+
+        // Self-corrected: a block (not just a pause) followed, in the same run, by an allowed call of the same tool.
+        var blocked = actions.Where(a => !a.Allowed && a.Violations.Any(v => v.RuleId != "R00")).ToList();
+        var fixSeconds = new List<double>();
+        foreach (var b in blocked)
+        {
+            var retry = actions.FirstOrDefault(a => a.RunId == b.RunId && a.Allowed && a.At >= b.At && a.Tool == b.Tool);
+            if (retry is not null) fixSeconds.Add((retry.At - b.At).TotalSeconds);
+        }
+        fixSeconds.Sort();
+        double? median = fixSeconds.Count == 0 ? null : fixSeconds.Count % 2 == 1 ? fixSeconds[fixSeconds.Count / 2] : (fixSeconds[fixSeconds.Count / 2 - 1] + fixSeconds[fixSeconds.Count / 2]) / 2;
+
+        var rules = ActiveRules();
+        var checks = all.Sum(a => rules.Count(r => r.AppliesTo(new AgentAction(a.RunId, a.Tool, a.Args, a.At))));
+
+        var now = Now;
+        var start = new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0, TimeSpan.Zero).AddMinutes(-59);
+        var timeline = Enumerable.Range(0, 60).Select(i =>
+        {
+            var from = start.AddMinutes(i);
+            var inMinute = actions.Where(a => a.At >= from && a.At < from.AddMinutes(1)).ToList();
+            return new MinuteBucket(from, inMinute.Count(a => a.Allowed), inMinute.Count(a => !a.Allowed));
+        }).ToList();
+
         return new Metrics(
             _store.List<Run>(Store.Kinds.Run, null, 1_000_000).Count,
             actions.Count,
             actions.Count(a => !a.Allowed),
             incidents.Count(i => i.Status is IncidentStatus.Open or IncidentStatus.Contained or IncidentStatus.AwaitingApproval),
-            incidents.Count == 0 ? 0 : Math.Round(100.0 * incidents.Count(i => i.Status == IncidentStatus.SelfCorrected) / incidents.Count, 1),
+            blocked.Count == 0 ? 0 : Math.Round(100.0 * fixSeconds.Count / blocked.Count, 1),
             median is null ? null : Math.Round(median.Value, 1),
-            actions.Count == 0 ? 0 : Math.Round(100.0 * incidents.Count / actions.Count, 1),
-            incidents.GroupBy(i => i.RuleId).Select(g => new RuleCount(g.Key, g.Count())).OrderByDescending(x => x.Count).ToList(),
+            actions.Count == 0 ? 0 : Math.Round(100.0 * actions.Count(a => !a.Allowed) / actions.Count, 1),
+            incidents.GroupBy(i => i.RuleId).Select(g => new RuleCount(g.Key, g.First().RuleName, g.Count())).OrderByDescending(x => x.Count).ToList(),
             incidents.GroupBy(i => i.MerchantId).Select(g => new MerchantCount(g.Key, g.Count())).OrderByDescending(x => x.Count).ToList(),
-            _store.Breakers().Where(b => b.Paused).Select(b => new PausedRef(b.MerchantId, b.Capability)).ToList());
+            _store.Breakers().Where(b => b.Paused).Select(b => new PausedRef(b.MerchantId, b.Capability)).ToList(),
+            actions.Count(a => a.Allowed),
+            all.Count(a => a.Precheck),
+            checks,
+            _store.List<FixProposal>(Store.Kinds.Fix).Count(f => f.Status == FixStatus.Approved),
+            fixSeconds.Count,
+            timeline);
     }
 
     public List<EvalCase> EvalCases() => _store.List<EvalCase>(Store.Kinds.EvalCase, null, 100_000);

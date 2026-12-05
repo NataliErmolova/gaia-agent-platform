@@ -1,0 +1,30 @@
+/* One shape for the entire control. A rounded island always uses the pill version, even if
+   a caller requests square tabs. Keep radius utilities in className from styling just the track. */
+[data-ds-component='Tabs'] {
+  --tabs-track-radius: var(--ds-radius-md);
+  --tabs-option-radius: var(--ds-radius-sm);
+  border-radius: var(--tabs-track-radius) !important;
+}
+
+[data-ds-component='Tabs'][data-tabs-shape='pill'],
+[data-ds-layer='island'] [data-ds-component='Tabs'] {
+  --tabs-track-radius: 9999px;
+  --tabs-option-radius: var(--tabs-track-radius);
+}
+
+[data-ds-component='Tabs'] > :is([role='tab'], [data-tabs-indicator]) {
+  border-radius: var(--tabs-option-radius) !important;
+}
+
+/* The segmented control (variant="segmented"): a 13px track and 10px segments, in and out of islands. */
+[data-ds-component='Tabs'][data-tabs-variant='segmented'] {
+  --tabs-track-radius: 13px;
+  --tabs-option-radius: 10px;
+}
+
+/* A segmented control asked for as a pill stays a pill: its track follows the round container it sits
+   in (an editor column's 24px corners), and its segments are pills inside it (owner, 2026-12-02). */
+[data-ds-component='Tabs'][data-tabs-variant='segmented'][data-tabs-shape='pill'] {
+  --tabs-track-radius: 9999px;
+  --tabs-option-radius: 9999px;
+}

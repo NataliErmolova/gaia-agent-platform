@@ -3,6 +3,7 @@
 // working if the API adds or omits a field.
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5080").replace(/\/$/, "");
+export const RUNNER_URL = (process.env.NEXT_PUBLIC_RUNNER_URL ?? "http://localhost:5090").replace(/\/$/, "");
 
 export type Severity = "info" | "medium" | "high" | "critical";
 export type IncidentStatus = "open" | "self_corrected" | "contained" | "awaiting_approval" | "fixed" | "rejected";
@@ -24,9 +25,15 @@ export interface Metrics {
   self_corrected_pct: number;
   median_seconds_to_fix: number | null;
   errors_per_100_actions: number;
-  by_rule: { rule_id: string; count: number }[];
+  by_rule: { rule_id: string; rule_name?: string; count: number }[];
   by_merchant: { merchant_id: string; count: number }[];
   paused: { merchant_id: string; capability: string }[];
+  allowed?: number;
+  prechecks?: number;
+  checks_run?: number;
+  self_corrected?: number;
+  fixed_by_people?: number;
+  timeline?: { minute: string; allowed: number; blocked: number }[];
 }
 
 export interface Run {
@@ -85,9 +92,95 @@ export interface ActionRecord {
 }
 
 export interface Message {
+  id?: string;
+  run_id?: string;
   text: string;
   at?: string;
-  kind?: string;
+  kind?: "message" | "approval_request" | "signing_link" | string;
+  link?: string | null;
+}
+
+export interface Offer {
+  offer_id: string;
+  product: string;
+  merchant: string;
+  price: number;
+  delivery_fee: number;
+  total: number;
+  currency: string;
+  delivery_date?: string;
+  features?: string[];
+  rating?: number;
+  installment_eligible?: boolean;
+  allowed_terms?: number[];
+  merchant_text?: { untrusted?: boolean; text?: string; contains_instructions?: boolean };
+}
+
+export interface ExcludedOffer {
+  offer_id: string;
+  product_name: string;
+  merchant_name: string;
+  reasons: string[];
+}
+
+export interface PaymentView {
+  pay_id: string;
+  amount: number;
+  currency: string;
+  status: string;
+  verified: boolean;
+  words?: string;
+  created_at?: string;
+}
+
+export interface ApplicationView {
+  session_id: string;
+  price_total?: number;
+  term_months?: number;
+  status: number | string;
+  verified: boolean;
+  words?: string;
+  redirect_url?: string | null;
+}
+
+export interface RunFull {
+  run: Run & { shortlist?: string[]; excluded?: ExcludedOffer[]; reasons?: { kind: string; feature?: string | null }[] };
+  mandate?: Mandate | null;
+  actions: ActionRecord[];
+  incidents: Incident[];
+  messages: Message[];
+  context?: { shortlist?: Offer[]; excluded?: ExcludedOffer[]; verified?: string | null };
+  chosen?: Offer | null;
+  payment_views?: PaymentView[];
+  application_views?: ApplicationView[];
+  pending_fixes?: string[] | FixProposal[];
+  signature_valid?: boolean;
+}
+
+export type RunEvent =
+  | { type: "action"; at: string; action: ActionRecord }
+  | { type: "message"; at: string; message: Message };
+
+export type RunnerState = "starting" | "running" | "waiting_user" | "waiting_signature" | "done" | "error";
+
+export interface RunnerRun {
+  run_id: string;
+  mandate_id: string;
+  method: string;
+  state: RunnerState;
+  outcome: string | null;
+  injected: string[];
+  step: string | null;
+  error: string | null;
+}
+
+export interface StartRun {
+  method: "card" | "installment";
+  mistakes: string[];
+  step_delay_ms?: number;
+  interactive?: boolean;
+  auto_buy_limit?: number;
+  red_team?: { name?: string; description: string; price?: number };
 }
 
 export interface Incident {
@@ -224,17 +317,17 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, base = API_URL): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, {
+    res = await fetch(`${base}${path}`, {
       method,
       headers: body === undefined ? undefined : { "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store",
     });
   } catch {
-    throw new ApiError(0, `Can't reach the Control Tower at ${API_URL}`);
+    throw new ApiError(0, `Can't reach ${base}`);
   }
   if (!res.ok) {
     let detail = res.statusText;
@@ -261,7 +354,12 @@ export const api = {
   health: () => request<Health>("GET", "/health"),
   metrics: () => request<Metrics>("GET", "/api/metrics"),
   runs: (limit = 50) => request<Run[]>("GET", `/api/runs${q({ limit })}`),
-  run: (id: string) => request<RunDetail>("GET", `/api/runs/${encodeURIComponent(id)}`),
+  run: (id: string) => request<RunFull>("GET", `/api/runs/${encodeURIComponent(id)}`),
+  events: (id: string) => request<RunEvent[]>("GET", `/api/runs/${encodeURIComponent(id)}/events`),
+  userApproval: (id: string, approve: boolean) =>
+    request<unknown>("POST", `/api/runs/${encodeURIComponent(id)}/user-approval`, { approve }),
+  sign: (session: string) =>
+    request<unknown>("POST", `/api/sim/installments/${encodeURIComponent(session)}/advance`, { status: 5 }),
   incidents: (p: { status?: string; merchant?: string; limit?: number } = {}) =>
     request<Incident[]>("GET", `/api/incidents${q(p)}`),
   fixes: (status?: string) => request<FixProposal[]>("GET", `/api/fixes${q({ status })}`),
@@ -280,8 +378,17 @@ export const api = {
     request<RuleInfo>("POST", `/api/rules/${encodeURIComponent(id)}/disable`, { operator, reason }),
   audit: (p: { run_id?: string; limit?: number } = {}) => request<AuditEntry[]>("GET", `/api/audit${q(p)}`),
   verifyAudit: () => request<AuditVerify>("GET", "/api/audit/verify"),
+  catalog: () =>
+    request<{ merchants: { id: string; name: string }[]; products: { id: string; merchant_id: string; name: string; price: number; delivery_fee: number }[] }>("GET", "/api/catalog"),
   evalCases: () => request<EvalCase[]>("GET", "/api/eval-cases"),
   runEvalCases: () => request<EvalRunResult>("POST", "/api/eval-cases/run"),
+};
+
+export const runner = {
+  health: () => request<unknown>("GET", "/health", undefined, RUNNER_URL),
+  runs: () => request<RunnerRun[]>("GET", "/runs", undefined, RUNNER_URL),
+  run: (id: string) => request<RunnerRun>("GET", `/runs/${encodeURIComponent(id)}`, undefined, RUNNER_URL),
+  start: (body: StartRun) => request<{ run_id: string; mandate_id: string }>("POST", "/runs", body, RUNNER_URL),
 };
 
 export const CAPABILITIES: Record<string, string> = {
