@@ -11,9 +11,9 @@ import { Card, CardHeader } from '@/components/ui/card';
 import { Collapsible } from '@/components/ui/collapsible';
 import { Segmented } from '@/components/ui/tabs';
 import type { ActionRecord, Breaker, Incident, Offer, RunFull, RunnerRun } from '@/lib/api';
-import { shopperWords, type Lang } from '@/lib/lang';
+import { useT, type Lang, type T } from '@/lib/i18n';
 import { ATTENTION_PULSE, DURATION } from '@/lib/motion';
-import { actionWords, agentClaim, capabilityName, day, INCIDENT, isPrecheck, messageText, money, realFact, ruleName, shopName, stage, time } from '@/lib/words';
+import { actionWords, agentClaim, incident as incidentWords, isPrecheck, messageText, realFact, stage } from '@/lib/words';
 import { ApprovalCard } from './ApprovalCard';
 import { MandateBuild } from './MandateBuild';
 import { useIsPhone } from './Shell';
@@ -88,9 +88,19 @@ export function RunView({ data, runner, setup, onApprove, onSign, busy, breakers
     onMandateDone?.();
   };
   const phone = useIsPhone();
+  const tt = useT();
+  const { t } = tt;
   const [pane, setPane] = useState<'chat' | 'agent' | 'tower'>('chat');
   const caught = catches(data).length;
   const waiting = isPaused(data, runner) || (breakers ?? []).some(b => b.paused);
+  // On a phone the columns are tabs: bring the Control Tower forward while it waits for a person, and the chat back after.
+  const runPaused = isPaused(data, runner);
+  const wasPaused = useRef(false);
+  useEffect(() => {
+    if (!phone || runPaused === wasPaused.current) return;
+    wasPaused.current = runPaused;
+    setPane(runPaused ? 'tower' : 'chat');
+  }, [phone, runPaused]);
 
   const chat = <ChatColumn data={data} runner={runner} setup={setup} onApprove={onApprove} onSign={onSign} busy={busy} animateMandate={animateMandate} onMandateDone={mandateDone} />;
   const agent = <AgentColumn data={data} runner={runner} built={built} />;
@@ -100,23 +110,22 @@ export function RunView({ data, runner, setup, onApprove, onSign, busy, breakers
     const towerCount = caught || (waiting ? 1 : 0);
     return (
       <div className="absolute inset-0 flex flex-col gap-2">
-        <Segmented label="Column" value={pane} onChange={setPane} items={[
-          { value: 'chat', label: shopperWords(data ? runLang(data) : setupLang ?? 'en').chat }, { value: 'agent', label: 'Agent' },
-          { value: 'tower', label: towerCount ? `Tower · ${towerCount}` : 'Tower' },
+        <Segmented label={t.chat} value={pane} onChange={setPane} items={[
+          { value: 'chat', label: t.chat }, { value: 'agent', label: t.agent },
+          { value: 'tower', label: towerCount ? `Control Tower · ${towerCount}` : 'Control Tower' },
         ]} />
         <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">{pane === 'chat' ? chat : pane === 'agent' ? agent : tower}</div>
       </div>
     );
   }
 
-  const state = data ? stage(data.run.stage) : null;
-  const lang = data ? runLang(data) : setupLang ?? 'en';
+  const state = data ? stage(data.run.stage, tt) : null;
+  void setupLang;
   return (
     <div className="absolute inset-0 grid grid-cols-3 gap-4">
-      <Panel icon={<MessageSquare />} title={shopperWords(lang).chat}
-        trailing={lang === 'ka' ? <Badge tone="accent">Shopper sees Georgian</Badge> : undefined}>{chat}</Panel>
-      <Panel icon={<Bot />} title="Agent" trailing={state && <StatusPill tone={state.tone}>{state.label}</StatusPill>}>{agent}</Panel>
-      <Panel icon={<ShieldCheck />} title="Control Tower" trailing={data && <StatusPill tone={caught ? 'danger' : 'success'}>{caught ? `${caught} caught` : 'All clear'}</StatusPill>}>{tower}</Panel>
+      <Panel icon={<MessageSquare />} title={t.chat}>{chat}</Panel>
+      <Panel icon={<Bot />} title={t.agent} trailing={state && <StatusPill tone={state.tone}>{state.label}</StatusPill>}>{agent}</Panel>
+      <Panel icon={<ShieldCheck />} title="Control Tower" trailing={data && <StatusPill tone={caught ? 'danger' : 'success'}>{caught ? t.caughtN(caught) : t.allClear}</StatusPill>}>{tower}</Panel>
     </div>
   );
 }
@@ -124,9 +133,11 @@ export function RunView({ data, runner, setup, onApprove, onSign, busy, breakers
 /* ───────────────────────── Chat ───────────────────────── */
 
 function ChatColumn({ data, runner, setup, onApprove, onSign, busy, animateMandate, onMandateDone }: RunViewProps) {
+  const tt = useT();
   const messages = useMemo<ChatMessage[]>(() => {
     if (!data) return [];
-    const w = shopperWords(runLang(data));
+    const w = tt.t;
+    const time = tt.time;
     const items: { at: string; m: ChatMessage }[] = [];
     const waitingYou = data.run.stage === 'awaiting_user_approval';
     const waitingSign = runner?.state === 'waiting_signature';
@@ -166,28 +177,27 @@ function ChatColumn({ data, runner, setup, onApprove, onSign, busy, animateManda
       items.push({
         at: a.at,
         m: { id: a.id, from: 'them', text, stopped: true, meta: time(a.at),
-          note: <Badge tone="danger" size="xs"><Ban />{w.stopped} · {v?.rule_name ?? 'Control Tower'}</Badge> },
+          note: <Badge tone="danger" size="xs"><Ban />{w.stopped} · {v ? tt.rule(v.rule_id, v.rule_name) : 'Control Tower'}</Badge> },
       });
     }
     items.sort((x, y) => x.at.localeCompare(y.at));
     const end: ChatMessage[] = runner?.state === 'done' && runner.outcome?.startsWith('stopped')
-      ? [{ id: 'stopped', from: 'them', text: w.stoppedText, note: <Badge tone="warning" size="xs">{w.stoppedSafely}</Badge>, meta: runner.outcome.replace(/^stopped:\s*/, '') }]
+      ? [{ id: 'stopped', from: 'them', text: w.stoppedText, note: <Badge tone="warning" size="xs">{w.stoppedSafely}</Badge>, meta: tt.lang === 'ka' ? undefined : runner.outcome.replace(/^stopped:\s*/, '') }]
       : [];
     return [...items.map(i => i.m), ...end];
-  }, [data, runner, onApprove, onSign, busy]);
+  }, [data, runner, onApprove, onSign, busy, tt]);
 
   if (!data) return <>{setup}</>;
   const paused = isPaused(data, runner);
   // While TBC holds the run, the customer only sees the agent still working.
   const typing = paused || (runner?.state === 'running' && /writing|asking|signing/i.test(runner.step ?? ''));
   const terms = data.mandate?.terms;
-  const lang = runLang(data);
   const view = data.context?.mandate;
   return (
-    <div className="flex min-w-0 flex-col gap-3" lang={lang}>
+    <div className="flex min-w-0 flex-col gap-3">
       {terms && <MandateBuild key={data.run.id} terms={terms} animate={!!animateMandate} signed={data.signature_valid !== false} onDone={onMandateDone}
-        lang={lang} instruction={view?.instruction ?? terms.instruction} phrases={view?.phrases} />}
-      <ChatThread messages={messages} typing={typing} label={shopperWords(lang).chat} typingLabel={shopperWords(lang).typing} />
+        lang={tt.lang} instruction={view?.instruction ?? terms.instruction} phrases={view?.phrases} />}
+      <ChatThread messages={messages} typing={typing} label={tt.t.chat} typingLabel={tt.t.typing} />
     </div>
   );
 }
@@ -203,8 +213,10 @@ function readable(text: string): string {
 
 function AgentColumn({ data, runner, built }: { data: RunFull | null; runner?: RunnerRun | null; built: boolean }) {
   const offers = useMemo(() => offersOf(data), [data]);
-  if (!data) return <EmptyState icon={<Bot />} title="No run yet" description="Start one in the chat" />;
-  if (!built) return <EmptyState kind="loading" icon={<FileText />} title="Reading your instructions" description="The agent starts once the mandate is signed" />;
+  const tt = useT();
+  const { t } = tt;
+  if (!data) return <EmptyState icon={<Bot />} title={t.noRun} description={t.noRunHint} />;
+  if (!built) return <EmptyState kind="loading" icon={<FileText />} title={t.reading} description={t.readingHint} />;
   const steps = data.actions.filter(a => !isPrecheck(a) && a.tool !== 'get_context');
   const running = runner && (runner.state === 'running' || runner.state === 'starting' || runner.state === 'waiting_approval');
   const shortlist = data.context?.shortlist ?? [];
@@ -218,33 +230,33 @@ function AgentColumn({ data, runner, built }: { data: RunFull | null; runner?: R
     <div className="flex min-w-0 flex-col gap-3">
       {chosen && (
         <Card className="gap-3">
-          <CardHeader icon={<Headphones />} title={chosen.product} actions={<Badge>{shopName(chosen.offer_id.split(':')[0])}</Badge>} />
+          <CardHeader icon={<Headphones />} title={chosen.product} actions={<Badge>{tt.shop(chosen.offer_id.split(':')[0])}</Badge>} />
           <Stats items={[
-            { label: 'Total', value: money(chosen.total, chosen.currency) },
-            { label: 'Arrives', value: day(chosen.delivery_date) },
-            pay ? { label: 'Payment', value: pay.verified ? 'Paid' : pay.status, tone: pay.verified ? 'success' : 'neutral' }
-              : app ? { label: 'Loan', value: paidOut ? 'Paid out' : /sign/i.test(app.words ?? '') ? 'To sign' : 'Pending', tone: paidOut ? 'success' : 'neutral' }
-                : { label: 'Payment', value: 'Not yet' },
+            { label: t.total, value: tt.money(chosen.total) },
+            { label: t.arrives, value: tt.day(chosen.delivery_date) },
+            pay ? { label: t.payment, value: pay.verified ? t.paid : t.pending, tone: pay.verified ? 'success' : 'neutral' }
+              : app ? { label: t.loan, value: paidOut ? t.paidOut : /sign/i.test(app.words ?? '') ? t.toSign : t.pending, tone: paidOut ? 'success' : 'neutral' }
+                : { label: t.payment, value: t.notYet },
           ]} />
         </Card>
       )}
 
       <Card className="gap-2">
-        <CardHeader icon={<Bot />} title="Steps" count={steps.length} />
+        <CardHeader icon={<Bot />} title={t.steps} count={steps.length} />
         <Feed>
-          {steps.map(a => <FeedItem key={a.id}><StepRow a={a} offers={offers} /></FeedItem>)}
+          {steps.map(a => <FeedItem key={a.id}><StepRow a={a} offers={offers} tt={tt} /></FeedItem>)}
           {running && runner?.step ? (
-            <FeedItem key="now"><Row leading={<span className="flex size-8 items-center justify-center text-primary"><Loader2 className="size-4 animate-spin" /></span>} title={<span className="text-muted-foreground">{runner.step}</span>} /></FeedItem>
+            <FeedItem key="now"><Row leading={<span className="flex size-8 items-center justify-center text-primary"><Loader2 className="size-4 animate-spin" /></span>} title={<span className="text-muted-foreground">{tt.step(runner.step)}</span>} /></FeedItem>
           ) : null}
         </Feed>
       </Card>
 
       {shortlist.length > 0 && (
         <Card className="gap-2">
-          <CardHeader icon={<Tag />} title="Options" actions={<Badge>{shortlist.length} fit · {excluded.length} out</Badge>} />
-          <Collapsible trigger="Total price per option">
-            <BarList label="Total price per option" items={shortlist.slice().sort((a, b) => a.total - b.total).map(o => ({
-              key: o.offer_id, label: o.offer_id === chosen?.offer_id ? `${o.product} ✓` : o.product, value: o.total, display: money(o.total, o.currency),
+          <CardHeader icon={<Tag />} title={t.options} actions={<Badge>{t.fitOut(shortlist.length, excluded.length)}</Badge>} />
+          <Collapsible trigger={t.pricePerOption}>
+            <BarList label={t.pricePerOption} items={shortlist.slice().sort((a, b) => a.total - b.total).map(o => ({
+              key: o.offer_id, label: o.offer_id === chosen?.offer_id ? `${o.product} ✓` : o.product, value: o.total, display: tt.money(o.total),
               tone: o.offer_id === chosen?.offer_id ? 'accent' as const : 'primary' as const,
             }))} />
           </Collapsible>
@@ -254,12 +266,12 @@ function AgentColumn({ data, runner, built }: { data: RunFull | null; runner?: R
   );
 }
 
-function StepRow({ a, offers }: { a: ActionRecord; offers: Map<string, Offer> }) {
+function StepRow({ a, offers, tt }: { a: ActionRecord; offers: Map<string, Offer>; tt: T }) {
   const pause = isPause(a);
   return (
     <Row leading={<IconDisc icon={a.allowed ? <Check /> : pause ? <Pause /> : <Ban />} tone={a.allowed ? 'success' : pause ? 'warning' : 'danger'} />}
-      title={actionWords(a, offers)}
-      trailing={a.allowed ? <span className="text-xs tabular-nums text-muted-foreground">{time(a.at)}</span> : pause ? <StatusPill tone="warning">Paused</StatusPill> : <StatusPill tone="danger">Stopped</StatusPill>} />
+      title={actionWords(a, offers, tt)}
+      trailing={a.allowed ? <span className="text-xs tabular-nums text-muted-foreground">{tt.time(a.at)}</span> : pause ? <StatusPill tone="warning">{tt.t.paused}</StatusPill> : <StatusPill tone="danger">{tt.t.stopped}</StatusPill>} />
   );
 }
 
@@ -275,16 +287,22 @@ interface TowerProps {
 }
 
 function TowerColumn({ data, breakers, runner, busy, onApproveFix, onResume }: TowerProps) {
+  const tt = useT();
+  const { t } = tt;
   const fresh = useFreshIds(catches(data).map(i => i.id));
-  // Paused capabilities, with the fix the run waits for when there is one (operator actions live here).
-  const runFix = pendingFixes(data)[0];
-  const pauses: { merchant_id: string; capability: string; fix_id?: string | null }[] = (breakers ?? []).filter(b => b.paused);
-  if (runFix && isPaused(data, runner) && !pauses.some(p => p.fix_id === runFix.fix_id)) pauses.unshift({ ...runFix });
-  const byAction = new Map((data?.actions ?? []).map(a => [a.id, a]));
   // This run's catches that a pause card already explains: shown once, folded inside that card.
-  const behind = (p: { merchant_id: string; capability: string }) => catches(data).filter(i =>
+  const behind = (p: { merchant_id: string; capability: string }) => catches(data).filter(i => !i.covered_by &&
     i.capability === p.capability && (p.merchant_id === '*' || i.merchant_id === p.merchant_id)
     && (i.status === 'contained' || i.status === 'awaiting_approval'));
+  // Paused capabilities, with the fix the run waits for when there is one (operator actions live here).
+  const runFix = pendingFixes(data)[0];
+  // Only pauses this run ran into (or that its own catches caused): an earlier run's pause is not this run's story.
+  const hitsPause = (p: { merchant_id: string; capability: string }) => (data?.actions ?? []).some(a => isPause(a) && a.capability === p.capability
+    && (p.merchant_id === '*' || a.merchant_id === p.merchant_id));
+  const pauses: { merchant_id: string; capability: string; fix_id?: string | null }[] = (breakers ?? [])
+    .filter(b => b.paused && (hitsPause(b) || behind(b).length > 0));
+  if (runFix && isPaused(data, runner) && !pauses.some(p => p.fix_id === runFix.fix_id)) pauses.unshift({ ...runFix });
+  const byAction = new Map((data?.actions ?? []).map(a => [a.id, a]));
   const folded = new Set(pauses.flatMap(p => behind(p).map(i => i.id)));
   const pauseCards = pauses.map(p => (
     <FeedItem key={`pause:${p.merchant_id}|${p.capability}`}>
@@ -296,7 +314,7 @@ function TowerColumn({ data, breakers, runner, busy, onApproveFix, onResume }: T
     return (
       <div className="flex min-w-0 flex-col gap-3">
         <Feed>{pauseCards}</Feed>
-        {pauses.length === 0 && <EmptyState icon={<ShieldCheck />} title="Watching" description="Every step is checked here" />}
+        {pauses.length === 0 && <EmptyState icon={<ShieldCheck />} title={t.watching} description={t.watchingHint} />}
       </div>
     );
   }
@@ -309,13 +327,13 @@ function TowerColumn({ data, breakers, runner, busy, onApproveFix, onResume }: T
     <div className="flex min-w-0 flex-col gap-3">
       <Feed>{pauseCards}</Feed>
       <Stats items={[
-        { label: 'Checked', value: checked, icon: <ShieldCheck /> },
-        { label: 'Stopped', value: stopped, icon: <Ban />, tone: stopped ? 'danger' : 'neutral' },
-        { label: 'Fixed', value: selfFixed, icon: <Check />, tone: selfFixed ? 'success' : 'neutral' },
+        { label: t.checked, value: checked },
+        { label: t.stopped, value: stopped, tone: stopped ? 'danger' : 'neutral' },
+        { label: t.fixed, value: selfFixed, tone: selfFixed ? 'success' : 'neutral' },
       ]} />
       <DetailsCard data={data} />
       {list.length === 0 ? (
-        <EmptyState icon={<Check />} title="Nothing caught" description="Every action matched the real data" />
+        <EmptyState icon={<Check />} title={t.nothingCaught} description={t.nothingCaughtHint} />
       ) : (
         <Feed>
           {list.filter(i => !folded.has(i.id)).sort((a, b) => a.created_at.localeCompare(b.created_at)).map(i => (
@@ -334,59 +352,66 @@ function TowerColumn({ data, breakers, runner, busy, onApproveFix, onResume }: T
 
 /** Where the buyer's details went: only the chosen shop, only once the order is real. The agent never sees them. */
 function DetailsCard({ data }: { data: RunFull }) {
+  const tt = useT();
+  const { t } = tt;
   const buyer = data.context?.mandate?.buyer;
   if (!buyer) return null;
   const shares = data.data_shares ?? [];
   return (
     <Card className="gap-2">
-      <CardHeader icon={<UserCheck />} title="Your details" actions={<Badge tone={shares.length ? 'info' : 'neutral'}>{shares.length ? `Sent to ${shares.length} shop` : 'Not sent yet'}</Badge>} />
-      <Row title={`${buyer.name} · ${buyer.phone} · ${buyer.address}`} description="Masked everywhere here. Only the chosen shop receives the full details." />
+      <CardHeader icon={<UserCheck />} title={t.yourDetails} actions={<Badge tone={shares.length ? 'info' : 'neutral'}>{shares.length ? t.sentToN(shares.length) : t.notSentYet}</Badge>} />
+      <Row title={`${buyer.name} · ${buyer.phone} · ${buyer.address}`} description={t.maskedHint} />
       {shares.length === 0 ? (
-        <p className="px-2 text-xs text-muted-foreground">Sent to the chosen shop only when the order is paid or the installment is signed</p>
+        <p className="px-2 text-xs text-muted-foreground">{t.sentLaterHint}</p>
       ) : shares.map(s => (
         <Row key={s.id} leading={<IconDisc icon={<Check />} tone="success" />}
-          title={`${s.fields.length ? s.fields.join(', ') : 'Name, phone and address'} sent to ${shopName(s.merchant_id)}`}
-          description={`For ${s.purpose} · after ${s.trigger}`}
-          trailing={<span className="text-xs tabular-nums text-muted-foreground">{time(s.at)}</span>} />
+          title={t.sentTo(tt.fields(s.fields.length ? s.fields : ['name', 'phone', 'address']), tt.shop(s.merchant_id))}
+          description={t.sharedFor(tt.shareWord(s.purpose), tt.shareWord(s.trigger))}
+          trailing={<span className="text-xs tabular-nums text-muted-foreground">{tt.time(s.at)}</span>} />
       ))}
     </Card>
   );
 }
 
 export function IncidentCard({ incident: i, action }: { incident: Incident; action?: ActionRecord }) {
-  const s = INCIDENT[i.status] ?? { label: i.status, tone: 'neutral' as const };
+  const tt = useT();
+  const { t } = tt;
+  const s = i.covered_by ? { label: t.covered, tone: 'success' as const } : incidentWords(i.status, tt);
   return (
     <Card>
-      <CardHeader icon={<span className="text-[10px] font-bold">{i.rule_id}</span>} title={ruleName(i.rule_name)} actions={<StatusPill tone={s.tone}>{s.label}</StatusPill>} />
+      <CardHeader icon={<span className="text-[10px] font-bold">{i.rule_id}</span>} title={tt.rule(i.rule_id, i.rule_name)} actions={<StatusPill tone={s.tone}>{s.label}</StatusPill>} />
       <div className="flex min-w-0 flex-col gap-2">
-        <Claim who="Agent" tone="danger">{agentClaim(i, action)}</Claim>
-        <Claim who="Real data" tone="success">{realFact(i)}</Claim>
+        <Claim who={t.claimAgent} tone="danger">{agentClaim(i, action, tt)}</Claim>
+        <Claim who={t.claimReal} tone="success">{realFact(i, tt)}</Claim>
       </div>
-      <StepTrail label="What happened next" steps={trail(i.status)} />
+      {i.covered_by
+        ? <p className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground"><Check className="size-3.5 text-success" />{t.coveredBy(i.covered_by)}</p>
+        : <StepTrail label={t.whatNext} steps={trail(i.status, tt)} />}
       <div className="flex flex-wrap items-center gap-1.5">
-        <Badge size="xs">{capabilityName(i.capability)}</Badge>
-        <Badge size="xs">{shopName(i.merchant_id)}</Badge>
+        <Badge size="xs">{tt.capability(i.capability)}</Badge>
+        <Badge size="xs">{tt.shop(i.merchant_id)}</Badge>
       </div>
     </Card>
   );
 }
 
 /** What happened to one caught mistake, as a trail. */
-export function trail(status: Incident['status']): TrailStep[] {
+export function trail(status: Incident['status'], tt: T): TrailStep[] {
+  const w = tt.t.trail;
   switch (status) {
     case 'self_corrected':
-      return [{ label: 'Stopped', state: 'done' }, { label: 'Fixed itself', state: 'done' }];
+      return [{ label: w.stopped, state: 'done' }, { label: w.fixedItself, state: 'done' }];
     case 'open':
-      return [{ label: 'Stopped', state: 'done' }, { label: 'Fixing', state: 'active', tone: 'info' }];
+      return [{ label: w.stopped, state: 'done' }, { label: w.fixing, state: 'active', tone: 'info' }];
     case 'contained':
     case 'awaiting_approval':
-      return [{ label: 'Stopped', state: 'done' }, { label: 'Paused', state: 'done' }, { label: 'Waiting for approval', state: 'active', tone: 'warning' }];
+      return [{ label: w.stopped, state: 'done' }, { label: w.paused, state: 'done' }, { label: w.waiting, state: 'active', tone: 'warning' }];
     case 'fixed':
-      return [{ label: 'Stopped', state: 'done' }, { label: 'Paused', state: 'done' }, { label: 'Approved', state: 'done' }];
+      return [{ label: w.stopped, state: 'done' }, { label: w.paused, state: 'done' }, { label: w.approved, state: 'done' }];
     case 'rejected':
-      return [{ label: 'Stopped', state: 'done' }, { label: 'Paused', state: 'done' }, { label: 'Rejected', state: 'active', tone: 'danger' }];
+      return [{ label: w.stopped, state: 'done' }, { label: w.paused, state: 'done' }, { label: w.rejected, state: 'active', tone: 'danger' }];
     default:
-      return [{ label: 'Stopped', state: 'done' }];
+      return [{ label: w.stopped, state: 'done' }];
   }
 }
 

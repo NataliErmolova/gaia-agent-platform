@@ -10,7 +10,8 @@ import { Collapsible } from '@/components/ui/collapsible';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api, orderEvidence, type ActionRecord, type Incident } from '@/lib/api';
 import { usePoll } from '@/lib/usePoll';
-import { agentClaim, capabilityName, realFact, ruleName, shopName, time } from '@/lib/words';
+import { useT } from '@/lib/i18n';
+import { agentClaim, realFact } from '@/lib/words';
 
 /*
   The operator's card for a paused capability: the trail on top, then what the agent got wrong (from the fix
@@ -18,18 +19,7 @@ import { agentClaim, capabilityName, realFact, ruleName, shopName, time } from '
   The catches of this run that led here fold inside, so the column says it once.
 */
 
-const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-
-/** What a pause means for the customer, per capability. */
-const BLOCKED: Record<string, string> = {
-  choice: 'no product can be chosen until approved',
-  messages: 'no purchase message can be sent until approved',
-  card_payments: 'no card payment can be made until approved',
-  installments: 'no installment can be applied for until approved',
-  status: 'no status can be checked until approved',
-};
-
-type FixDetail = { fix: { id: string; rule: { id: string; name: string }; replay: { checked: number; would_block_bad: number; would_block_good: number } }; evidence?: Incident[] };
+type FixDetail = { fix: { id: string; rule: { id: string; name: string; template?: string }; replay: { checked: number; would_block_bad: number; would_block_good: number } }; evidence?: Incident[] };
 
 export interface ApprovalCardProps {
   merchantId: string;
@@ -43,17 +33,17 @@ export interface ApprovalCardProps {
   onResume?: (merchantId: string, capability: string) => void;
 }
 
-function span(items: Incident[]): string {
-  if (items.length < 2) return 'once';
+function span(items: Incident[], t: ReturnType<typeof useT>['t']): string {
+  if (items.length < 2) return t.once;
   const ts = items.map(i => Date.parse(i.created_at)).filter(Number.isFinite);
   const min = Math.max(1, Math.ceil((Math.max(...ts) - Math.min(...ts)) / 60000));
-  return `${items.length}× in ${min} min`;
+  return t.timesIn(items.length, min);
 }
 
 function Line({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="grid min-w-0 grid-cols-[64px_1fr] items-start gap-2 text-sm">
-      <span className="pt-0.5 text-xs font-medium text-muted-foreground">{label}</span>
+    <div className="flex min-w-0 flex-col gap-1 text-sm">
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
       <div className="min-w-0">{children}</div>
     </div>
   );
@@ -66,45 +56,47 @@ export function ApprovalCard({ merchantId, capability, fixId, folded, actions, b
   const first = evidence[0];
   const same = first ? evidence.filter(e => e.rule_id === first.rule_id) : [];
   const replay = d?.fix.replay;
-  const what = capabilityName(capability);
+  const tt = useT();
+  const { t } = tt;
+  const what = tt.capability(capability);
 
   return (
     <Card tone="warning">
-      <CardHeader icon={<UserCheck />} title="Needs approval" actions={<Badge>{shopName(merchantId)}</Badge>} />
-      <StepTrail label="Where it stands" steps={[
-        { label: 'Same mistake twice', state: 'done' },
-        { label: `${what} paused`, state: 'done' },
-        { label: 'Your approval', state: 'active', tone: 'warning' },
+      <CardHeader icon={<UserCheck />} title={t.needsApproval} actions={<Badge>{tt.shop(merchantId)}</Badge>} />
+      <StepTrail label={t.needsApproval} steps={[
+        { label: t.sameTwice, state: 'done' },
+        { label: t.capPaused(what), state: 'done' },
+        { label: t.yourApproval, state: 'active', tone: 'warning' },
       ]} />
       {fixId && !d ? <Skeleton className="h-28 w-full" /> : first ? (
-        <section className="flex min-w-0 flex-col gap-2" aria-label="What went wrong">
+        <section className="flex min-w-0 flex-col gap-2" aria-label={t.sameTwice}>
           <div className="flex min-w-0 items-start justify-between gap-2">
-            <span className="min-w-0 text-sm font-semibold">{first.message}</span>
-            <Badge tone="danger" size="xs">{span(same)}</Badge>
+            <span className="min-w-0 text-sm font-semibold">{tt.lang === 'ka' ? tt.rule(first.rule_id, first.rule_name) : first.message}</span>
+            <Badge tone="danger" size="xs">{span(same, t)}</Badge>
           </div>
-          <Claim who="Agent" tone="danger">{agentClaim(first, first.action_id ? actions.get(first.action_id) : undefined)}</Claim>
-          <Claim who="Real data" tone="success">{realFact(first)}</Claim>
+          <Claim who={t.claimAgent} tone="danger">{agentClaim(first, first.action_id ? actions.get(first.action_id) : undefined, tt)}</Claim>
+          <Claim who={t.claimReal} tone="success">{realFact(first, tt)}</Claim>
         </section>
       ) : null}
 
-      <Line label="Paused">
+      <Line label={t.paused}>
         <span className="flex min-w-0 flex-col">
-          <span className="font-medium">{what} · {shopName(merchantId).toLowerCase()}</span>
-          <span className="text-xs text-muted-foreground">{cap(BLOCKED[capability] ?? 'this step waits until approved')}</span>
+          <span className="font-medium">{what} · {tt.shop(merchantId)}</span>
+          <span className="text-xs text-muted-foreground">{t.blocked[capability] ?? t.blockedDefault}</span>
         </span>
       </Line>
 
       {d && (
-        <Line label="Fix">
+        <Line label={t.fix}>
           <div className="flex min-w-0 flex-col gap-2">
             <span className="inline-flex min-w-0 flex-wrap items-center gap-1.5 font-medium">
-              New rule: {ruleName(d.fix.rule.name)}
-              <Badge tone="success" size="xs">Stricter only</Badge>
+              {t.newRule(tt.rule(d.fix.rule.id, d.fix.rule.name, d.fix.rule.template))}
+              <Badge tone="success" size="xs">{t.stricterOnly}</Badge>
             </span>
             {replay && (
-              <BarList label="Replayed on past actions" max={Math.max(replay.checked, 1)} items={[
-                { key: 'bad', label: 'Mistakes it would block', value: replay.would_block_bad, display: `${replay.would_block_bad} of ${replay.checked}` },
-                { key: 'good', label: 'Good actions it would block', value: replay.would_block_good, display: `${replay.would_block_good}`, tone: 'muted' },
+              <BarList label={t.replayed} max={Math.max(replay.checked, 1)} items={[
+                { key: 'bad', label: t.wouldBlockBad, value: replay.would_block_bad, display: t.nOfM(replay.would_block_bad, replay.checked) },
+                { key: 'good', label: t.wouldBlockGood, value: replay.would_block_good, display: `${replay.would_block_good}`, tone: 'muted' },
               ]} />
             )}
           </div>
@@ -112,11 +104,11 @@ export function ApprovalCard({ merchantId, capability, fixId, folded, actions, b
       )}
 
       {folded.length > 0 && (
-        <Collapsible trigger={`${folded.length} ${folded.length === 1 ? 'catch' : 'catches'} in this run`}>
+        <Collapsible trigger={t.catchesInRun(folded.length)}>
           <div className="flex min-w-0 flex-col">
             {folded.map(i => (
-              <Row key={i.id} title={ruleName(i.rule_name)} description={agentClaim(i, i.action_id ? actions.get(i.action_id) : undefined)}
-                leading={<Badge size="xs">{i.rule_id}</Badge>} trailing={<span className="text-xs tabular-nums text-muted-foreground">{time(i.created_at)}</span>} />
+              <Row key={i.id} title={tt.rule(i.rule_id, i.rule_name)} description={agentClaim(i, i.action_id ? actions.get(i.action_id) : undefined, tt)}
+                leading={<Badge size="xs">{i.rule_id}</Badge>} trailing={<span className="text-xs tabular-nums text-muted-foreground">{tt.time(i.created_at)}</span>} />
             ))}
           </div>
         </Collapsible>
@@ -124,11 +116,11 @@ export function ApprovalCard({ merchantId, capability, fixId, folded, actions, b
 
       <div className="flex flex-wrap items-center gap-2">
         {fixId && onApproveFix ? (
-          <span data-demo="approve-fix"><Button size="sm" loading={busy} onClick={() => onApproveFix(fixId)}><UserCheck />Approve</Button></span>
+          <span data-demo="approve-fix"><Button size="sm" loading={busy} onClick={() => onApproveFix(fixId)}><UserCheck />{t.approve}</Button></span>
         ) : onResume ? (
-          <Button size="sm" loading={busy} onClick={() => onResume(merchantId, capability)}>Resume</Button>
+          <Button size="sm" loading={busy} onClick={() => onResume(merchantId, capability)}>{t.resume}</Button>
         ) : null}
-        <Button variant="outline" size="sm" asChild><Link href="/approvals">Details</Link></Button>
+        <Button variant="outline" size="sm" asChild><Link href="/approvals">{t.details}</Link></Button>
       </div>
     </Card>
   );

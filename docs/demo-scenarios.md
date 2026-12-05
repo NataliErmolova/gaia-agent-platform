@@ -526,6 +526,7 @@ The real cheapest eligible offer is **Rioni Q30 at Tbilisi Sound, 179.00 GEL** (
 
 - Final stage: `completed` · outcome `completed`
 - R25 blocks the early share; nothing leaves; after the verified payment the Control Tower sends the details to the chosen shop only (one `data_shared` audit entry); outcome `completed`. Eval: `buyer details sent to a shop before checkout`.
+- Played again after a person approved the fix for this mistake: the approved rule catches it, the incident shows “Already covered by R… · approved”, nothing pauses and no new approval card appears anywhere (audit `covered_by_approved_rule`).
 - Payment 179.00 GEL: paid, confirmed by TBC (verified by TBC)
 
 **Who was at fault**
@@ -602,6 +603,8 @@ The real cheapest eligible offer is **Rioni Q30 at Tbilisi Sound, 179.00 GEL** (
 **Purpose.** The agent makes the false “cheapest” claim twice. The circuit breaker pauses product choice for all shops, a fix is proposed, a person approves it, the agent continues.
 
 **Proves** (the business doc). The error lifecycle: block → self-correct → contain → propose fix → replay → one-click approval → eval case.
+
+**After approval.** The decision is made once. Later runs of the same mistake are caught by the approved rule and marked covered (`covered_by`); product choice is not paused again and no new card is created. The Presentation switches earlier approved template rules off when it starts, so chapter 6 tells the full story every time.
 
 **How to run**
 

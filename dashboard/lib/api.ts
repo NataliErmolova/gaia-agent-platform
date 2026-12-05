@@ -224,6 +224,8 @@ export interface Incident {
   resolved_at?: string | null;
   resolution?: string | null;
   fix_id?: string | null;
+  /** The person-approved rule that already covers this mistake: caught, corrected, nothing paused. */
+  covered_by?: string | null;
 }
 
 export interface RunDetail {

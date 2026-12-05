@@ -55,7 +55,9 @@ public sealed record Incident(
     DateTimeOffset CreatedAt,
     DateTimeOffset? ResolvedAt = null,
     string? Resolution = null,
-    string? FixId = null);
+    string? FixId = null,
+    /// <summary>The person-approved rule that already covers this mistake: caught and corrected, nothing to pause or ask.</summary>
+    string? CoveredBy = null);
 
 /// <summary>A per-merchant, per-capability switch. Automation may only switch it OFF; switching back on needs a person.</summary>
 public sealed record Breaker(
@@ -104,6 +106,7 @@ public sealed record FixProposal(
     DateTimeOffset CreatedAt,
     string? DecidedBy = null,
     DateTimeOffset? DecidedAt = null,
+    /// <summary>Legacy: older stores held "resume" cards for a rule that was already live. New catches by such a rule are covered instead.</summary>
     bool RuleAlreadyActive = false);
 
 /// <summary>A caught mistake saved as a regression test: this exact action in this exact state must stay blocked.</summary>

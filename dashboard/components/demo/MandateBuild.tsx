@@ -8,7 +8,7 @@ import { IconDisc } from '@/components/app/blocks';
 import { StatusPill } from '@/components/ui/badge';
 import { Card, CardHeader } from '@/components/ui/card';
 import type { MandateTerms, Phrase } from '@/lib/api';
-import { shopperDay, shopperMoney, shopperWords, type Lang } from '@/lib/lang';
+import { makeT, type Lang } from '@/lib/i18n';
 import { DURATION, MANDATE_BUILD, SPRING } from '@/lib/motion';
 
 /*
@@ -41,6 +41,9 @@ export function instructionParts(t: MandateTerms): { text: string; key?: Key }[]
 
 export const instructionText = (t: MandateTerms) => instructionParts(t).map(p => p.text).join('');
 
+/** A Georgian request is shown as the backend wrote it; an English one is written from the terms. */
+const GEORGIAN = /[\u10A0-\u10FF]/;
+
 /** The Control Tower's phrase fields, as the rows they become. */
 const FIELD_KEY: Record<string, Key> = {
   category: 'category', required_features: 'feature', max_total: 'total', deliver_by: 'delivery', max_monthly: 'pay', auto_buy_limit: 'limit',
@@ -64,16 +67,17 @@ export function partsFromPhrases(instruction: string, phrases: Phrase[]): { text
 }
 
 function rowsFor(t: MandateTerms, lang: Lang): Record<Key, { icon: ReactNode; label: string; value: string }> {
-  const w = shopperWords(lang);
+  const tt = makeT(lang);
+  const w = tt.t;
   const installments = (t.payment_methods ?? []).includes('installment');
   const feature = t.required_features?.[0];
   return {
     category: { icon: <Headphones />, label: w.lookingFor, value: lang === 'ka' ? w.headphones : cap(t.category ?? 'headphones') },
     feature: { icon: <Sparkles />, label: w.mustHave, value: lang === 'ka' && feature === 'noise cancelling' ? w.noiseCancelling : cap(feature ?? '—') },
-    total: { icon: <Tag />, label: w.maxTotal, value: `${shopperMoney(t.max_total, lang)} ${w.withDelivery}` },
-    delivery: { icon: <CalendarDays />, label: w.arrivesBy, value: shopperDay(t.deliver_by, lang) },
-    pay: { icon: <CreditCard />, label: w.payWith, value: installments ? `${w.installments} ≤ ${shopperMoney(t.max_monthly, lang)}${w.perMonth}` : w.savedCard },
-    limit: { icon: <Check />, label: w.askAbove, value: shopperMoney(t.auto_buy_limit, lang) },
+    total: { icon: <Tag />, label: w.maxTotal, value: `${tt.money(t.max_total)} ${w.withDelivery}` },
+    delivery: { icon: <CalendarDays />, label: w.arrivesBy, value: tt.day(t.deliver_by) || '—' },
+    pay: { icon: <CreditCard />, label: w.payWith, value: installments ? `${w.installments} ≤ ${tt.money(t.max_monthly)}${w.perMonth}` : w.savedCard },
+    limit: { icon: <Check />, label: w.askAbove, value: tt.money(t.auto_buy_limit) },
   };
 }
 
@@ -84,7 +88,7 @@ export interface MandateBuildProps {
   signed?: boolean;
   /** Called once the build is finished (immediately when not animating). */
   onDone?: () => void;
-  /** The shopper's language (the mandate's). */
+  /** The site's language (labels and values).*/
   lang?: Lang;
   /** The real instruction and the phrases the Control Tower found in it; used for Georgian. */
   instruction?: string;
@@ -93,10 +97,10 @@ export interface MandateBuildProps {
 
 export function MandateBuild({ terms, animate, signed = true, onDone, lang = 'en', instruction, phrases }: MandateBuildProps) {
   const reduced = useReducedMotion() ?? false;
-  const w = shopperWords(lang);
+  const w = makeT(lang).t;
   const parts = useMemo(
-    () => (lang === 'ka' && instruction && phrases?.length ? partsFromPhrases(instruction, phrases) : instructionParts(terms)),
-    [terms, lang, instruction, phrases]);
+    () => (instruction && phrases?.length && GEORGIAN.test(instruction) ? partsFromPhrases(instruction, phrases) : instructionParts(terms)),
+    [terms, instruction, phrases]);
   const rows = useMemo(() => rowsFor(terms, lang), [terms, lang]);
   const keys = ORDER.filter(k => parts.some(p => p.key === k));
   const total = keys.length;
@@ -200,9 +204,9 @@ export function MandateBuild({ terms, animate, signed = true, onDone, lang = 'en
 
   return (
     <div ref={wrap} className="relative flex min-w-0 flex-col gap-2">
-      <ChatThread messages={[{ id: 'ask', from: 'me', text }]} label={w.instructions} />
+      <ChatThread messages={[{ id: 'ask', from: 'me', text }]} label={w.yourInstructions} />
       <Card data-mandate-card className="gap-2 p-3">
-        <CardHeader icon={<Lock />} title={w.rules} actions={
+        <CardHeader icon={<Lock />} title={w.mandate} actions={
           <AnimatePresence>
             {step > total && signed && (
               <motion.span initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={SPRING.snappy}>

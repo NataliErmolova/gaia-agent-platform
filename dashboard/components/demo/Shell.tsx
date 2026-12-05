@@ -2,7 +2,7 @@
 
 import { motion } from 'framer-motion';
 import {
-  ChevronsLeft, ChevronsRight, Fingerprint, Gauge, ListChecks, Moon, Scale, ShieldCheck, ShoppingCart, Sun, Zap, ArrowLeft,
+  ChevronsLeft, ChevronsRight, Fingerprint, Gauge, Languages, ListChecks, Moon, Scale, ShieldCheck, ShoppingCart, Sun, Zap, ArrowLeft,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -11,17 +11,18 @@ import { Toaster } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipProvider } from '@/components/ui/tooltip';
 import { api, runner } from '@/lib/api';
+import { useLang, useT, type Dict } from '@/lib/i18n';
 import { cn } from '@/lib/cn';
 import { SPRING } from '@/lib/motion';
 import { usePoll } from '@/lib/usePoll';
 
-const VIEWS = [
-  { href: '/', label: 'Live', icon: Zap },
-  { href: '/overview', label: 'Overview', icon: Gauge },
-  { href: '/approvals', label: 'Approvals', icon: ListChecks },
-  { href: '/purchases', label: 'Purchases', icon: ShoppingCart },
-  { href: '/rules', label: 'Rules', icon: Scale },
-  { href: '/audit', label: 'Audit', icon: Fingerprint },
+const VIEWS: { href: string; key: keyof Dict['nav']; icon: typeof Zap }[] = [
+  { href: '/', key: 'live', icon: Zap },
+  { href: '/overview', key: 'overview', icon: Gauge },
+  { href: '/approvals', key: 'approvals', icon: ListChecks },
+  { href: '/purchases', key: 'purchases', icon: ShoppingCart },
+  { href: '/rules', key: 'rules', icon: Scale },
+  { href: '/audit', key: 'audit', icon: Fingerprint },
 ];
 
 /** A page can put its own tools in the header. */
@@ -95,13 +96,16 @@ function useCollapsed(): [boolean, () => void] {
 }
 
 function Brand({ showName }: { showName: boolean }) {
+  const { t, lang } = useT();
   return (
     <div className="flex h-10 items-center gap-2.5 px-1.5">
       <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground"><ShieldCheck className="size-4" /></span>
       {showName && (
         <span className="flex min-w-0 flex-col leading-tight">
           <span className="truncate text-sm font-semibold">Control Tower</span>
-          <span className="truncate text-[11px] text-muted-foreground">AI agents on <span className="font-semibold text-primary">TBC</span> · <span className="text-accent">GAIA</span></span>
+          <span className="truncate text-[11px] text-muted-foreground">{lang === 'ka'
+            ? <><span className="font-semibold text-primary">TBC</span>-ის აგენტები · <span className="text-accent">GAIA</span></>
+            : <>{t.brandSub} <span className="font-semibold text-primary">TBC</span> · <span className="text-accent">GAIA</span></>}</span>
         </span>
       )}
     </div>
@@ -135,6 +139,8 @@ function FootItem({ icon, label, onClick, collapsed }: { icon: ReactNode; label:
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const phone = useIsPhone();
+  const { t } = useT();
+  const { lang, setLang } = useLang();
   const [tools, setTools] = useState<ReactNode>(null);
   const [back, setBack] = useState<(() => void) | null>(null);
   const [theme, toggleTheme] = useTheme();
@@ -148,17 +154,19 @@ export function Shell({ children }: { children: ReactNode }) {
   const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
 
   const status = towerUp === false
-    ? { dot: 'bg-danger', label: 'Tower offline' }
+    ? { dot: 'bg-danger', label: t.towerOffline }
     : runnerUp === false
-      ? { dot: 'bg-warning', label: 'Runner offline' }
-      : { dot: towerUp ? 'bg-success' : 'bg-muted-foreground', label: towerUp ? 'Online' : 'Connecting' };
+      ? { dot: 'bg-warning', label: t.runnerOffline }
+      : { dot: towerUp ? 'bg-success' : 'bg-muted-foreground', label: towerUp ? t.online : t.connecting };
+  const switchLang = () => setLang(lang === 'ka' ? 'en' : 'ka');
+  const langIcon = <Languages />;
   const dot = <span className="flex size-4 items-center justify-center"><span className={cn('size-2.5 rounded-full', status.dot)} /></span>;
   const themeIcon = theme === 'dark' ? <Sun /> : <Moon />;
-  const themeLabel = theme === 'dark' ? 'Light mode' : 'Dark mode';
+  const themeLabel = theme === 'dark' ? t.lightMode : t.darkMode;
 
   const head = (back || tools) ? (
     <header className="flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-2">
-      <div className="flex items-center gap-2">{back && <Button variant="outline" size="sm" onClick={back}><ArrowLeft />Back</Button>}</div>
+      <div className="flex items-center gap-2">{back && <Button variant="outline" size="sm" onClick={back}><ArrowLeft />{t.back}</Button>}</div>
       <div className="flex flex-wrap items-center gap-2">{tools}</div>
     </header>
   ) : null;
@@ -172,16 +180,19 @@ export function Shell({ children }: { children: ReactNode }) {
               <div className="flex h-[100dvh] w-full min-w-0 flex-col gap-2 overflow-hidden p-2"
                 style={{ paddingTop: 'max(8px, env(safe-area-inset-top))', paddingBottom: 'max(8px, env(safe-area-inset-bottom))' }}>
                 <header className="flex min-h-10 shrink-0 items-center justify-between gap-2">
-                  {back ? <Button variant="outline" size="sm" onClick={back}><ArrowLeft />Back</Button> : !tools && <Brand showName />}
+                  {back ? <Button variant="outline" size="sm" onClick={back}><ArrowLeft />{t.back}</Button> : !tools && <Brand showName />}
                   <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
                     {tools}
+                    <Button variant="outline" size={tools ? 'icon' : 'sm'} aria-label={t.languageLabel} title={t.languageLabel} onClick={switchLang} lang={lang === 'ka' ? 'en' : 'ka'}>
+                      {tools ? <Languages /> : t.language}
+                    </Button>
                     <Button variant="outline" size="icon" aria-label={themeLabel} onClick={toggleTheme}>{themeIcon}</Button>
                   </div>
                 </header>
                 <main className="relative min-h-0 flex-1">{children}</main>
-                <nav aria-label="Screens" className="flex shrink-0 justify-between rounded-2xl border bg-card p-1 shadow-card">
+                <nav aria-label={t.screens} className="flex shrink-0 justify-between rounded-2xl border bg-card p-1 shadow-card">
                   {VIEWS.map(v => (
-                    <Link key={v.href} href={v.href} aria-label={v.label} aria-current={isActive(v.href) ? 'page' : undefined}
+                    <Link key={v.href} href={v.href} aria-label={t.nav[v.key]} aria-current={isActive(v.href) ? 'page' : undefined}
                       className={cn('relative flex h-11 flex-1 items-center justify-center rounded-xl', isActive(v.href) ? 'bg-primary-soft text-primary' : 'text-muted-foreground')}>
                       <v.icon className="size-5" />
                       {v.href === '/approvals' && approvals > 0 && <span className="absolute right-2 top-1.5 size-2 rounded-full bg-warning" />}
@@ -191,16 +202,17 @@ export function Shell({ children }: { children: ReactNode }) {
               </div>
             ) : (
               <div className="flex h-[100dvh] w-full min-w-0 gap-4 overflow-hidden p-4">
-                <motion.nav aria-label="Screens" initial={false} animate={{ width: collapsed ? 68 : 232 }} transition={SPRING.smooth}
+                <motion.nav aria-label={t.screens} initial={false} animate={{ width: collapsed ? 68 : 232 }} transition={SPRING.smooth}
                   className="flex shrink-0 flex-col gap-4 overflow-hidden rounded-3xl border bg-card p-2.5 shadow-card">
                   <Brand showName={!collapsed} />
                   <div className="flex flex-col gap-1">
-                    {VIEWS.map(v => <NavItem key={v.href} {...v} active={isActive(v.href)} collapsed={collapsed} count={v.href === '/approvals' ? approvals : undefined} />)}
+                    {VIEWS.map(v => <NavItem key={v.href} href={v.href} icon={v.icon} label={t.nav[v.key]} active={isActive(v.href)} collapsed={collapsed} count={v.href === '/approvals' ? approvals : undefined} />)}
                   </div>
                   <div className="mt-auto flex flex-col gap-0.5 border-t pt-2">
                     <FootItem collapsed={collapsed} icon={dot} label={status.label} />
+                    <FootItem collapsed={collapsed} icon={langIcon} label={t.language} onClick={switchLang} />
                     <FootItem collapsed={collapsed} icon={themeIcon} label={themeLabel} onClick={toggleTheme} />
-                    <FootItem collapsed={collapsed} icon={collapsed ? <ChevronsRight /> : <ChevronsLeft />} label={collapsed ? 'Expand' : 'Collapse'} onClick={toggleCollapsed} />
+                    <FootItem collapsed={collapsed} icon={collapsed ? <ChevronsRight /> : <ChevronsLeft />} label={collapsed ? t.expand : t.collapse} onClick={toggleCollapsed} />
                   </div>
                 </motion.nav>
                 <div className="flex min-w-0 flex-1 flex-col gap-4">
@@ -209,7 +221,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 </div>
               </div>
             )}
-            <Toaster position="bottom-center" richColors closeButton theme={theme} />
+            <Toaster position="bottom-center" richColors closeButton theme={theme} containerAriaLabel={t.notifications} toastOptions={{ closeButtonAriaLabel: t.close }} />
           </RunnerContext.Provider>
         </BackContext.Provider>
       </ToolsContext.Provider>

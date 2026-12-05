@@ -154,11 +154,14 @@ A fix for a recurring mistake is a **rule created from a template**, stored as d
 | `numbers_only_from_placeholders` | R13 keeps firing | No typed amounts or terms at all; only placeholders |
 | `precheck_required` | anything else | The tool may only run right after a passing `precheck` of the same call |
 
-**No duplicates.** If the same template with the same parameters and scope is already live (or the rule that caught
-the mistake is itself a live template rule), no new rule is proposed. The incidents are linked to the live rule and
-the card says *"Rule already active … Approving resumes the paused capability; nothing new is added."*
-(`rule_already_active: true`). Resuming is loosening, so it still needs one human click. Identical active rules from
-before this change count once when actions are checked.
+**Decided once.** When a person has approved a rule, later catches it covers are not asked about again. Before
+counting toward the breaker, each new incident is checked: if a live template rule already covers it (the rule that
+caught it is itself that rule, or one with the same template, parameters and merchant scope), the incident is saved
+`contained` with `covered_by` = that rule and `fix_id` = the approved fix, an audit entry `covered_by_approved_rule`
+`{rule, rule_name, incidents, trigger}` is written, and the run carries on blocked-and-corrected. Nothing is paused and
+no card is created. Covered incidents never count toward a breaker; only a different rule tripping it pauses again.
+(Older stores may hold "resume" cards with `rule_already_active: true`; new ones are never made.) Identical active
+rules from before count once when actions are checked.
 
 Every template can only **add** a blocking condition. That's why automation is allowed to propose them, and why a
 person only has to approve, not review code. Code: `Governance/FixTemplates.cs`.

@@ -25,7 +25,7 @@ export function CardHeader({ icon, title, count, actions, className }: {
     <div className={cn('flex min-w-0 items-center justify-between gap-2', className)}>
       <div className="flex min-w-0 items-center gap-2">
         {icon && <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground [&_svg]:size-3.5">{icon}</span>}
-        <h3 className="truncate text-sm font-semibold">{title}</h3>
+        <h3 className="line-clamp-2 min-w-0 text-sm font-semibold leading-snug">{title}</h3>
         {count !== undefined && <span className="rounded-full bg-muted px-2 text-xs font-medium tabular-nums text-muted-foreground">{count}</span>}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}

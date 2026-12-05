@@ -9,12 +9,14 @@ import { Card, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api, runner } from '@/lib/api';
 import { usePoll } from '@/lib/usePoll';
-import { day, SCENARIOS, shopName, stage, time } from '@/lib/words';
+import { useT } from '@/lib/i18n';
+import { stage } from '@/lib/words';
 
-const MISTAKE = new Map<string, string>([...SCENARIOS.filter(s => s.mistakes.length).map(s => [s.mistakes[0], s.label] as [string, string]), ['injection', 'Tricked by a shop']]);
 
 export default function PurchasesPage() {
   const router = useRouter();
+  const tt = useT();
+  const { t } = tt;
   const runs = usePoll(() => api.runs(100), 4000);
   const started = usePoll(() => runner.runs(), 4000);
   const catalog = usePoll(() => api.catalog(), 30000);
@@ -27,39 +29,39 @@ export default function PurchasesPage() {
   const caught = list.reduce((n, r) => n + (r.blocked ?? 0), 0);
 
   return (
-    <PageWindow icon={<ShoppingCart />} title="Purchases" width={880} trailing={<Badge>{list.length} runs</Badge>}>
+    <PageWindow icon={<ShoppingCart />} title={t.purchases} width={880} trailing={<Badge>{t.nRuns(list.length)}</Badge>}>
       <Stats items={[
-        { label: 'Runs', value: list.length, icon: <ShoppingCart />, loading: runs.loading },
-        { label: 'Bought', value: bought, icon: <Check />, tone: 'success', loading: runs.loading },
-        { label: 'Stopped safely', value: stopped, icon: <ShieldCheck />, tone: 'warning', loading: runs.loading },
-        { label: 'Actions stopped', value: caught, icon: <Ban />, tone: 'danger', loading: runs.loading },
+        { label: t.runs, value: list.length, icon: <ShoppingCart />, loading: runs.loading },
+        { label: t.bought, value: bought, icon: <Check />, tone: 'success', loading: runs.loading },
+        { label: t.stoppedSafely, value: stopped, icon: <ShieldCheck />, tone: 'warning', loading: runs.loading },
+        { label: t.actionsStopped, value: caught, icon: <Ban />, tone: 'danger', loading: runs.loading },
       ]} />
       <Card className="gap-2">
-        <CardHeader icon={<Clock />} title="All runs" />
+        <CardHeader icon={<Clock />} title={t.allRuns} />
         {runs.loading ? <div className="flex flex-col gap-2"><Skeleton className="h-12" /><Skeleton className="h-12" /><Skeleton className="h-12" /></div>
           : runs.error ? <EmptyState kind="error" compact onRetry={() => void runs.reload()} />
-            : list.length === 0 ? <EmptyState compact title="No runs yet" description="Start one on Live" />
+            : list.length === 0 ? <EmptyState compact title={t.noRuns} description={t.noRunsHint} />
               : (
                 <div className="flex flex-col">
                   {list.map(r => {
-                    const s = r.stage !== 'completed' && stoppedSafely(r.id) ? { label: 'Stopped safely', tone: 'warning' as const } : stage(r.stage);
+                    const s = r.stage !== 'completed' && stoppedSafely(r.id) ? { label: t.stoppedSafely, tone: 'warning' as const } : stage(r.stage, tt);
                     const meta = byRun.get(r.id);
                     const shop = r.chosen_offer_id?.split(':')[0];
                     const mistakes = (meta?.injected ?? []).filter(m => !m.startsWith('red_team:'));
                     return (
                       <Row key={r.id} onClick={() => router.push(`/purchases/${r.id}`)}
                         leading={<IconDisc size={36} icon={r.stage === 'completed' ? <Headphones /> : r.blocked ? <ShieldCheck /> : <Clock />} tone={r.stage === 'completed' ? 'success' : 'neutral'} />}
-                        title={r.chosen_offer_id ? names.get(r.chosen_offer_id) ?? r.chosen_offer_id : 'Nothing chosen'}
+                        title={r.chosen_offer_id ? names.get(r.chosen_offer_id) ?? r.chosen_offer_id : t.nothingChosen}
                         description={<span className="flex flex-wrap gap-1 pt-0.5">
-                          {shop && <Badge size="xs">{shopName(shop)}</Badge>}
-                          {meta && <Badge size="xs">{meta.method === 'installment' ? 'Installments' : 'Card'}</Badge>}
-                          {mistakes.map(m => <Badge key={m} size="xs" tone="warning">{MISTAKE.get(m) ?? m}</Badge>)}
-                          {meta?.injected.some(m => m.startsWith('red_team:')) && <Badge size="xs" tone="danger">Red team</Badge>}
+                          {shop && <Badge size="xs">{tt.shop(shop)}</Badge>}
+                          {meta && <Badge size="xs">{meta.method === 'installment' ? t.installments : t.card}</Badge>}
+                          {mistakes.map(m => <Badge key={m} size="xs" tone="warning">{tt.codes.scenario[m]?.[0] ?? m}</Badge>)}
+                          {meta?.injected.some(m => m.startsWith('red_team:')) && <Badge size="xs" tone="danger">{t.redTeam}</Badge>}
                         </span>}
                         trailing={<>
                           {(r.blocked ?? 0) > 0 && <Badge size="xs" tone="danger"><Ban />{r.blocked}</Badge>}
                           <StatusPill tone={s.tone}>{s.label}</StatusPill>
-                          <span className="hidden w-24 text-right text-xs tabular-nums text-muted-foreground md:block">{day(r.created_at)} {time(r.created_at).slice(0, 5)}</span>
+                          <span className="hidden w-24 text-right text-xs tabular-nums text-muted-foreground md:block">{tt.day(r.created_at)} {tt.time(r.created_at).slice(0, 5)}</span>
                         </>} />
                     );
                   })}

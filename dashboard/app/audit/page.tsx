@@ -11,51 +11,49 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { api, type AuditEntry } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { usePoll } from '@/lib/usePoll';
-import { capabilityName, day, shopName, time } from '@/lib/words';
+import { useT, type T } from '@/lib/i18n';
 
 type Tone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger';
 
-const TOOL: Record<string, string> = {
-  search_offers: 'Agent searched the shops',
-  choose_offer: 'Agent chose a product',
-  quote_installment: 'Agent got installment quotes',
-  ask_user: 'Agent asked the customer',
-  create_payment: 'Agent paid by card',
-  get_payment_status: 'Agent checked the payment',
-  create_installment: 'Agent applied for installments',
-  send_signing_link: 'Agent sent the signing link',
-  get_installment_status: 'Agent checked the application',
-  send_message: 'Agent wrote to the customer',
-  get_context: 'Agent read the purchase',
-  share_buyer_data: 'Agent asked to send the buyer’s details',
-};
-
-function words(e: AuditEntry): { title: string; tone: Tone } {
+function words(e: AuditEntry, tt: T): { title: string; tone: Tone } {
+  const w = tt.audit;
   const p = (e.payload ?? {}) as Record<string, unknown>;
-  const who = e.actor.replace(/^human:/, '');
+  const who = e.actor.replace(/^human:/, '').replace('Demo operator', tt.t.operator);
   switch (e.kind) {
-    case 'mandate_signed': return { title: 'Customer signed the mandate', tone: 'primary' };
-    case 'run_started': return { title: 'Purchase started', tone: 'neutral' };
-    case 'action': return { title: TOOL[String(p.tool)] ?? `Agent: ${String(p.tool)}`, tone: 'neutral' };
+    case 'mandate_signed': return { title: w.mandateSigned, tone: 'primary' };
+    case 'run_started': return { title: w.runStarted, tone: 'neutral' };
+    case 'action': return { title: w.tool[String(p.tool)] ?? w.agentTool(String(p.tool)), tone: 'neutral' };
     case 'blocked': {
       const v = (p.violations as { rule_id: string; rule_name: string }[] | undefined)?.[0];
-      return { title: `Stopped · ${v ? `${v.rule_id} ${v.rule_name}` : 'a rule'}`, tone: 'danger' };
+      return { title: w.stoppedBy(v ? `${v.rule_id} ${tt.rule(v.rule_id, v.rule_name)}` : w.aRule), tone: 'danger' };
     }
-    case 'payment_created': return { title: `Card payment created · ${String(p.amount)} GEL`, tone: 'neutral' };
-    case 'payment_status': return { title: `TBC says payment ${String(p.status)}`, tone: 'success' };
-    case 'installment_created': return { title: `Installment application · ${String(p.term)} months`, tone: 'neutral' };
-    case 'installment_status': return { title: `TBC says ${String(p.words ?? p.status)}`, tone: 'success' };
-    case 'breaker_paused': return { title: `Paused ${capabilityName(String(p.capability))} · ${shopName(String(p.merchant_id))}`, tone: 'warning' };
-    case 'breaker_resumed': return { title: `${who} resumed ${capabilityName(String(p.capability))}`, tone: 'success' };
-    case 'fix_proposed': return { title: `Fix proposed · new rule ${String(p.rule)}`, tone: 'primary' };
-    case 'fix_approved': return { title: `${who} approved rule ${String(p.rule)}`, tone: 'success' };
-    case 'fix_rejected': return { title: `${who} rejected rule ${String(p.rule)}`, tone: 'danger' };
-    case 'user_approved': return { title: 'Customer approved the purchase', tone: 'primary' };
-    case 'user_rejected': return { title: 'Customer declined the purchase', tone: 'warning' };
-    case 'sim_product_added': return { title: `Red-team product planted · ${String(p.name)}`, tone: 'danger' };
-    case 'data_shared': return { title: `Buyer’s ${((p.fields as string[] | undefined) ?? []).join(', ') || 'details'} sent to ${shopName(String(p.merchant_id))}`, tone: 'primary' };
-    case 'auto_confirm': return { title: 'Shop confirmed stock', tone: 'neutral' };
-    default: return { title: e.kind.replace(/_/g, ' '), tone: 'neutral' };
+    case 'payment_created': return { title: w.paymentCreated(tt.money(Number(p.amount))), tone: 'neutral' };
+    case 'payment_status': return { title: w.paymentStatus(tt.status(String(p.status))), tone: p.status === 'declined' ? 'warning' : 'success' };
+    case 'installment_created': return { title: w.installmentCreated(String(p.term)), tone: 'neutral' };
+    case 'installment_status': return { title: w.installmentStatus(tt.status(String(p.words ?? p.status))), tone: 'success' };
+    case 'breaker_paused': return { title: w.paused(tt.capability(String(p.capability)), tt.shop(String(p.merchant_id))), tone: 'warning' };
+    case 'breaker_resumed': return { title: w.resumed(who, tt.capability(String(p.capability))), tone: 'success' };
+    case 'fix_proposed': return { title: w.fixProposed(String(p.rule)), tone: 'primary' };
+    case 'fix_approved': return { title: w.fixApproved(who, String(p.rule)), tone: 'success' };
+    case 'fix_rejected': return { title: w.fixRejected(who, String(p.rule)), tone: 'danger' };
+    case 'user_approved': return { title: w.userApproved, tone: 'primary' };
+    case 'user_rejected':
+    case 'user_declined': return { title: w.userRejected, tone: 'warning' };
+    case 'sim_product_added': return { title: w.planted(String(p.name)), tone: 'danger' };
+    case 'data_shared': {
+      const fields = (p.fields as string[] | undefined) ?? [];
+      return { title: w.dataShared(fields.length ? tt.fields(fields) : w.details, tt.shop(String(p.merchant_id))), tone: 'primary' };
+    }
+    case 'auto_confirm': return { title: w.autoConfirm, tone: 'neutral' };
+    case 'checkout_signed': return { title: w.checkoutSigned(tt.shop(e.actor.replace(/^merchant:/, '')), tt.money(Number(p.total))), tone: 'neutral' };
+    case 'terms_checked': return { title: w.termsChecked(p.result === 'match'), tone: p.result === 'match' ? 'success' : 'danger' };
+    case 'auto_cancel': return { title: w.autoCancel, tone: 'warning' };
+    case 'sim_stock_changed': return { title: w.stockChanged(String(p.stock)), tone: 'neutral' };
+    case 'sim_price_changed': return { title: w.priceChanged(tt.money(Number(p.price))), tone: 'neutral' };
+    case 'sim_plan': return { title: w.simPlan, tone: 'neutral' };
+    case 'covered_by_approved_rule': return { title: w.covered(String(p.rule)), tone: 'success' };
+    case 'loosening:rule_disabled': return { title: w.ruleDisabled(who, String(p.rule)), tone: 'warning' };
+    default: return { title: w.other(e.kind), tone: 'neutral' };
   }
 }
 
@@ -67,6 +65,8 @@ export default function AuditPage() {
   const log = usePoll(() => api.audit({ limit: 300 }), 5000);
   const [check, setCheck] = useState<{ intact: boolean; entries: number } | null>(null);
   const [checking, setChecking] = useState(false);
+  const tt = useT();
+  const { t } = tt;
 
   const groups = useMemo<Group[]>(() => {
     const out: Group[] = [];
@@ -75,43 +75,43 @@ export default function AuditPage() {
       const key = e.run_id ?? 'system';
       let g = out[out.length - 1];
       if (!g || !g.key.startsWith(`${key}#`)) {
-        g = { key: `${key}#${e.seq}`, title: e.run_id ? `Purchase ${e.run_id.replace('run_', '')} · ${day(e.at)}` : 'Mandates and rules', items: [] };
+        g = { key: `${key}#${e.seq}`, title: e.run_id ? t.auditPurchase(e.run_id.replace('run_', ''), tt.day(e.at)) : t.auditSystem, items: [] };
         out.push(g);
       }
-      const w = words(e);
+      const w = words(e, tt);
       g.items.push({ seq: e.seq, title: w.title, tone: w.tone, at: e.at, hash: e.hash });
     }
     return out;
-  }, [log.data]);
+  }, [log.data, tt, t]);
 
   const verify = async () => {
     setChecking(true);
     try {
       const r = await api.verifyAudit();
       setCheck(r);
-      if (r.intact) toast.success('Every entry matches its hash');
-      else toast.error(`Broken at entry ${r.broken_at}`);
+      if (r.intact) toast.success(t.hashOk);
+      else toast.error(t.brokenAt(r.broken_at ?? null));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'The check didn’t run');
+      toast.error(e instanceof Error ? e.message : t.checkDidntRun);
     } finally {
       setChecking(false);
     }
   };
 
   return (
-    <PageWindow icon={<Fingerprint />} title="Audit log" width={820}
-      trailing={check ? <StatusPill tone={check.intact ? 'success' : 'danger'}>{check.intact ? 'Chain intact' : 'Chain broken'}</StatusPill> : <Badge>Append only</Badge>}>
+    <PageWindow icon={<Fingerprint />} title={t.auditLog} width={820}
+      trailing={check ? <StatusPill tone={check.intact ? 'success' : 'danger'}>{check.intact ? t.chainIntact : t.chainBroken}</StatusPill> : <Badge>{t.appendOnly}</Badge>}>
       <Card>
-        <CardHeader icon={<Lock />} title="Tamper check" actions={<Button size="sm" loading={checking} onClick={() => void verify()}><RotateCw />Verify</Button>} />
+        <CardHeader icon={<Lock />} title={t.tamperCheck} actions={<Button size="sm" loading={checking} onClick={() => void verify()}><RotateCw />{t.verify}</Button>} />
         <Stats items={[
-          { label: 'Entries', value: check?.entries ?? log.data?.length ?? 0, icon: <Fingerprint />, loading: log.loading },
-          { label: 'Each linked to the last', value: 'SHA-256', icon: <Link2 /> },
-          { label: 'Chain', value: check ? (check.intact ? 'Intact' : 'Broken') : 'Not checked', tone: check ? (check.intact ? 'success' : 'danger') : 'neutral' },
+          { label: t.entries, value: check?.entries ?? log.data?.length ?? 0, icon: <Fingerprint />, loading: log.loading },
+          { label: t.linked, value: 'SHA-256', icon: <Link2 /> },
+          { label: t.chain, value: check ? (check.intact ? t.intact : t.broken) : t.notChecked, tone: check ? (check.intact ? 'success' : 'danger') : 'neutral' },
         ]} />
       </Card>
       {log.loading ? <Skeleton className="h-64 w-full rounded-2xl" />
         : log.error ? <EmptyState kind="error" onRetry={() => void log.reload()} />
-          : groups.length === 0 ? <EmptyState title="Nothing logged yet" />
+          : groups.length === 0 ? <EmptyState title={t.nothingLogged} />
             : (
               <Card className="gap-4">
                 {groups.map(g => (
@@ -125,7 +125,7 @@ export default function AuditPage() {
                             <span className={cn('text-sm', i.tone === 'danger' && 'font-medium text-danger')}>{i.title}</span>
                             <span className="font-mono text-[11px] text-muted-foreground">#{i.seq} · {i.hash.slice(0, 12)}…</span>
                           </span>
-                          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{time(i.at)}</span>
+                          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{tt.time(i.at)}</span>
                         </li>
                       ))}
                     </ol>

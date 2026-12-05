@@ -192,8 +192,8 @@ Mandate terms also take `max_total_cumulative` (total across all orders on the m
 the Control Tower to the chosen merchant at checkout. `GET /api/runs/{id}` carries `data_shares[]` (`merchant_id`,
 `order_id`, `fields`, `purpose`, `trigger`, `at`); each share is also a `data_shared` audit entry.
 `ask_user` takes `switch_to` (`installment` or `card`) after a decline. Message placeholders add
-`{mandate.max_total_cumulative}` and `{mandate.budget_left}`. Fix proposals carry `rule_already_active` (a "resume"
-card). Application views carry `approved` (terms TBC approved). New run stage: `refunded`.
+`{mandate.max_total_cumulative}` and `{mandate.budget_left}`. Incidents carry `covered_by` when a person-approved rule already covers the mistake (no pause, no card; audit
+`covered_by_approved_rule`). Fix proposals keep `rule_already_active` for old stores; new cards never set it. Application views carry `approved` (terms TBC approved). New run stage: `refunded`.
 
 `GET /api/runs/{id}` also returns `context` (mandate, shortlist with untrusted flags, excluded offers with reasons,
 stage, verified state), `chosen`, `payment_views` and `application_views` (verified flag and words), `pending_fixes`

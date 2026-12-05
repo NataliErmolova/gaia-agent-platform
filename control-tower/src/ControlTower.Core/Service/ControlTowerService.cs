@@ -759,8 +759,19 @@ public sealed partial class ControlTowerService
                 _store.Save(Store.Kinds.Incident, inc.Id, inc, record.RunId);
                 if (v.RuleId == "R00" || BuiltInRules.World.Contains(v.RuleId)) continue;
 
+                // A person already approved the rule for this mistake: it was caught and corrected, so nothing is paused and
+                // nobody is asked again. Only a different rule tripping the breaker pauses.
+                if (ApprovedRuleCovering(v.RuleId, record) is { } covering)
+                {
+                    var approvedFix = _store.List<FixProposal>(Store.Kinds.Fix).FirstOrDefault(f => f.Status == FixStatus.Approved && f.Rule.Id == covering.Id);
+                    _store.Save(Store.Kinds.Incident, inc.Id, inc with { Status = IncidentStatus.Contained, FixId = approvedFix?.Id, CoveredBy = covering.Id,
+                        Resolution = $"covered by {covering.Id}, approved by {covering.DecidedBy ?? "a person"}" }, record.RunId);
+                    _store.Audit(Automation, "covered_by_approved_rule", record.RunId, new { rule = covering.Id, rule_name = covering.Name, incidents = new[] { inc.Id }, trigger = v.RuleId });
+                    continue;
+                }
+
                 var group = _store.List<Incident>(Store.Kinds.Incident, null, 100_000)
-                    .Where(i => i.MerchantId == record.MerchantId && i.Capability == record.Capability && i.RuleId == v.RuleId && Now - i.CreatedAt <= _opts.BreakerWindow
+                    .Where(i => i.CoveredBy is null && i.MerchantId == record.MerchantId && i.Capability == record.Capability && i.RuleId == v.RuleId && Now - i.CreatedAt <= _opts.BreakerWindow
                         && i.Status is IncidentStatus.Open or IncidentStatus.SelfCorrected or IncidentStatus.Contained or IncidentStatus.AwaitingApproval)
                     .ToList();
                 if (group.Count < _opts.BreakerThreshold) continue;
@@ -792,26 +803,27 @@ public sealed partial class ControlTowerService
         finally { _governanceLock.Release(); }
     }
 
+    /// <summary>The live, person-approved template rule that already covers this trigger for this merchant, if any.</summary>
+    private RuleDefinition? ApprovedRuleCovering(string triggerRuleId, ActionRecord record)
+    {
+        var (template, _, parameters) = FixTemplates.ProposalFor(triggerRuleId, record.Tool);
+        var scope = record.MerchantId == "*" ? null : record.MerchantId;
+        var defs = _store.List<RuleDefinition>(Store.Kinds.RuleDef, null, 100_000).Where(d => d.Status == RuleDefinitionStatus.Active).ToList();
+        return defs.FirstOrDefault(d => d.Id == triggerRuleId)
+            ?? defs.FirstOrDefault(d => d.Template == template && d.MerchantScope == scope && d.Params.ToJsonString() == parameters.ToJsonString());
+    }
+
     private FixProposal ProposeFix(string triggerRuleId, ActionRecord record, List<Incident> group)
     {
         var (template, name, parameters) = FixTemplates.ProposalFor(triggerRuleId, record.Tool);
         var scope = record.MerchantId == "*" ? null : record.MerchantId;
-        // The same rule may already be live (approved after an earlier pause). Never stack a duplicate: link the
-        // incidents to the live rule and ask a person only to resume (resuming loosens, so it still needs one click).
-        var defs = _store.List<RuleDefinition>(Store.Kinds.RuleDef, null, 100_000);
-        // A live template rule caught it: that rule IS the fix, so the card only asks to resume.
-        var existing = defs.FirstOrDefault(d => d.Status == RuleDefinitionStatus.Active && d.Id == triggerRuleId)
-            ?? defs.FirstOrDefault(d => d.Status == RuleDefinitionStatus.Active
-                && d.Template == template && d.MerchantScope == scope && d.Params.ToJsonString() == parameters.ToJsonString());
-        var def = existing ?? new RuleDefinition(NextRuleId(), name, template, parameters, scope, RuleDefinitionStatus.Proposed, Automation, Now);
-        if (existing is null) _store.Save(Store.Kinds.RuleDef, def.Id, def);
+        // A live rule for this trigger never gets here (ApprovedRuleCovering), so every card proposes a new rule.
+        var def = new RuleDefinition(NextRuleId(), name, template, parameters, scope, RuleDefinitionStatus.Proposed, Automation, Now);
+        _store.Save(Store.Kinds.RuleDef, def.Id, def);
         var replay = Replay(def, record.MerchantId, record.Capability);
-        var summary = existing is not null
-            ? $"Rule already active: {def.Id} · {def.Name} is live and now covers this mistake. Approving resumes the paused capability; nothing new is added."
-            : $"New check from template \"{template}\": {FixTemplates.Descriptions[template]} Adds {def.Id} · {def.Name}" +
-              (def.MerchantScope is null ? "." : $" for {def.MerchantScope}.") + " Stricter only — automation is allowed to propose this.";
-        var fix = new FixProposal(NewId("fix"), triggerRuleId, record.MerchantId, record.Capability, group.Select(g => g.Id).ToList(), def, summary, replay, FixStatus.Pending, Now,
-            RuleAlreadyActive: existing is not null);
+        var summary = $"New check from template \"{template}\": {FixTemplates.Descriptions[template]} Adds {def.Id} · {def.Name}" +
+            (def.MerchantScope is null ? "." : $" for {def.MerchantScope}.") + " Stricter only — automation is allowed to propose this.";
+        var fix = new FixProposal(NewId("fix"), triggerRuleId, record.MerchantId, record.Capability, group.Select(g => g.Id).ToList(), def, summary, replay, FixStatus.Pending, Now);
         _store.Save(Store.Kinds.Fix, fix.Id, fix);
         _store.Audit(Automation, "fix_proposed", record.RunId, new { fix.Id, rule = def.Id, template, replay });
         return fix;

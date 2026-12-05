@@ -3,11 +3,13 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useT } from '@/lib/i18n';
 
 /** A panel that slides in from the right (Radix Dialog). */
 export function Sheet({ open, onOpenChange, title, icon, children, footer }: {
   open: boolean; onOpenChange: (v: boolean) => void; title: string; icon?: ReactNode; children: ReactNode; footer?: ReactNode;
 }) {
+  const { t } = useT();
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -18,7 +20,7 @@ export function Sheet({ open, onOpenChange, title, icon, children, footer }: {
               {icon && <span className="flex size-8 items-center justify-center rounded-full bg-muted [&_svg]:size-4">{icon}</span>}
               {title}
             </Dialog.Title>
-            <Dialog.Close className="rounded-full p-2 text-muted-foreground hover:bg-muted" aria-label="Close"><X className="size-4" /></Dialog.Close>
+            <Dialog.Close className="rounded-full p-2 text-muted-foreground hover:bg-muted" aria-label={t.close}><X className="size-4" /></Dialog.Close>
           </div>
           <Dialog.Description className="sr-only">{title}</Dialog.Description>
           <div className="min-h-0 flex-1 overflow-auto">{children}</div>

@@ -12,7 +12,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip } from '@/components/ui/tooltip';
 import { api, orderEvidence, type FixProposal, type Incident } from '@/lib/api';
 import { usePoll } from '@/lib/usePoll';
-import { agentClaim, capabilityName, day, realFact, ruleName, shopName, time } from '@/lib/words';
+import { useT } from '@/lib/i18n';
+import { agentClaim, realFact } from '@/lib/words';
 
 /** Every decision is recorded in the audit log under this name. */
 const OPERATOR = 'Demo operator';
@@ -25,33 +26,38 @@ export default function ApprovalsPage() {
     return Promise.all(list.map(f => api.fix(f.id) as unknown as Promise<FixDetail>));
   }, 3000);
   const all = usePoll(() => api.fixes(), 6000);
+  // Decided cards leave at once; the next poll confirms it.
+  const [gone, setGone] = useState<Set<string>>(new Set());
+  const shown = (pending.data ?? []).filter(d => !gone.has(d.fix.id));
   const decided = (all.data ?? []).filter(f => f.status !== 'pending');
-  const waiting = pending.data?.length ?? 0;
+  const waiting = shown.length;
+  const tt = useT();
+  const { t } = tt;
 
   return (
-    <PageWindow icon={<ListChecks />} title="Approvals"
-      trailing={<StatusPill tone={waiting ? 'warning' : 'success'}>{waiting ? `${waiting} waiting` : 'All clear'}</StatusPill>}>
+    <PageWindow icon={<ListChecks />} title={t.approvals}
+      trailing={<StatusPill tone={waiting ? 'warning' : 'success'}>{waiting ? t.nWaiting(waiting) : t.allClear}</StatusPill>}>
       {pending.loading ? <Skeleton className="h-48 w-full rounded-2xl" />
         : pending.error ? <EmptyState kind="error" onRetry={() => void pending.reload()} />
-          : waiting === 0 ? <EmptyState icon={<Check />} title="Nothing to approve" description="Fixes that need a person show up here" />
+          : waiting === 0 ? <EmptyState icon={<Check />} title={t.nothingToApprove} description={t.nothingToApproveHint} />
             : (
               <Feed>
-                {(pending.data ?? []).map(d => (
-                  <FeedItem key={d.fix.id}><FixCard d={d} onDone={() => { void pending.reload(); void all.reload(); }} /></FeedItem>
+                {shown.map(d => (
+                  <FeedItem key={d.fix.id}><FixCard d={d} onDone={() => { setGone(g => new Set(g).add(d.fix.id)); void pending.reload(); void all.reload(); }} /></FeedItem>
                 ))}
               </Feed>
             )}
 
       {decided.length > 0 && (
         <Card>
-          <CardHeader icon={<History />} title="Decided" count={decided.length} />
-          <Collapsible trigger="Show decisions">
+          <CardHeader icon={<History />} title={t.decided} count={decided.length} />
+          <Collapsible trigger={t.showDecisions}>
             <div className="flex flex-col">
               {decided.map(f => (
-                <Row key={f.id} title={`${f.rule.id} · ${ruleName(f.rule.name)}`} meta={<Badge size="xs">{shopName(f.merchant_id)}</Badge>}
+                <Row key={f.id} title={`${f.rule.id} · ${tt.rule(f.rule.id, f.rule.name, f.rule.template)}`} meta={<Badge size="xs">{tt.shop(f.merchant_id)}</Badge>}
                   trailing={<>
-                    <span className="hidden text-xs text-muted-foreground sm:inline">{(f.decided_by ?? '').replace(/^human:/, '')} · {day(f.decided_at)} {time(f.decided_at)}</span>
-                    <StatusPill tone={f.status === 'approved' ? 'success' : 'danger'}>{f.status === 'approved' ? 'Approved' : 'Rejected'}</StatusPill>
+                    <span className="hidden text-xs text-muted-foreground sm:inline">{(f.decided_by ?? '').replace(/^human:/, '').replace('Demo operator', t.operator)} · {tt.day(f.decided_at)} {tt.time(f.decided_at)}</span>
+                    <StatusPill tone={f.status === 'approved' ? 'success' : 'danger'}>{f.status === 'approved' ? t.approved : t.rejected}</StatusPill>
                   </>} />
               ))}
             </div>
@@ -67,16 +73,18 @@ function FixCard({ d, onDone }: { d: FixDetail; onDone: () => void }) {
   const [busy, setBusy] = useState<'approve' | 'reject' | null>(null);
   const evidence = orderEvidence(d.evidence ?? []);
   const first = evidence[0];
+  const tt = useT();
+  const { t } = tt;
 
   const decide = async (kind: 'approve' | 'reject') => {
     setBusy(kind);
     try {
       if (kind === 'approve') await api.approveFix(fix.id, OPERATOR);
       else await api.rejectFix(fix.id, OPERATOR, 'Rejected in the demo');
-      toast.success(kind === 'approve' ? 'Fix is live · capability back on' : 'Rejected · capability stays paused');
+      toast.success(kind === 'approve' ? t.toastApproved : t.toastRejected);
       onDone();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'That didn’t go through');
+      toast.error(e instanceof Error ? e.message : t.didntGoThrough);
     } finally {
       setBusy(null);
     }
@@ -84,33 +92,33 @@ function FixCard({ d, onDone }: { d: FixDetail; onDone: () => void }) {
 
   return (
     <Card tone="warning">
-      <CardHeader icon={<Pause />} title={`${capabilityName(fix.capability)} paused`} actions={<Badge>{shopName(fix.merchant_id)}</Badge>} />
+      <CardHeader icon={<Pause />} title={t.capPaused(tt.capability(fix.capability))} actions={<Badge>{tt.shop(fix.merchant_id)}</Badge>} />
       {first && (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <Badge size="xs">{first.rule_id}</Badge>
-            <span className="text-sm font-medium">{first.rule_name}</span>
+            <span className="text-sm font-medium">{tt.rule(first.rule_id, first.rule_name)}</span>
             {evidence.length > 1 && <Badge size="xs" tone="danger">{evidence.length}×</Badge>}
           </div>
-          <Claim who="Agent" tone="danger">{agentClaim(first)}</Claim>
-          <Claim who="Real data" tone="success">{realFact(first)}</Claim>
+          <Claim who={t.claimAgent} tone="danger">{agentClaim(first, undefined, tt)}</Claim>
+          <Claim who={t.claimReal} tone="success">{realFact(first, tt)}</Claim>
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <Badge tone="info"><ShieldCheck />New rule {fix.rule.id} · {ruleName(fix.rule.name)}</Badge>
-        <Badge tone="success">Stricter only</Badge>
+        <Badge tone="info"><ShieldCheck />{t.newRuleId(fix.rule.id, tt.rule(fix.rule.id, fix.rule.name, fix.rule.template))}</Badge>
+        <Badge tone="success">{t.stricterOnly}</Badge>
         {d.template_description && (
-          <Tooltip content={d.template_description}><button type="button" aria-label="About this rule" className="text-muted-foreground hover:text-foreground"><Info className="size-4" /></button></Tooltip>
+          <Tooltip content={tt.ruleDescription(fix.rule.id, d.template_description, fix.rule.template)}><button type="button" aria-label={t.aboutRule} className="text-muted-foreground hover:text-foreground"><Info className="size-4" /></button></Tooltip>
         )}
       </div>
       <Stats items={[
-        { label: 'Past actions replayed', value: fix.replay.checked },
-        { label: 'Mistakes it stops', value: fix.replay.would_block_bad, tone: 'success' },
-        { label: 'Good ones it stops', value: fix.replay.would_block_good, tone: fix.replay.would_block_good ? 'danger' : 'success' },
+        { label: t.pastReplayed, value: fix.replay.checked },
+        { label: t.mistakesStops, value: fix.replay.would_block_bad, tone: 'success' },
+        { label: t.goodStops, value: fix.replay.would_block_good, tone: fix.replay.would_block_good ? 'danger' : 'success' },
       ]} />
       <div className="flex justify-end gap-2">
-        <Button variant="danger" disabled={busy !== null} loading={busy === 'reject'} onClick={() => void decide('reject')}>Reject</Button>
-        <Button disabled={busy !== null} loading={busy === 'approve'} onClick={() => void decide('approve')}>Approve</Button>
+        <Button variant="danger" disabled={busy !== null} loading={busy === 'reject'} onClick={() => void decide('reject')}>{t.reject}</Button>
+        <Button disabled={busy !== null} loading={busy === 'approve'} onClick={() => void decide('approve')}>{t.approve}</Button>
       </div>
     </Card>
   );

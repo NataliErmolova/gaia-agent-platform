@@ -44,5 +44,13 @@ Written for this project on open-source parts only:
 | `next/font/google` | Inter (Latin) and Noto Sans Georgian |
 
 Layout: `components/app/blocks.tsx` (panels, stats, rows, empty states, bars) and `components/app/chat.tsx`
-(the two-sided chat). Demo screens: `components/demo/*`. `lib/words.ts` turns every code the API sends (tools,
-rules, stages, `*` = "All shops") into plain words; `lib/motion.ts` holds the demo's timing.
+(the two-sided chat). Demo screens: `components/demo/*`. `lib/motion.ts` holds the demo's timing.
+
+**Languages.** The switch in the sidebar footer (an icon in the phone header) turns the whole site English or
+Georgian; it is remembered per browser (`ct-lang`), English by default, and new runs start in that language, so the
+agent's messages match. Every word lives in `lib/i18n.ts` (`useT()` gives the words, `money`, `day`, `time`,
+`rule`, `shop`, `capability`, `step`, `status`). The API names rules and writes facts in English: Georgian rule
+names come from the rule id (or, for rules added by fixes, their template), and `lib/words.ts` rewrites the
+Control Tower's expected/actual facts into Georgian keeping the real values. Product and shop names, TBC, GAIA and
+Control Tower stay in Latin letters. Every Georgian string is listed for proofreading in `public/georgian.html`,
+section 7 (rebuild its rows from the dictionary when words change).

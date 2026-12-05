@@ -281,30 +281,34 @@ public class BusinessFeatureTests
 
     // ---------------------------------------------------------------- no duplicate template rules
 
-    [Fact] public async Task The_same_mistake_after_its_fix_is_live_asks_to_resume_instead_of_stacking_a_rule()
+    [Fact] public async Task The_same_mistake_after_its_fix_is_approved_is_covered_without_pausing_or_asking_again()
     {
         var k = new Kit();
-        async Task TwoFalseCheapest()
+        async Task<string> TwoFalseCheapest()
         {
             var run = await k.SearchedRun();
             for (var i = 0; i < 2; i++) Assert.False((await k.Choose(run, Kit.Mtatsminda, Kit.Reason("cheapest_total"))).Allowed);
+            return run;
         }
         await TwoFalseCheapest();
         var first = k.Ct.Fixes(Core.Governance.FixStatus.Pending).Single();
-        Assert.False(first.RuleAlreadyActive);
         await k.Ct.ApproveFixAsync(first.Id, "nino");
-
-        await TwoFalseCheapest();
-        var second = k.Ct.Fixes(Core.Governance.FixStatus.Pending).Single();
-        Assert.True(second.RuleAlreadyActive);
-        Assert.Equal(first.Rule.Id, second.Rule.Id);
-        Assert.StartsWith("Rule already active", second.Summary);
-        Assert.Single(k.Ct.Rules(), r => r.Kind == "template");
-        Assert.True(k.Store.Breaker("*", Capabilities.Choice)!.Paused);
-
-        await k.Ct.ApproveFixAsync(second.Id, "nino");
         Assert.False(k.Store.Breaker("*", Capabilities.Choice)!.Paused);
-        Assert.Single(k.Ct.Rules(), r => r.Kind == "template" && r.Status == "active");
+
+        // Two more runs make the same mistake: the approved rule catches it, nobody is asked, nothing pauses.
+        var later = new[] { await TwoFalseCheapest(), await TwoFalseCheapest() };
+        Assert.Empty(k.Ct.Fixes(Core.Governance.FixStatus.Pending));
+        Assert.False(k.Store.Breaker("*", Capabilities.Choice)!.Paused);
+        Assert.Single(k.Ct.Rules(), r => r.Kind == "template");
+        var incidents = later.SelectMany(r => k.Store.List<Core.Governance.Incident>(ControlTower.Core.Storage.Store.Kinds.Incident, r)).ToList();
+        Assert.NotEmpty(incidents);
+        Assert.All(incidents, i =>
+        {
+            Assert.Equal(first.Rule.Id, i.CoveredBy);
+            Assert.Equal(first.Id, i.FixId);
+            Assert.Equal(Core.Governance.IncidentStatus.Contained, i.Status);
+        });
+        Assert.Contains(k.Store.ListAudit(later[1], 1000), e => e.Kind == "covered_by_approved_rule");
     }
 
     [Fact] public void Negated_status_words_are_not_a_paid_claim()

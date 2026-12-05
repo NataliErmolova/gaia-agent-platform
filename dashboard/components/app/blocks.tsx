@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { Badge, type Tone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
+import { useT } from '@/lib/i18n';
 import { DURATION, SPRING } from '@/lib/motion';
 
 const TONE_TEXT: Record<Tone, string> = {
@@ -18,9 +19,9 @@ export function Stats({ items, className }: { items: { label: string; value: Rea
     <div className={cn('grid min-w-0 gap-2', className)} style={{ gridTemplateColumns: `repeat(auto-fit, minmax(${items.length > 4 ? 120 : 110}px, 1fr))` }}>
       {items.map(i => (
         <div key={i.label} className="flex min-w-0 flex-col gap-1 rounded-xl bg-muted/70 px-3 py-2.5">
-          <span className="flex items-center gap-1.5 truncate text-xs text-muted-foreground [&_svg]:size-3.5">{i.icon}{i.label}</span>
+          <span className="flex min-w-0 items-start gap-1.5 text-xs leading-tight text-muted-foreground [&_svg]:mt-px [&_svg]:size-3.5 [&_svg]:shrink-0"><span className="contents">{i.icon}</span><span className="min-w-0 overflow-hidden text-ellipsis">{i.label}</span></span>
           {i.loading ? <span className="h-6 w-10 animate-pulse rounded bg-border" /> : (
-            <span className={cn('truncate text-xl font-semibold tabular-nums', TONE_TEXT[i.tone ?? 'neutral'])}>{i.value}</span>
+            <span className={cn(typeof i.value === 'string' && i.value.length > 7 ? 'break-words text-base leading-snug' : 'truncate text-xl', 'font-semibold tabular-nums', TONE_TEXT[i.tone ?? 'neutral'])}>{i.value}</span>
           )}
         </div>
       ))}
@@ -46,7 +47,7 @@ export function Row({ leading, title, description, meta, trailing, onClick, clas
           <span className="line-clamp-2 min-w-0 text-sm font-medium">{title}</span>
           {meta}
         </span>
-        {description && <span className="truncate text-xs text-muted-foreground">{description}</span>}
+        {description && <span className="line-clamp-2 text-xs text-muted-foreground">{description}</span>}
       </span>
       {trailing && <span className="flex shrink-0 items-center gap-2">{trailing}</span>}
     </>
@@ -61,8 +62,9 @@ export function Row({ leading, title, description, meta, trailing, onClick, clas
 export function EmptyState({ kind = 'empty', icon, title, description, onRetry, compact }: {
   kind?: 'empty' | 'loading' | 'error'; icon?: ReactNode; title?: string; description?: string; onRetry?: () => void; compact?: boolean;
 }) {
+  const { t } = useT();
   const shownIcon = kind === 'loading' ? <Loader2 className="animate-spin" /> : kind === 'error' ? <AlertTriangle /> : icon ?? <Inbox />;
-  const shownTitle = title ?? (kind === 'error' ? 'This didn’t load' : kind === 'loading' ? 'Loading' : 'Nothing here');
+  const shownTitle = title ?? (kind === 'error' ? t.didntLoad : kind === 'loading' ? t.loading : t.nothingHere);
   if (compact) {
     return <p className="px-2 py-1.5 text-sm text-muted-foreground"><span className="font-medium text-foreground">{shownTitle}</span>{description && ` · ${description}`}</p>;
   }
@@ -71,7 +73,7 @@ export function EmptyState({ kind = 'empty', icon, title, description, onRetry, 
       <IconDisc icon={shownIcon} tone={kind === 'error' ? 'danger' : 'neutral'} size={40} />
       <p className="text-sm font-semibold">{shownTitle}</p>
       {description && <p className="max-w-xs text-xs text-muted-foreground">{description}</p>}
-      {onRetry && <Button variant="outline" size="sm" onClick={onRetry}><RotateCw />Try again</Button>}
+      {onRetry && <Button variant="outline" size="sm" onClick={onRetry}><RotateCw />{t.tryAgain}</Button>}
     </div>
   );
 }
