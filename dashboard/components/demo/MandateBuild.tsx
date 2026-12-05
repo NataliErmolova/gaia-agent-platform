@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { CalendarDays, Check, CreditCard, Headphones, Lock, Sparkles, Tag } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChatThread } from '@/components/app/chat';
-import { IconDisc, Row } from '@/components/app/blocks';
+import { IconDisc } from '@/components/app/blocks';
 import { StatusPill } from '@/components/ui/badge';
 import { Card, CardHeader } from '@/components/ui/card';
 import type { MandateTerms, Phrase } from '@/lib/api';
@@ -220,8 +220,11 @@ export function MandateBuild({ terms, animate, signed = true, onDone, lang = 'en
               <motion.div key={k} data-row={k} initial={false} className="relative"
                 animate={shown ? { opacity: 1, x: 0 } : { opacity: 0, x: reduced ? 0 : 8 }}
                 transition={shown ? { ...SPRING.smooth, opacity: { duration: DURATION.in } } : { duration: 0 }}>
-                <Row leading={<IconDisc icon={row.icon} size={28} />} title={<span className="font-normal text-muted-foreground">{row.label}</span>}
-                  trailing={<span className="truncate text-right text-sm font-semibold tabular-nums">{row.value}</span>} />
+                <div className="flex min-w-0 items-center gap-3 rounded-xl px-2 py-1.5">
+                  <IconDisc icon={row.icon} size={28} />
+                  <span className="shrink-0 text-sm text-muted-foreground">{row.label}</span>
+                  <span className="min-w-0 flex-1 text-right text-sm font-semibold tabular-nums">{row.value}</span>
+                </div>
                 <AnimatePresence>
                   {landing && !reduced && (
                     <motion.span aria-hidden className="pointer-events-none absolute inset-0 rounded-xl border-2 border-accent bg-accent/10"

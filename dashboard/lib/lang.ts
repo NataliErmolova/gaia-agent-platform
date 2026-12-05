@@ -47,6 +47,11 @@ export const shopperWords = (lang: Lang): ShopperWords => SHOPPER[lang];
 export const shopperMoney = (n: number | null | undefined, lang: Lang) =>
   n == null ? '—' : `${Number.isInteger(n) ? n : n.toFixed(2)} ${lang === 'ka' ? 'ლარი' : 'GEL'}`;
 
-/** A short date: "Dec 12" or "12 დეკ." in Georgian. */
-export const shopperDay = (iso: string | null | undefined, lang: Lang) =>
-  !iso ? '—' : new Date(iso).toLocaleDateString(lang === 'ka' ? 'ka-GE' : [], { month: lang === 'ka' ? 'long' : 'short', day: 'numeric' });
+const KA_MONTHS = ['იანვარი', 'თებერვალი', 'მარტი', 'აპრილი', 'მაისი', 'ივნისი', 'ივლისი', 'აგვისტო', 'სექტემბერი', 'ოქტომბერი', 'ნოემბერი', 'დეკემბერი'];
+
+/** A short date: "Dec 12", or "12 დეკემბერი" as the backend writes Georgian dates (browsers often lack Georgian month names). */
+export function shopperDay(iso: string | null | undefined, lang: Lang): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return lang === 'ka' ? `${d.getDate()} ${KA_MONTHS[d.getMonth()]}` : d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
