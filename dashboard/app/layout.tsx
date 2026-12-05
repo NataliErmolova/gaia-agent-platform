@@ -1,15 +1,17 @@
-import type { Metadata } from "next";
-import { Suspense } from "react";
-import { Nav, NavFallback } from "@/components/Nav";
-import "./globals.css";
+import type { Metadata, Viewport } from 'next';
+import { firaGO } from './fonts';
+import './globals.css';
+import { Shell } from '@/components/demo/Shell';
 
 export const metadata: Metadata = {
-  title: "Control Tower",
-  description: "Monitoring and control for AI agents that pay through TBC",
+  title: 'Control Tower · AI agents on TBC',
+  description: 'Every agent action checked against real data before it reaches TBC or the customer',
 };
 
-// Applies the saved theme before first paint, so there is no flash.
-const themeScript = `try{var t=localStorage.getItem("ct-theme");if(t&&t!=="system")document.documentElement.setAttribute("data-theme",t)}catch(e){}`;
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover' };
+
+// The saved theme goes on before the first paint, so there is no flash.
+const themeScript = `(function(){try{var t=localStorage.getItem('ct-theme');if(t!=='dark'&&t!=='light')t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.classList.add(t)}catch(e){document.documentElement.classList.add('light')}})()`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
@@ -17,22 +19,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body>
-        <div className="shell">
-          <aside className="sidebar">
-            <div className="brand">
-              <span className="brand-mark" aria-hidden>◎</span>
-              <div>
-                <div className="brand-name">Control Tower</div>
-                <div className="brand-sub muted">AI agents on TBC</div>
-              </div>
-            </div>
-            <Suspense fallback={<NavFallback />}>
-              <Nav />
-            </Suspense>
-          </aside>
-          <main className="main">{children}</main>
-        </div>
+      <body className={`${firaGO.className} min-h-screen bg-bg-solid-base text-text-primary antialiased`} suppressHydrationWarning>
+        <Shell>{children}</Shell>
       </body>
     </html>
   );

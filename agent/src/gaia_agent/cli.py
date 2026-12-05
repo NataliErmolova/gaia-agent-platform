@@ -74,8 +74,17 @@ def main(argv: list[str] | None = None) -> int:
     demo.add_argument("--reject", action="store_true", help="the user taps 'Do not buy'")
     demo.add_argument("--decline-card", action="store_true", help="the simulated card is declined")
 
+    serve = sub.add_parser("serve", help="HTTP service that starts paced runs for the demo website")
+    serve.add_argument("--host", default="0.0.0.0")
+    serve.add_argument("--port", type=int, default=5090)
+
     args = p.parse_args(argv)
     args.url = args.url.rstrip("/")
+    if args.cmd == "serve":
+        from .runner import serve as run_server
+
+        run_server(args.host, args.port, args.url)
+        return 0
     try:
         if args.cmd == "run":
             report = asyncio.run(_run(args, args.mandate, None))

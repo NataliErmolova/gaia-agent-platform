@@ -1,180 +1,126 @@
-"use client";
+'use client';
 
-import Link from "next/link";
-import { useEffect, useState } from "react";
-import { api, capabilityLabel, isUnchecked, orderEvidence, type FixProposal, type Incident } from "@/lib/api";
-import { useOperator, usePoll } from "@/lib/usePoll";
-import { Badge, Card, ClaimVsReal, Empty, ErrorBox, Loading, OperatorField, PageHeader, StatusBadge, Time } from "@/components/ui";
+import { useState } from 'react';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import {
+  Badge, Button, Confirm, FactChip, Help, Input, ListRow, PanelCard, Skeleton, StateBlock, StatStrip, StatusPill, toast,
+} from '@/components/system';
+import { faCheck, faListCheck, faPause, faShieldHalved, faClockRotateLeft } from '@/components/system/icons';
+import { api, orderEvidence, type FixProposal, type Incident } from '@/lib/api';
+import { useOperator, usePoll } from '@/lib/usePoll';
+import { agentClaim, capabilityName, day, realFact, ruleName, shopName, time } from '@/lib/words';
+import { Claim, Feed, FeedItem, PageWindow } from '@/components/demo/RunView';
 
-const TEMPLATE_TEXT: Record<string, string> = {
-  claim_requires_cited_status: "Value X must match source Y",
-  term_must_be_quoted: "Value must be in an allowed set",
-  numbers_only_from_placeholders: "Value X must match source Y",
-  precheck_required: "Check before acting",
-};
+type FixDetail = { fix: FixProposal; evidence: Incident[]; template_description?: string };
 
-function useDetail(id: string) {
-  const [detail, setDetail] = useState<FixProposal | null>(null);
-  useEffect(() => {
-    let alive = true;
-    api.fix(id).then((d) => alive && setDetail(d)).catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [id]);
-  return detail;
+export default function ApprovalsPage() {
+  const pending = usePoll(async () => {
+    const list = await api.fixes('pending');
+    return Promise.all(list.map(f => api.fix(f.id) as unknown as Promise<FixDetail>));
+  }, 3000);
+  const all = usePoll(() => api.fixes(), 6000);
+  const [operator, setOperator] = useOperator();
+  const decided = (all.data ?? []).filter(f => f.status !== 'pending');
+
+  return (
+    <PageWindow icon={<FontAwesomeIcon icon={faListCheck} />} title="Approvals"
+      trailing={<StatusPill tone={pending.data?.length ? 'warning' : 'success'}>{pending.data?.length ? `${pending.data.length} waiting` : 'All clear'}</StatusPill>}>
+      {pending.loading ? (
+        <PanelCard size="sm" title={<Skeleton className="h-4 w-40" />}><Skeleton className="h-24 w-full" /></PanelCard>
+      ) : pending.error ? (
+        <StateBlock kind="error" frame="surface" onRetry={() => void pending.reload()} />
+      ) : (pending.data ?? []).length === 0 ? (
+        <StateBlock kind="empty" frame="surface" icon={<FontAwesomeIcon icon={faCheck} />} title="Nothing to approve" description="Fixes that need a person show up here" />
+      ) : (
+        <Feed>
+          {(pending.data ?? []).map(d => (
+            <FeedItem key={d.fix.id} id={d.fix.id}>
+              <FixCard d={d} operator={operator} setOperator={setOperator} onDone={() => { void pending.reload(); void all.reload(); }} />
+            </FeedItem>
+          ))}
+        </Feed>
+      )}
+
+      {decided.length > 0 && (
+        <PanelCard size="sm" title="Decided" icon={<FontAwesomeIcon icon={faClockRotateLeft} />} count={decided.length} collapsible defaultOpen={false}>
+          <div className="flex flex-col gap-1">
+            {decided.map(f => (
+              <ListRow key={f.id} density="compact" title={`${f.rule.id} · ${ruleName(f.rule.name)}`}
+                meta={<Badge size="xs">{shopName(f.merchant_id)}</Badge>}
+                trailing={<span className="flex items-center gap-2">
+                  <span className="ds-text-p-xs text-text-tertiary">{(f.decided_by ?? '').replace(/^human:/, '')} · {day(f.decided_at)} {time(f.decided_at)}</span>
+                  <StatusPill tone={f.status === 'approved' ? 'success' : 'danger'}>{f.status === 'approved' ? 'Approved' : 'Rejected'}</StatusPill>
+                </span>} />
+            ))}
+          </div>
+        </PanelCard>
+      )}
+    </PageWindow>
+  );
 }
 
-function ApprovalCard({ fix, operator, onDone }: { fix: FixProposal; operator: string; onDone: () => void }) {
-  const detail = useDetail(fix.id);
-  const evidence: Incident[] = orderEvidence(detail?.evidence ?? detail?.incidents ?? []);
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState("");
-  const [err, setErr] = useState<string | null>(null);
-  const pending = fix.status === "pending";
-  const unchecked = evidence.filter(isUnchecked).length;
-  const falseOnes = evidence.length - unchecked;
+function FixCard({ d, operator, setOperator, onDone }: { d: FixDetail; operator: string; setOperator: (v: string) => void; onDone: () => void }) {
+  const { fix } = d;
+  const [busy, setBusy] = useState<'approve' | 'reject' | null>(null);
+  const [askReject, setAskReject] = useState(false);
+  const evidence = orderEvidence(d.evidence ?? []);
+  const first = evidence[0];
+  const needName = operator.trim() ? undefined : 'Type your name first: every decision is signed';
 
-  const act = async (approve: boolean) => {
-    if (!operator.trim()) {
-      setErr("Enter your name as operator first: every decision is recorded under it.");
-      return;
-    }
-    setBusy(true);
-    setErr(null);
+  const decide = async (kind: 'approve' | 'reject') => {
+    setBusy(kind);
     try {
-      if (approve) await api.approveFix(fix.id, operator.trim());
-      else await api.rejectFix(fix.id, operator.trim(), note);
+      if (kind === 'approve') await api.approveFix(fix.id, operator.trim());
+      else await api.rejectFix(fix.id, operator.trim(), 'Rejected in the demo');
+      toast(kind === 'approve' ? 'Fix is live · capability back on' : 'Rejected · capability stays paused');
       onDone();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e));
+      toast(e instanceof Error ? e.message : 'That didn’t go through');
     } finally {
-      setBusy(false);
+      setBusy(null);
+      setAskReject(false);
     }
   };
 
   return (
-    <Card
-      title={<>Approval needed · {fix.merchant_id === "*" ? "All merchants" : fix.merchant_id} · {capabilityLabel(fix.capability)}</>}
-      actions={<div className="row"><StatusBadge status={fix.status} /><Time at={fix.created_at} /></div>}
-    >
-      <div className="approval">
-        <div>
-          <h3>What happened</h3>
-          <p style={{ margin: 0 }}>
-            {fix.summary ||
-              `The same mistake happened ${fix.incident_ids.length}× (${fix.trigger_rule_id}).`}{" "}
-            {evidence.length > 0 && unchecked > 0 && falseOnes > 0 && (
-              <>The first {falseOnes === 1 ? "time it was" : `${falseOnes} times it was`} plainly wrong; {unchecked === 1 ? "once" : `${unchecked} times`} the agent never checked and happened to be right, by luck. </>
-            )}
-            {capabilityLabel(fix.capability)} {pending ? "are paused" : "were paused"} for {fix.merchant_id === "*" ? "all merchants" : `${fix.merchant_id} only`}.
-          </p>
-        </div>
-
-        <div>
-          <h3>Agent&apos;s claim vs real data</h3>
-          {!detail ? (
-            <Loading />
-          ) : evidence.length === 0 ? (
-            <Empty>No evidence attached.</Empty>
-          ) : (
-            evidence.map((i, n) => (
-              <div key={i.id} className={n > 0 ? "evidence-secondary" : ""} style={{ marginTop: n ? 10 : 0 }}>
-                <div className="row muted" style={{ fontSize: 12.5 }}>
-                  <span>{n === 0 ? "Main example" : "Repeat"} · {i.rule_id}</span>
-                  <Time at={i.created_at} />
-                  <Link href={`/runs/${i.run_id}`}>run</Link>
-                </div>
-                <ClaimVsReal v={i} compact={n > 0} />
-              </div>
-            ))
-          )}
-        </div>
-
-        <div>
-          <h3>Proposed fix (data + rule, no code)</h3>
-          <div className="fix-box">
-            <div className="row">
-              <strong className="mono">+ {fix.rule.id}</strong>
-              <strong>{fix.rule.name}</strong>
-              <Badge tone="good">✓ Stricter only</Badge>
-            </div>
-            <div>
-              New check from template <code>{fix.rule.template}</code>
-              {TEMPLATE_TEXT[fix.rule.template] && <> (&ldquo;{TEMPLATE_TEXT[fix.rule.template]}&rdquo;)</>}
-              {fix.rule.merchant_scope ? ` · only for ${fix.rule.merchant_scope}` : " · all merchants"}
-            </div>
-            {detail?.template_description && <div className="muted">{detail.template_description}</div>}
-            {fix.rule.params && Object.keys(fix.rule.params).length > 0 && (
-              <div className="muted mono">{JSON.stringify(fix.rule.params)}</div>
-            )}
-            <div className="muted">Automation may only propose rules that make checks stricter. Loosening always needs a person.</div>
+    <PanelCard size="sm" tone="warning" title={`${capabilityName(fix.capability)} paused`} icon={<FontAwesomeIcon icon={faPause} />}
+      actions={<Badge size="sm">{shopName(fix.merchant_id)}</Badge>}>
+      {first && (
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center gap-2">
+            <Badge size="xs">{first.rule_id}</Badge>
+            <span className="ds-text-p-sm font-medium text-text-primary">{first.rule_name}</span>
+            {evidence.length > 1 && <Badge size="xs" tone="danger">{evidence.length}×</Badge>}
           </div>
-        </div>
-
-        <div>
-          <h3>Replay</h3>
-          <div className="replay">
-            Checked {fix.replay.checked} past action{fix.replay.checked === 1 ? "" : "s"}: would have blocked{" "}
-            <span style={{ color: "var(--good)" }}>{fix.replay.would_block_bad} bad</span>,{" "}
-            <span style={{ color: fix.replay.would_block_good ? "var(--bad)" : "var(--good)" }}>{fix.replay.would_block_good} good</span>.
-          </div>
-          {fix.replay.would_block_good > 0 && (
-            <div className="notice" style={{ marginTop: 8 }}>This rule would also have blocked {fix.replay.would_block_good} legitimate action(s). Check before approving.</div>
-          )}
-        </div>
-
-        {err && <div className="error-box">{err}</div>}
-        {pending ? (
-          <div className="spread">
-            <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (optional, for rejecting)" style={{ flex: 1, minWidth: 200 }} />
-            <div className="row">
-              <button onClick={() => act(false)} disabled={busy}>Reject</button>
-              <button className="primary" onClick={() => act(true)} disabled={busy}>Approve</button>
-            </div>
-          </div>
-        ) : (
-          <div className={fix.status === "approved" ? "ok-box" : "notice"}>
-            {fix.status === "approved"
-              ? `Approved by ${fix.decided_by ?? "?"}: rule ${fix.rule.id} is live, the mistakes are saved as test cases, and the capability is running again.`
-              : `Rejected by ${fix.decided_by ?? "?"}. The capability stays paused until someone resumes it on the Kill switch page.`}
-          </div>
-        )}
-      </div>
-    </Card>
-  );
-}
-
-export default function Approvals() {
-  const [operator, setOperator] = useOperator();
-  const [show, setShow] = useState<"pending" | "">("pending");
-  const { data, error, loading, reload } = usePoll(() => api.fixes(show || undefined), 4000, [show]);
-
-  return (
-    <>
-      <PageHeader
-        title="Approvals"
-        intro="When the same mistake repeats, the system pauses only that capability for only that merchant, writes a stricter rule from a template, and tests it on past actions. You decide with one click; you don't investigate."
-        right={
-          <>
-            <select value={show} onChange={(e) => setShow(e.target.value as "pending" | "")} aria-label="Show">
-              <option value="pending">Waiting</option>
-              <option value="">All</option>
-            </select>
-            <OperatorField value={operator} onChange={setOperator} />
-          </>
-        }
-      />
-      <ErrorBox error={error} />
-      {loading && !data ? (
-        <Loading />
-      ) : !data?.length ? (
-        <Card><Empty>{show === "pending" ? "Nothing waiting for approval." : "No fix proposals yet."}</Empty></Card>
-      ) : (
-        <div className="stack">
-          {data.map((f) => <ApprovalCard key={f.id} fix={f} operator={operator} onDone={reload} />)}
+          <Claim who="Agent" tone="danger">{agentClaim(first)}</Claim>
+          <Claim who="Real data" tone="success">{realFact(first)}</Claim>
         </div>
       )}
-    </>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <FactChip icon={<FontAwesomeIcon icon={faShieldHalved} />}>New rule {fix.rule.id} · {ruleName(fix.rule.name)}</FactChip>
+        <Badge size="sm" tone="success">Stricter only</Badge>
+        {d.template_description && <Help>{d.template_description}</Help>}
+      </div>
+
+      <StatStrip items={[
+        { label: 'Past actions replayed', value: fix.replay.checked },
+        { label: 'Mistakes it stops', value: fix.replay.would_block_bad, tone: 'success' },
+        { label: 'Good ones it stops', value: fix.replay.would_block_good, tone: fix.replay.would_block_good ? 'danger' : 'success' },
+      ]} />
+
+      <div className="flex flex-col gap-2 sm-layout:flex-row sm-layout:items-center">
+        <Input layout="labelInside" label="Your name" value={operator} onChange={e => setOperator(e.target.value)} containerClassName="min-w-0 flex-1"
+          ai={{ label: 'Operator name' }} />
+        <div className="flex gap-2">
+          <Button intent="white" tone="danger" shape="pill" disabled={!!needName || busy !== null} title={needName} loading={busy === 'reject'}
+            onClick={() => setAskReject(true)} ai={{ label: 'Reject the fix', effect: 'update' }}>Reject</Button>
+          <Button intent="filledPrimary" shape="pill" disabled={!!needName || busy !== null} title={needName} loading={busy === 'approve'}
+            onClick={() => void decide('approve')} ai={{ label: 'Approve the fix', effect: 'commit' }}>Approve</Button>
+        </div>
+      </div>
+      <Confirm open={askReject} onClose={() => setAskReject(false)} title="Reject this fix?" description={`${capabilityName(fix.capability)} stays paused until someone resumes it.`}
+        confirmLabel="Reject" tone="danger" onConfirm={() => void decide('reject')} />
+    </PanelCard>
   );
 }

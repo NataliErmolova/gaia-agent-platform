@@ -129,6 +129,9 @@ class RestClient:
     def sim_installment(self, session_id: str, status: int) -> Any:
         return self._req("POST", f"/api/sim/installments/{session_id}/advance", {"status": status})
 
+    def add_sim_product(self, product: dict[str, Any]) -> dict[str, Any]:
+        return self._req("POST", "/api/sim/products", {k: v for k, v in product.items() if v is not None})
+
     def run_eval_cases(self) -> dict[str, Any]:
         return self._req("POST", "/api/eval-cases/run")
 

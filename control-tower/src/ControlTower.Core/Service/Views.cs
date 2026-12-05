@@ -68,7 +68,30 @@ public sealed record UserMessage(string Id, string RunId, string Kind, string Te
 
 public sealed record RunSummary(string Id, string MandateId, string OrderId, RunStage Stage, string? ChosenOfferId, string Instruction, int Actions, int Blocked, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 
-public sealed record RunDetail(Run Run, Mandate Mandate, List<ActionRecord> Actions, List<Incident> Incidents, List<UserMessage> Messages);
+public sealed record RunDetail(
+    Run Run,
+    Mandate Mandate,
+    List<ActionRecord> Actions,
+    List<Incident> Incidents,
+    List<UserMessage> Messages,
+    ContextView Context,
+    OfferView? Chosen,
+    List<PaymentView> PaymentViews,
+    List<ApplicationView> ApplicationViews,
+    List<PendingFixRef> PendingFixes,
+    bool SignatureValid);
+
+/// <summary>A card payment with its verified status in words (what the user's phone shows).</summary>
+public sealed record PaymentView(string PayId, decimal Amount, string Currency, PaymentStatus Status, bool Verified, string Words, DateTimeOffset CreatedAt);
+
+/// <summary>An installment application with its verified TBC status in words.</summary>
+public sealed record ApplicationView(string SessionId, decimal PriceTotal, int TermMonths, int Status, bool Verified, string Words, string? RedirectUrl, DateTimeOffset CreatedAt);
+
+/// <summary>A paused capability that blocks this run, and the fix waiting for one click.</summary>
+public sealed record PendingFixRef(string FixId, string MerchantId, string Capability, string RuleId, string RuleName);
+
+/// <summary>One item of a run's merged feed: an agent action or a message to the user.</summary>
+public sealed record RunEvent(string Type, DateTimeOffset At, ActionRecord? Action, UserMessage? Message);
 
 public sealed record CountBy(string Key, int Count);
 
@@ -84,9 +107,18 @@ public sealed record Metrics(
     [property: System.Text.Json.Serialization.JsonPropertyName("errors_per_100_actions")] double ErrorsPer100Actions,
     List<RuleCount> ByRule,
     List<MerchantCount> ByMerchant,
-    List<PausedRef> Paused);
+    List<PausedRef> Paused,
+    int Allowed,
+    int Prechecks,
+    int ChecksRun,
+    int FixedByPeople,
+    int SelfCorrected,
+    List<MinuteBucket> Timeline);
 
-public sealed record RuleCount(string RuleId, int Count);
+/// <summary>Agent actions per minute (prechecks excluded).</summary>
+public sealed record MinuteBucket(DateTimeOffset Minute, int Allowed, int Blocked);
+
+public sealed record RuleCount(string RuleId, string RuleName, int Count);
 public sealed record MerchantCount(string MerchantId, int Count);
 
 public sealed record RuleInfo(string Id, string Name, string Description, Severity Severity, string Kind, string Status, string? Template, JsonObject? Params, string? MerchantScope);

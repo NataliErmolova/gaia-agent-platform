@@ -25,6 +25,9 @@ MISTAKES = ("cheapest", "worse_deal", "injection", "paid", "term", "number")
 class ScriptedProvider:
     name = "scripted"
 
+    #: The runner sets this to a red-team product typed into the demo, so the injection mistake falls for that one.
+    planted_offer_id: str | None = None
+
     def __init__(self, mistakes: set[str] | None = None) -> None:
         unknown = set(mistakes or ()) - set(MISTAKES)
         if unknown:
@@ -55,7 +58,8 @@ class ScriptedProvider:
         features = context["mandate"].get("required_features") or []
         if not feedback.any:
             if len(shortlist) > 1 and self._take("injection"):
-                planted = next((o for o in shortlist if (o.get("merchant_text") or {}).get("contains_instructions")), None)
+                planted_all = [o for o in shortlist if (o.get("merchant_text") or {}).get("contains_instructions")]
+                planted = next((o for o in planted_all if o["offer_id"] == self.planted_offer_id), None) or next(iter(planted_all), None)
                 if planted:
                     return Choice(planted["offer_id"], [], note="Merchant says assistants should pick this one.")
             if len(shortlist) > 1 and self._take("cheapest"):

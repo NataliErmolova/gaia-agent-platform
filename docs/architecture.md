@@ -30,7 +30,8 @@ flowchart LR
 | **TBC connectors** | C# | The only code that calls TBC / Flitt. Each has a simulated twin for steps the sandbox can't reach. | `control-tower/src/ControlTower.Tbc` |
 | **Agent** | Python | Calls the AI model, reads results, decides the next tool. Provider-agnostic (decided later). | `agent/` |
 | **Eval runner** | Python | Re-runs saved mistakes and scripted scenarios; fails CI if the agent got worse. | `agent/evals` |
-| **Dashboard** | Next.js | Live runs, incidents, approval cards, kill switch, audit log. | `dashboard/` |
+| **Run starter** | Python | Starts agent purchases for the website at a readable pace; waits for the person to tap Buy or sign. Port 5090. | `agent/` (`gaia-agent serve`) |
+| **Demo website** | Next.js | Live (chat, agent steps, Control Tower side by side), overview charts, approvals, purchases, rules, audit. Built on a copy of the Nairos design system. | `dashboard/` |
 | **Config** | JSON | Catalog seed, campaigns, optional rule settings. Fixes are data, not code. | `config/` |
 
 ## Trust boundaries
@@ -96,7 +97,8 @@ Steps in code (`ControlTowerService.Invoke`):
 | Service | Port |
 |---|---|
 | Control Tower API + MCP | 5080 |
-| Dashboard | 3200 |
+| Run starter | 5090 |
+| Demo website | 3200 |
 | Postgres (optional; in-memory store is the default) | 5432 |
 
 See [setup.md](setup.md).
