@@ -11,6 +11,7 @@ import { Segmented } from '@/components/ui/tabs';
 import { Tooltip } from '@/components/ui/tooltip';
 import { api, runner, type RunFull } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import type { Lang } from '@/lib/lang';
 import { CHAPTER_SWAP, DEMO_POINTER, PRESENTATION, SPRING } from '@/lib/motion';
 import { usePoll } from '@/lib/usePoll';
 import { useRun } from '@/lib/useRun';
@@ -50,7 +51,7 @@ const CHAPTERS: Chapter[] = [
 
 interface Beat { text: string; tone: 'neutral' | 'danger' | 'warning' | 'success' }
 
-export function Presentation({ modeSwitch, onExit }: { modeSwitch: ReactNode; onExit: () => void }) {
+export function Presentation({ modeSwitch, onExit, lang }: { modeSwitch: ReactNode; onExit: () => void; lang: Lang }) {
   const reduced = useReducedMotion() ?? false;
   const [phase, setPhase] = useState<'intro' | 'playing' | 'summary'>('intro');
   const [idx, setIdx] = useState(0);
@@ -134,14 +135,14 @@ export function Presentation({ modeSwitch, onExit }: { modeSwitch: ReactNode; on
       // Let the old chapter leave before the new one arrives.
       await new Promise(r => window.setTimeout(r, CHAPTER_SWAP.out * 1000));
       const step = SPEEDS.find(s => s.value === speed)?.step_ms ?? 1800;
-      const r = await runner.start({ method: c.method, mistakes: c.mistakes, step_delay_ms: step, start_delay_ms: START_DELAY_MS, interactive: true, auto_buy_limit: c.limit });
+      const r = await runner.start({ method: c.method, mistakes: c.mistakes, step_delay_ms: step, start_delay_ms: START_DELAY_MS, interactive: true, auto_buy_limit: c.limit, lang });
       if (gen !== generation.current) return;
       setRunId(r.run_id);
       say({ text: 'Your words become a signed mandate', tone: 'neutral' }, START_DELAY_MS / 1000);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'The run didn’t start');
     }
-  }, [clearTimers, clearPauses, say, speed]);
+  }, [clearTimers, clearPauses, say, speed, lang]);
 
   const play = useCallback(() => {
     results.current = [];
@@ -292,7 +293,7 @@ export function Presentation({ modeSwitch, onExit }: { modeSwitch: ReactNode; on
             {phase === 'summary' ? (
               <Summary results={summary.results} byPeople={summary.byPeople} onReplay={play} onExit={onExit} />
             ) : (
-              <RunView data={runId ? data : null} runner={state} breakers={breakers.data ?? []} animateMandate onMandateDone={() => setBuilt(true)}
+              <RunView data={runId ? data : null} runner={state} setupLang={lang} breakers={breakers.data ?? []} animateMandate onMandateDone={() => setBuilt(true)}
                 setup={<EmptyState kind="loading" icon={<Hourglass />} title="Starting" description={chapter.title} />}
                 onApprove={approve => void api.userApproval(runId!, approve)}
                 onSign={() => {

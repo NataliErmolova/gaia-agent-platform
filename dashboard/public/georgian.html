@@ -52,7 +52,7 @@ html{scroll-padding-top:24px}
     </ul>
   </div>
   <nav class="scroll">
-    <a href="#request">Shopper's request</a><a href="#agent">Agent's messages</a><a href="#bank">Bank and shop messages</a><a href="#status">Status words</a><a href="#dates">Days and months</a><a href="#checks">Words the checker catches</a>
+    <a href="#request">Shopper's request</a><a href="#agent">Agent's messages</a><a href="#bank">Bank and shop messages</a><a href="#status">Status words</a><a href="#dates">Days and months</a><a href="#checks">Words the checker catches</a><a href="#labels">Website labels</a>
   </nav>
 
   <section id="request"><h2>1. The shopper's request</h2><p class="lead">What the shopper types at the start. The animation highlights each phrase and turns it into a rule.</p><div id="t-request"></div></section>
@@ -61,6 +61,7 @@ html{scroll-padding-top:24px}
   <section id="status"><h2>4. Status words</h2><p class="lead">Shown inside messages, e.g. “Payment: <i>paid, confirmed by TBC</i>”.</p><div id="t-status"></div></section>
   <section id="dates"><h2>5. Days, months and units</h2><div id="t-dates"></div></section>
   <section id="checks"><h2>6. Words the checker catches</h2><p class="lead">The Control Tower blocks a message that claims something not confirmed by TBC. It looks for these words. Add any common way of saying the same thing that is missing, including Latin-letter spellings.</p><div id="t-checks"></div></section>
+  <section id="labels"><h2>7. Website labels</h2><p class="lead">Words on the shopper’s side of the demo website when the language is set to ქართული: the chat, the rules card and its buttons.</p><div id="t-labels"></div></section>
 </div>
 <script>
 {
@@ -132,6 +133,33 @@ table('t-dates', [
   ['ხუთშაბათი, 10 დეკემბერი', 'Thursday 10 December: how a full date is written', 'Delivery dates'],
   ['179.00 ლარი', '179.00 GEL', 'Every price'],
   ['3 თვე', '3 months', 'Installment terms'],
+]);
+
+table('t-labels', [
+  ['ჩატი', 'Chat', 'Chat window title'],
+  ['წესები', 'The shopper’s rules (mandate)', 'Rules card title'],
+  ['ხელმოწერილია', 'Signed', 'Rules card'],
+  ['ვეძებ', 'Looking for', 'Rules card row'],
+  ['ყურსასმენები', 'Headphones', 'Rules card value'],
+  ['აუცილებლად', 'Must have', 'Rules card row'],
+  ['ხმაურის ჩახშობა', 'Noise cancelling', 'Rules card value'],
+  ['მაქსიმუმ', 'Max total', 'Rules card row'],
+  ['300 ლარი მიწოდების ჩათვლით', '300 GEL with delivery', 'Rules card value'],
+  ['მიწოდება', 'Arrives by', 'Rules card row'],
+  ['გადახდა', 'Pay with', 'Rules card row'],
+  ['შენახული ბარათი', 'Saved card', 'Rules card value'],
+  ['განვადება ≤ 60 ლარი თვეში', 'Installments ≤ 60 GEL a month', 'Rules card value'],
+  ['მკითხე, თუ მეტია', 'Ask me above', 'Rules card row'],
+  ['ყიდვა', 'Buy', 'Button in the chat'],
+  ['არ ვყიდულობ', 'Don’t buy', 'Button in the chat'],
+  ['შენი თანხმობა სჭირდება', 'Needs your OK', 'Label over the agent’s question'],
+  ['ხელმოწერა TBC-ში', 'Sign in TBC', 'Button in the chat'],
+  ['TBC-ის ხელმოწერა', 'TBC signing', 'Label over the signing link'],
+  ['შეჩერდა', 'Stopped', 'Label on a message the Control Tower stopped'],
+  ['უსაფრთხოდ შეჩერდა', 'Stopped safely', 'Label on the last message'],
+  ['ყიდვამდე შევჩერდი. არაფერი გადახდილა.', 'I stopped before buying anything. Nothing was paid.', 'Last message when the agent stops'],
+  ['აგენტი მუშაობს', 'The agent is working', 'Read aloud by screen readers while the agent types'],
+  ['შენი მოთხოვნა', 'Your instructions', 'Read aloud by screen readers'],
 ]);
 
 table('t-checks', [

@@ -11,6 +11,7 @@ import { Card, CardHeader } from '@/components/ui/card';
 import { Collapsible } from '@/components/ui/collapsible';
 import { Segmented } from '@/components/ui/tabs';
 import type { ActionRecord, Breaker, Incident, Offer, RunFull, RunnerRun } from '@/lib/api';
+import { shopperWords, type Lang } from '@/lib/lang';
 import { ATTENTION_PULSE, DURATION } from '@/lib/motion';
 import { actionWords, agentClaim, capabilityName, day, INCIDENT, isPrecheck, messageText, money, realFact, ruleName, shopName, stage, time } from '@/lib/words';
 import { ApprovalCard } from './ApprovalCard';
@@ -51,7 +52,13 @@ export interface RunViewProps {
   onApproveFix?: (fixId: string) => void;
   /** Resume a paused capability that has no fix waiting. */
   onResume?: (merchantId: string, capability: string) => void;
+  /** The shopper's language before a run exists (the chosen setting). */
+  setupLang?: Lang;
 }
+
+/** The shopper's language for this run: the mandate's own. */
+export const runLang = (d: RunFull | null): Lang =>
+  (d?.context?.mandate?.lang ?? d?.mandate?.terms?.lang) === 'ka' ? 'ka' : 'en';
 
 export function offersOf(d: RunFull | null): Map<string, Offer> {
   const m = new Map<string, Offer>();
@@ -64,7 +71,7 @@ export function offersOf(d: RunFull | null): Map<string, Offer> {
   return m;
 }
 
-export function RunView({ data, runner, setup, onApprove, onSign, busy, breakers, animateMandate, onMandateDone, onApproveFix, onResume }: RunViewProps) {
+export function RunView({ data, runner, setup, onApprove, onSign, busy, breakers, animateMandate, onMandateDone, onApproveFix, onResume, setupLang }: RunViewProps) {
   // The agent's column waits for the mandate build, so the story reads top to bottom.
   const [built, setBuilt] = useState(!animateMandate);
   const runKey = data?.run.id;
@@ -94,7 +101,7 @@ export function RunView({ data, runner, setup, onApprove, onSign, busy, breakers
     return (
       <div className="absolute inset-0 flex flex-col gap-2">
         <Segmented label="Column" value={pane} onChange={setPane} items={[
-          { value: 'chat', label: 'Chat' }, { value: 'agent', label: 'Agent' },
+          { value: 'chat', label: shopperWords(data ? runLang(data) : setupLang ?? 'en').chat }, { value: 'agent', label: 'Agent' },
           { value: 'tower', label: towerCount ? `Tower · ${towerCount}` : 'Tower' },
         ]} />
         <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">{pane === 'chat' ? chat : pane === 'agent' ? agent : tower}</div>
@@ -103,9 +110,11 @@ export function RunView({ data, runner, setup, onApprove, onSign, busy, breakers
   }
 
   const state = data ? stage(data.run.stage) : null;
+  const lang = data ? runLang(data) : setupLang ?? 'en';
   return (
     <div className="absolute inset-0 grid grid-cols-3 gap-4">
-      <Panel icon={<MessageSquare />} title="Chat">{chat}</Panel>
+      <Panel icon={<MessageSquare />} title={shopperWords(lang).chat}
+        trailing={lang === 'ka' ? <Badge tone="accent">Shopper sees Georgian</Badge> : undefined}>{chat}</Panel>
       <Panel icon={<Bot />} title="Agent" trailing={state && <StatusPill tone={state.tone}>{state.label}</StatusPill>}>{agent}</Panel>
       <Panel icon={<ShieldCheck />} title="Control Tower" trailing={data && <StatusPill tone={caught ? 'danger' : 'success'}>{caught ? `${caught} caught` : 'All clear'}</StatusPill>}>{tower}</Panel>
     </div>
@@ -117,6 +126,7 @@ export function RunView({ data, runner, setup, onApprove, onSign, busy, breakers
 function ChatColumn({ data, runner, setup, onApprove, onSign, busy, animateMandate, onMandateDone }: RunViewProps) {
   const messages = useMemo<ChatMessage[]>(() => {
     if (!data) return [];
+    const w = shopperWords(runLang(data));
     const items: { at: string; m: ChatMessage }[] = [];
     const waitingYou = data.run.stage === 'awaiting_user_approval';
     const waitingSign = runner?.state === 'waiting_signature';
@@ -128,12 +138,12 @@ function ChatColumn({ data, runner, setup, onApprove, onSign, busy, animateManda
       if (msg.kind === 'approval_request' && waitingYou && isLast && onApprove) {
         actions = (
           <>
-            <span data-demo="buy"><Button size="sm" loading={busy} onClick={() => onApprove(true)}>Buy</Button></span>
-            <Button variant="outline" size="sm" disabled={busy} onClick={() => onApprove(false)}>Decline</Button>
+            <span data-demo="buy"><Button size="sm" loading={busy} onClick={() => onApprove(true)}>{w.buy}</Button></span>
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => onApprove(false)}>{w.dontBuy}</Button>
           </>
         );
       } else if (msg.kind === 'signing_link' && waitingSign && isLast && onSign) {
-        actions = <span data-demo="sign"><Button size="sm" loading={busy} onClick={onSign}><Lock />Sign in TBC</Button></span>;
+        actions = <span data-demo="sign"><Button size="sm" loading={busy} onClick={onSign}><Lock />{w.signInTbc}</Button></span>;
       }
       items.push({
         at: msg.at ?? '',
@@ -142,7 +152,7 @@ function ChatColumn({ data, runner, setup, onApprove, onSign, busy, animateManda
           from: 'them',
           text: readable(msg.text),
           meta: time(msg.at),
-          note: msg.kind === 'approval_request' ? <Badge tone="warning" size="xs">Needs your OK</Badge> : msg.kind === 'signing_link' ? <Badge tone="info" size="xs">TBC signing</Badge> : undefined,
+          note: msg.kind === 'approval_request' ? <Badge tone="warning" size="xs">{w.needsOk}</Badge> : msg.kind === 'signing_link' ? <Badge tone="info" size="xs">{w.tbcSigning}</Badge> : undefined,
           actions,
         },
       });
@@ -156,12 +166,12 @@ function ChatColumn({ data, runner, setup, onApprove, onSign, busy, animateManda
       items.push({
         at: a.at,
         m: { id: a.id, from: 'them', text, stopped: true, meta: time(a.at),
-          note: <Badge tone="danger" size="xs"><Ban />Stopped · {v?.rule_name ?? 'Control Tower'}</Badge> },
+          note: <Badge tone="danger" size="xs"><Ban />{w.stopped} · {v?.rule_name ?? 'Control Tower'}</Badge> },
       });
     }
     items.sort((x, y) => x.at.localeCompare(y.at));
     const end: ChatMessage[] = runner?.state === 'done' && runner.outcome?.startsWith('stopped')
-      ? [{ id: 'stopped', from: 'them', text: 'I stopped before buying anything. Nothing was paid.', note: <Badge tone="warning" size="xs">Stopped safely</Badge>, meta: runner.outcome.replace(/^stopped:\s*/, '') }]
+      ? [{ id: 'stopped', from: 'them', text: w.stoppedText, note: <Badge tone="warning" size="xs">{w.stoppedSafely}</Badge>, meta: runner.outcome.replace(/^stopped:\s*/, '') }]
       : [];
     return [...items.map(i => i.m), ...end];
   }, [data, runner, onApprove, onSign, busy]);
@@ -171,10 +181,13 @@ function ChatColumn({ data, runner, setup, onApprove, onSign, busy, animateManda
   // While TBC holds the run, the customer only sees the agent still working.
   const typing = paused || (runner?.state === 'running' && /writing|asking|signing/i.test(runner.step ?? ''));
   const terms = data.mandate?.terms;
+  const lang = runLang(data);
+  const view = data.context?.mandate;
   return (
-    <div className="flex min-w-0 flex-col gap-3">
-      {terms && <MandateBuild key={data.run.id} terms={terms} animate={!!animateMandate} signed={data.signature_valid !== false} onDone={onMandateDone} />}
-      <ChatThread messages={messages} typing={typing} label="Chat with the agent" />
+    <div className="flex min-w-0 flex-col gap-3" lang={lang}>
+      {terms && <MandateBuild key={data.run.id} terms={terms} animate={!!animateMandate} signed={data.signature_valid !== false} onDone={onMandateDone}
+        lang={lang} instruction={view?.instruction ?? terms.instruction} phrases={view?.phrases} />}
+      <ChatThread messages={messages} typing={typing} label={shopperWords(lang).chat} typingLabel={shopperWords(lang).typing} />
     </div>
   );
 }

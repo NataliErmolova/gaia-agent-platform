@@ -13,6 +13,7 @@ import { Switch } from '@/components/ui/switch';
 import { Segmented } from '@/components/ui/tabs';
 import { api, runner, type MandateTerms, type StartRun } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import type { Lang } from '@/lib/lang';
 import { MANDATE_BUILD_TOTAL_MS } from '@/lib/motion';
 import { usePoll } from '@/lib/usePoll';
 import { useRun } from '@/lib/useRun';
@@ -35,7 +36,7 @@ export function draftTerms(method: 'card' | 'installment', limit: number): Manda
 }
 
 /** Try it yourself: pick a story, start it, tap Buy / Sign / Approve when asked. */
-export function Manual({ modeSwitch }: { modeSwitch: React.ReactNode }) {
+export function Manual({ modeSwitch, lang }: { modeSwitch: React.ReactNode; lang: Lang }) {
   const online = useRunnerOnline();
   const [runId, setRunId] = useState<string | null>(null);
   const [startedHere, setStartedHere] = useState<string | null>(null);
@@ -66,7 +67,7 @@ export function Manual({ modeSwitch }: { modeSwitch: React.ReactNode }) {
     try {
       const step = SPEEDS.find(s => s.value === speed)?.step_ms ?? 3000;
       const r = await runner.start({
-        method: pay, mistakes: story.mistakes, step_delay_ms: step, start_delay_ms: START_DELAY_MS, interactive: true, auto_buy_limit: limit, ...extra,
+        method: pay, mistakes: story.mistakes, step_delay_ms: step, start_delay_ms: START_DELAY_MS, interactive: true, auto_buy_limit: limit, lang, ...extra,
       });
       sessionStorage.setItem(KEY, r.run_id);
       setStartedHere(r.run_id);
@@ -77,7 +78,7 @@ export function Manual({ modeSwitch }: { modeSwitch: React.ReactNode }) {
     } finally {
       setStarting(false);
     }
-  }, [pay, story, speed, limit]);
+  }, [pay, story, speed, limit, lang]);
 
   const reset = useCallback(() => {
     sessionStorage.removeItem(KEY);
@@ -107,7 +108,8 @@ export function Manual({ modeSwitch }: { modeSwitch: React.ReactNode }) {
 
   const setup = (
     <div className="flex min-w-0 flex-col gap-3">
-      <ChatThread messages={[{ id: 'ask', from: 'me', text: instructionText(draftTerms(pay, limit)) }]} label="Your instructions" />
+      {/* The Georgian request is written by the backend when the run starts; it isn't previewed here. */}
+      {lang === 'en' && <ChatThread messages={[{ id: 'ask', from: 'me', text: instructionText(draftTerms(pay, limit)) }]} label="Your instructions" />}
       <Card>
         <CardHeader icon={<FlaskConical />} title="Try it" />
         <div className="flex min-w-0 flex-col gap-1" role="radiogroup" aria-label="What happens">
@@ -138,7 +140,7 @@ export function Manual({ modeSwitch }: { modeSwitch: React.ReactNode }) {
   const sessionId = data?.run.session_id ?? data?.application_views?.[0]?.session_id;
   return (
     <>
-      <RunView data={runId ? data : null} runner={state} setup={setup} busy={busy} breakers={breakers.data ?? []}
+      <RunView data={runId ? data : null} runner={state} setup={setup} setupLang={lang} busy={busy} breakers={breakers.data ?? []}
         animateMandate={!!runId && runId === startedHere}
         onApprove={approve => act(() => api.userApproval(runId!, approve))}
         onSign={sessionId ? () => act(() => api.sign(sessionId)) : undefined}

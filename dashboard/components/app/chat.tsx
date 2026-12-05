@@ -17,7 +17,7 @@ export interface ChatMessage {
 }
 
 /** A chat between the person (right, TBC blue) and the agent (left). */
-export function ChatThread({ messages, typing, label }: { messages: ChatMessage[]; typing?: boolean; label: string }) {
+export function ChatThread({ messages, typing, label, typingLabel = 'The agent is working' }: { messages: ChatMessage[]; typing?: boolean; label: string; typingLabel?: string }) {
   const reduced = useReducedMotion() ?? false;
   return (
     <div role="log" aria-label={label} className="flex min-w-0 flex-col gap-2">
@@ -37,7 +37,7 @@ export function ChatThread({ messages, typing, label }: { messages: ChatMessage[
         ))}
       </AnimatePresence>
       {typing && (
-        <div className="flex w-fit items-center gap-1 rounded-2xl rounded-bl-md border bg-card px-3.5 py-3" aria-label="The agent is working">
+        <div className="flex w-fit items-center gap-1 rounded-2xl rounded-bl-md border bg-card px-3.5 py-3" aria-label={typingLabel}>
           {[0, 1, 2].map(i => (
             <motion.span key={i} className="size-1.5 rounded-full bg-muted-foreground" animate={reduced ? undefined : { opacity: [0.3, 1, 0.3] }}
               transition={{ duration: 1, repeat: Infinity, delay: i * 0.15 }} />

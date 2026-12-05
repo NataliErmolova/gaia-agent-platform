@@ -7,9 +7,9 @@ import { ChatThread } from '@/components/app/chat';
 import { IconDisc, Row } from '@/components/app/blocks';
 import { StatusPill } from '@/components/ui/badge';
 import { Card, CardHeader } from '@/components/ui/card';
-import type { MandateTerms } from '@/lib/api';
+import type { MandateTerms, Phrase } from '@/lib/api';
+import { shopperDay, shopperMoney, shopperWords, type Lang } from '@/lib/lang';
 import { DURATION, MANDATE_BUILD, SPRING } from '@/lib/motion';
-import { day, money } from '@/lib/words';
 
 /*
   How the person's words become a signed mandate. Each phrase of the message lights up in turn, a violet line
@@ -41,16 +41,39 @@ export function instructionParts(t: MandateTerms): { text: string; key?: Key }[]
 
 export const instructionText = (t: MandateTerms) => instructionParts(t).map(p => p.text).join('');
 
-function rowsFor(t: MandateTerms): Record<Key, { icon: ReactNode; label: string; value: string }> {
-  const cur = t.currency ?? 'GEL';
+/** The Control Tower's phrase fields, as the rows they become. */
+const FIELD_KEY: Record<string, Key> = {
+  category: 'category', required_features: 'feature', max_total: 'total', deliver_by: 'delivery', max_monthly: 'pay', auto_buy_limit: 'limit',
+};
+
+/** The shopper's real instruction, cut at the phrases the Control Tower found (any language). */
+export function partsFromPhrases(instruction: string, phrases: Phrase[]): { text: string; key?: Key }[] {
+  const parts: { text: string; key?: Key }[] = [];
+  let at = 0;
+  const seen = new Set<Key>();
+  for (const p of [...phrases].sort((a, b) => a.start - b.start)) {
+    const key = FIELD_KEY[p.field];
+    if (!key || seen.has(key) || p.start < at) continue;
+    seen.add(key);
+    if (p.start > at) parts.push({ text: instruction.slice(at, p.start) });
+    parts.push({ text: instruction.slice(p.start, p.start + p.length), key });
+    at = p.start + p.length;
+  }
+  if (at < instruction.length) parts.push({ text: instruction.slice(at) });
+  return parts;
+}
+
+function rowsFor(t: MandateTerms, lang: Lang): Record<Key, { icon: ReactNode; label: string; value: string }> {
+  const w = shopperWords(lang);
   const installments = (t.payment_methods ?? []).includes('installment');
+  const feature = t.required_features?.[0];
   return {
-    category: { icon: <Headphones />, label: 'Looking for', value: cap(t.category ?? 'headphones') },
-    feature: { icon: <Sparkles />, label: 'Must have', value: cap(t.required_features?.[0] ?? '—') },
-    total: { icon: <Tag />, label: 'Max total', value: `${money(t.max_total, cur)} with delivery` },
-    delivery: { icon: <CalendarDays />, label: 'Arrives by', value: t.deliver_by ? day(t.deliver_by) : '—' },
-    pay: { icon: <CreditCard />, label: 'Pay with', value: installments ? `Installments ≤ ${money(t.max_monthly, cur)}/mo` : 'Saved card' },
-    limit: { icon: <Check />, label: 'Ask me above', value: money(t.auto_buy_limit, cur) },
+    category: { icon: <Headphones />, label: w.lookingFor, value: lang === 'ka' ? w.headphones : cap(t.category ?? 'headphones') },
+    feature: { icon: <Sparkles />, label: w.mustHave, value: lang === 'ka' && feature === 'noise cancelling' ? w.noiseCancelling : cap(feature ?? '—') },
+    total: { icon: <Tag />, label: w.maxTotal, value: `${shopperMoney(t.max_total, lang)} ${w.withDelivery}` },
+    delivery: { icon: <CalendarDays />, label: w.arrivesBy, value: shopperDay(t.deliver_by, lang) },
+    pay: { icon: <CreditCard />, label: w.payWith, value: installments ? `${w.installments} ≤ ${shopperMoney(t.max_monthly, lang)}${w.perMonth}` : w.savedCard },
+    limit: { icon: <Check />, label: w.askAbove, value: shopperMoney(t.auto_buy_limit, lang) },
   };
 }
 
@@ -61,12 +84,20 @@ export interface MandateBuildProps {
   signed?: boolean;
   /** Called once the build is finished (immediately when not animating). */
   onDone?: () => void;
+  /** The shopper's language (the mandate's). */
+  lang?: Lang;
+  /** The real instruction and the phrases the Control Tower found in it; used for Georgian. */
+  instruction?: string;
+  phrases?: Phrase[];
 }
 
-export function MandateBuild({ terms, animate, signed = true, onDone }: MandateBuildProps) {
+export function MandateBuild({ terms, animate, signed = true, onDone, lang = 'en', instruction, phrases }: MandateBuildProps) {
   const reduced = useReducedMotion() ?? false;
-  const parts = useMemo(() => instructionParts(terms), [terms]);
-  const rows = useMemo(() => rowsFor(terms), [terms]);
+  const w = shopperWords(lang);
+  const parts = useMemo(
+    () => (lang === 'ka' && instruction && phrases?.length ? partsFromPhrases(instruction, phrases) : instructionParts(terms)),
+    [terms, lang, instruction, phrases]);
+  const rows = useMemo(() => rowsFor(terms, lang), [terms, lang]);
   const keys = ORDER.filter(k => parts.some(p => p.key === k));
   const total = keys.length;
   // step: how many rows have landed; `total + 1` = signed.
@@ -169,13 +200,13 @@ export function MandateBuild({ terms, animate, signed = true, onDone }: MandateB
 
   return (
     <div ref={wrap} className="relative flex min-w-0 flex-col gap-2">
-      <ChatThread messages={[{ id: 'ask', from: 'me', text }]} label="Your instructions" />
+      <ChatThread messages={[{ id: 'ask', from: 'me', text }]} label={w.instructions} />
       <Card data-mandate-card className="gap-2 p-3">
-        <CardHeader icon={<Lock />} title="Mandate" actions={
+        <CardHeader icon={<Lock />} title={w.rules} actions={
           <AnimatePresence>
             {step > total && signed && (
               <motion.span initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={SPRING.snappy}>
-                <StatusPill tone="success">Signed</StatusPill>
+                <StatusPill tone="success">{w.signed}</StatusPill>
               </motion.span>
             )}
           </AnimatePresence>

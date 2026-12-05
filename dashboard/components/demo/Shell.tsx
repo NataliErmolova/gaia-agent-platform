@@ -172,8 +172,8 @@ export function Shell({ children }: { children: ReactNode }) {
               <div className="flex h-[100dvh] w-full min-w-0 flex-col gap-2 overflow-hidden p-2"
                 style={{ paddingTop: 'max(8px, env(safe-area-inset-top))', paddingBottom: 'max(8px, env(safe-area-inset-bottom))' }}>
                 <header className="flex min-h-10 shrink-0 items-center justify-between gap-2">
-                  {back ? <Button variant="outline" size="sm" onClick={back}><ArrowLeft />Back</Button> : <Brand showName={!tools} />}
-                  <div className="flex items-center gap-2">
+                  {back ? <Button variant="outline" size="sm" onClick={back}><ArrowLeft />Back</Button> : !tools && <Brand showName />}
+                  <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
                     {tools}
                     <Button variant="outline" size="icon" aria-label={themeLabel} onClick={toggleTheme}>{themeIcon}</Button>
                   </div>

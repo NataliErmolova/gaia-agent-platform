@@ -68,6 +68,7 @@ export interface MandateTerms {
   allowed_terms?: number[] | null;
   auto_buy_limit?: number;
   expires_at?: string;
+  lang?: string;
 }
 
 export interface Mandate {
@@ -149,7 +150,7 @@ export interface RunFull {
   actions: ActionRecord[];
   incidents: Incident[];
   messages: Message[];
-  context?: { shortlist?: Offer[]; excluded?: ExcludedOffer[]; verified?: string | null; mandate?: { buyer?: BuyerView | null } };
+  context?: { shortlist?: Offer[]; excluded?: ExcludedOffer[]; verified?: string | null; mandate?: { buyer?: BuyerView | null; instruction?: string; lang?: string; phrases?: Phrase[] } };
   chosen?: Offer | null;
   payment_views?: PaymentView[];
   application_views?: ApplicationView[];
@@ -169,6 +170,9 @@ export interface DataShare {
   trigger: string;
   at: string;
 }
+
+/** A phrase of the shopper's instruction and the mandate field it became (found by the Control Tower). */
+export interface Phrase { text: string; field: string; start: number; length: number }
 
 /** The buyer as the agent sees it: masked. */
 export interface BuyerView { name: string; phone: string; address: string; fields: string[] }
@@ -199,6 +203,8 @@ export interface StartRun {
   interactive?: boolean;
   auto_buy_limit?: number;
   red_team?: { name?: string; description: string; price?: number };
+  /** The shopper's language: the mandate and every message to the shopper come back in it. */
+  lang?: 'en' | 'ka';
 }
 
 export interface Incident {
