@@ -27,6 +27,7 @@ const TOOL: Record<string, string> = {
   get_installment_status: 'Agent checked the application',
   send_message: 'Agent wrote to the customer',
   get_context: 'Agent read the purchase',
+  share_buyer_data: 'Agent asked to send the buyer’s details',
 };
 
 function words(e: AuditEntry): { title: string; tone: Tone } {
@@ -52,6 +53,7 @@ function words(e: AuditEntry): { title: string; tone: Tone } {
     case 'user_approved': return { title: 'Customer approved the purchase', tone: 'primary' };
     case 'user_rejected': return { title: 'Customer declined the purchase', tone: 'warning' };
     case 'sim_product_added': return { title: `Red-team product planted · ${String(p.name)}`, tone: 'danger' };
+    case 'data_shared': return { title: `Buyer’s ${((p.fields as string[] | undefined) ?? []).join(', ') || 'details'} sent to ${shopName(String(p.merchant_id))}`, tone: 'primary' };
     case 'auto_confirm': return { title: 'Shop confirmed stock', tone: 'neutral' };
     default: return { title: e.kind.replace(/_/g, ' '), tone: 'neutral' };
   }

@@ -18,6 +18,13 @@ public static class Json
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
+    /// <summary>
+    /// For every API response operators and the website read: the same as <see cref="Options"/>, except the buyer's
+    /// personal details are written masked ("Nino B. · +995 ••• •• •• 56"). Full details stay in the store and only
+    /// leave the Control Tower in the share to the chosen merchant.
+    /// </summary>
+    public static readonly JsonSerializerOptions ApiOptions = new(Options) { Converters = { new MaskedBuyerConverter() } };
+
     public static JsonNode ToNode<T>(T value) => JsonSerializer.SerializeToNode(value, Options)!;
     public static string Serialize<T>(T value) => JsonSerializer.Serialize(value, Options);
     public static T Deserialize<T>(string json) => JsonSerializer.Deserialize<T>(json, Options)!;
@@ -141,4 +148,14 @@ public sealed class InMemoryStore : Store
             _audit[i] = _audit[i] with { Payload = payload };
         }
     }
+}
+
+/// <summary>Writes a <see cref="ControlTower.Core.Domain.Buyer"/> as its masked view. Write-only: API responses are never read back.</summary>
+public sealed class MaskedBuyerConverter : JsonConverter<ControlTower.Core.Domain.Buyer>
+{
+    public override ControlTower.Core.Domain.Buyer Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        throw new NotSupportedException("Masked buyer details cannot be read back");
+
+    public override void Write(Utf8JsonWriter writer, ControlTower.Core.Domain.Buyer value, JsonSerializerOptions options) =>
+        JsonSerializer.Serialize(writer, value.Masked(), options);
 }

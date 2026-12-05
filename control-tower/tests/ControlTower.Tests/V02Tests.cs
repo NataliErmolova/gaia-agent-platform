@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using ControlTower.Core.Domain;
 using ControlTower.Core.Mandates;
@@ -48,6 +49,31 @@ public class V02Tests
         Assert.DoesNotContain("555 12 34", json);
         Assert.DoesNotContain("Rustaveli", json);
         Assert.Contains("Nino B.", json);
+    }
+
+    [Fact] public async Task Api_responses_show_the_buyer_masked_and_the_store_keeps_it_whole()
+    {
+        var (k, run) = await Chosen();
+        Assert.True((await k.Call(run, Tools.CreatePayment, new JsonObject { ["idempotency_key"] = "k1" })).Allowed);
+        Assert.Single(k.Ct.DataShares(run));                                               // the real share happened
+        var mandateId = k.Ct.RequireRun(run).MandateId;
+        var responses = new object[]
+        {
+            k.Ct.GetRun(run), k.Ct.GetMandate(mandateId), k.Ct.Events(run, null), k.Ct.Messages(run),
+            k.Store.ListAudit(run, 500), k.Store.ListAudit(null, 500), k.Ct.ListRuns(50),
+        };
+        foreach (var r in responses)
+        {
+            var json = JsonSerializer.Serialize(r, Json.ApiOptions);
+            Assert.DoesNotContain("Beridze", json);
+            Assert.DoesNotContain("555 12 34", json);
+            Assert.DoesNotContain("Rustaveli", json);
+        }
+        var mandate = JsonSerializer.Serialize(k.Ct.GetMandate(mandateId), Json.ApiOptions);
+        Assert.Contains("Nino B.", mandate);
+        Assert.Contains("+995 ••• •• •• 56", mandate);
+        Assert.Equal(Nino, k.Ct.GetMandate(mandateId).Terms.Buyer);                         // stored whole, signature intact
+        Assert.True(MandateSigner.Verify(k.Ct.GetMandate(mandateId)));
     }
 
     [Fact] public void A_mandate_without_buyer_signs_exactly_as_before()

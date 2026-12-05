@@ -73,7 +73,7 @@ app.Use(async (http, next) =>
     }
 });
 
-static IResult J(object? value, int status = 200) => Results.Json(value, Json.Options, statusCode: status);
+static IResult J(object? value, int status = 200) => Results.Json(value, Json.ApiOptions, statusCode: status);
 
 app.MapMcp("/mcp");
 
