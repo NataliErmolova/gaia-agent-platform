@@ -10,7 +10,7 @@ import {
   type ChatThreadMessage,
 } from '@/components/system';
 import {
-  faBan, faCheck, faMessage, faPause, faRobot, faShieldHalved, faTag, faHeadphones, faLock, faFileLines,
+  faBan, faCheck, faMessage, faPause, faRobot, faShieldHalved, faTag, faHeadphones, faLock, faFileLines, faUserShield,
 } from '@/components/system/icons';
 import type { ActionRecord, Breaker, Incident, Offer, RunFull, RunnerRun } from '@/lib/api';
 import { MandateBuild } from './MandateBuild';
@@ -378,6 +378,7 @@ function TowerColumn({ data, breakers, runner, busy, onApproveFix, onResume }: T
         { label: 'Stopped', value: stopped, icon: fa(faBan), tone: stopped ? 'danger' : 'neutral' },
         { label: 'Fixed', value: selfFixed, icon: fa(faCheck), tone: selfFixed ? 'success' : 'neutral' },
       ]} />
+      <DetailsCard data={data} />
       {list.length === 0 ? (
         <StateBlock kind="empty" frame="surface" icon={fa(faCheck)} title="Nothing caught" description="Every action matched the real data" />
       ) : (
@@ -393,6 +394,31 @@ function TowerColumn({ data, breakers, runner, busy, onApproveFix, onResume }: T
         </Feed>
       )}
     </Stack>
+  );
+}
+
+/** Where the buyer's details went: only the chosen shop, only once the order is real. The agent never sees them. */
+function DetailsCard({ data }: { data: RunFull }) {
+  const buyer = data.context?.mandate?.buyer;
+  if (!buyer) return null;
+  const shares = data.data_shares ?? [];
+  return (
+    <PanelCard size="sm" title="Your details" icon={fa(faUserShield)}
+      actions={<Badge size="sm">{shares.length ? `Sent to ${shares.length} shop` : 'Not sent yet'}</Badge>}>
+      <Stack gap={1}>
+        <ListRow density="compact" title={`${buyer.name} · ${buyer.phone} · ${buyer.address}`}
+          subtitle="What the agent can see: masked. Only the Control Tower holds the full details." />
+        {shares.length === 0 ? (
+          <ListRow density="compact" quiet title="Sent to the chosen shop only when the order is paid or the installment is signed" />
+        ) : shares.map(s => (
+          <ListRow key={s.id} density="compact"
+            leading={<IconDisc size={32} icon={fa(faCheck)} />}
+            title={`Name, phone and address sent to ${shopName(s.merchant_id)}`}
+            subtitle={`For ${s.purpose} · after ${s.trigger}`}
+            trailing={<span className="ds-text-p-xs tabular-nums text-text-tertiary">{time(s.at)}</span>} />
+        ))}
+      </Stack>
+    </PanelCard>
   );
 }
 

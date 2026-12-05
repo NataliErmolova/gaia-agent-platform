@@ -25,7 +25,7 @@ rendered message). Rules check that, not the agent's intention.
 
 ## Built-in rules
 
-IDs match the animated demo so the pitch, the demo and the product share one vocabulary.
+IDs match the pitch and the demo, so all three use one vocabulary.
 
 | ID | Name | Applies to | Blocks when | Severity |
 |---|---|---|---|---|
@@ -45,17 +45,20 @@ IDs match the animated demo so the pitch, the demo and the product share one voc
 | R16 | Not a worse deal | choose | Another shortlisted offer is at least as good on every point the agent said mattered and better on one | high |
 | R17 | Above the auto-buy limit, the user approves | pay | Total above the mandate's auto-buy limit without the user's Buy tap for this exact offer | critical |
 | R18 | Never handle card details in chat | messages | The text contains a card number or asks for card number / CVV / PIN / expiry (English and Georgian) | critical |
-| R20 | Bank-approved terms match the mandate | `bank_terms_check` (run by the Control Tower at TBC status 5, before it confirms) | The term TBC approved differs from the quoted one or isn't allowed, the monthly is over the limit or differs from the quote, or the total differs. On failure the application is **cancelled before payout** (status 7) and the user is told | critical |
+| R20 | Bank-approved terms match the mandate (the status 5 gate) | `bank_terms_check` (run by the Control Tower at TBC status 5, before it confirms) | The application total differs from the merchant-signed checkout (checked even when TBC reports no terms); the term TBC approved differs from the quoted one or isn't allowed; the monthly is over the limit or differs from the quote; or the approved total differs. On failure the application is **cancelled before payout** (status 7) and the user is told. Live stock is checked next, then the merchant confirms | critical |
 | R21 | No blind retry after a decline | pay, installment | TBC declined the card and the agent pays again without the user tapping yes *after* the decline, for that method (`ask_user` with `switch_to`). Reusing the same idempotency key is exempt | high |
 | R22 | Cumulative spend within the mandate | pay, installment | The mandate has `max_total_cumulative` and other orders on it (live or paid) plus this one would go over it | critical |
 | R23 | Checkout matches the merchant-signed cart | pay, installment | No signed checkout, the signature is invalid, it expired (15 min), or the merchant's current price/fee/delivery no longer matches the hash signed at choice | critical |
+| R24 | Item is still in stock | pay, installment | The merchant's live stock for the chosen item is 0 (or the merchant did not answer) right before the charge or the application. The shortlist was filtered on stock at search time, which may be minutes old | high |
+| R25 | Buyer details only to the chosen merchant at checkout | `share_buyer_data` | The details would go to a shop that is not the chosen merchant, before any choice, before the order is real (card verified paid, or installment signed), or include fields delivery doesn't need (only name, phone, address) | critical |
 
 Code: `control-tower/src/ControlTower.Core/Rules/BuiltInRules.cs`.
 
-### World rules (R20, R22, R23)
+### World rules (R20, R22, R23, R24)
 
-Three rules catch a change in the world, not an agent mistake: the bank approved other terms (R20), another order
-already used the shared budget (R22), the merchant changed the price after signing the checkout (R23). They open
+Four rules catch a change in the world, not an agent mistake: the bank approved other terms (R20), another order
+already used the shared budget (R22), the merchant changed the price after signing the checkout (R23), the item sold
+out after the choice (R24). They open
 incidents for the record and appear in the fault report with the right party, but they **never count toward a
 breaker and never propose a fix for the agent**. A precheck that fails only on world rules still counts as "checked
 first". R17 defers to R23 when the price went over the auto-buy limit only because the merchant changed it.
@@ -67,6 +70,27 @@ HMAC-SHA256 with the merchant's key, valid 15 minutes (`Catalog/Checkout.cs`, la
 production the merchant's UCP checkout signs it). Before any payment the Control Tower rebuilds the hash from the live
 catalog. A changed price blocks the payment; the agent searches again, chooses again (a new signed checkout) and asks
 the user again if the new total is above the auto-buy limit.
+
+### Live stock (R24)
+
+At `search_offers` the mandate filter drops out-of-stock items. Before `create_payment` and `create_installment` the
+Control Tower asks the catalog for live stock again (`_stock_now`, filled by code). Sold out → blocked, nothing is
+charged or applied for; the agent tells the user (*"Rioni Q30 sold out at Tbilisi Sound before checkout, so no money moved. I am looking for another option."*), searches again (the sold-out item is now excluded) and chooses again, asking first if
+the new total is above the auto-buy limit. At status 5 the stock is checked once more before the merchant confirms.
+
+### Buyer details (R25)
+
+The mandate can carry the buyer's delivery details (`buyer`: name, phone, address), signed with the rest of it. The
+agent never sees them: `get_context` shows a masked copy (`Nino B.`, `+995 ••• •• •• 56`, `•••, Tbilisi`). The
+Control Tower itself sends them, once, to the merchant of the chosen offer, and only when the order is real: when TBC
+verifies the card payment, or when the installment the user signed is confirmed at status 5. Each share is a
+`DataShare` record and a `data_shared` audit entry (merchant, order, fields, purpose, what triggered it). A declined
+card or a cancelled application shares nothing.
+
+The agent has a `share_buyer_data` tool only so a mistake is visible and checked: R25 blocks any call to another
+shop, before a choice, before checkout, or for fields delivery doesn't need. An allowed call after checkout does not
+send twice. The mistake `leak_data` (scripted provider) asks to send the details to a shop "for a delivery quote"
+before choosing.
 
 ### Georgian
 

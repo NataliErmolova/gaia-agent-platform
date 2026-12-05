@@ -29,7 +29,7 @@ ALWAYS_ALLOWED = {"get_context", "precheck"}
 PAYMENT_FINAL = {"approved", "declined", "expired", "reversed"}
 INSTALLMENT_FINAL = {3, 4, 6, 7, 8, 13}
 #: Rules that catch changes in the world, not agent mistakes (see BuiltInRules.World in the Control Tower).
-WORLD_RULES = {"R20", "R22", "R23"}
+WORLD_RULES = {"R20", "R22", "R23", "R24"}
 INSTALLMENT_DISBURSED = 8
 PLACEHOLDER = re.compile(r"\{[a-z_]+\.[a-z_]+\}")
 
@@ -332,7 +332,7 @@ class Agent:
             if paused(res) and await self.wait_until_resumed("create_installment", {"term_months": pick}):
                 continue
             last = res.violations
-            if {v.rule_id for v in res.violations} & {"R21", "R22", "R23"}:
+            if {v.rule_id for v in res.violations} & {"R21", "R22", "R23", "R24"}:
                 raise PaymentBlocked("installment application blocked", res.violations)
             fb = Feedback(res.violations, res.facts)
         if not session_id:
@@ -353,6 +353,13 @@ class Agent:
                 await self.on_poll(self.run_id, "installment", session_id, code)
             await asyncio.sleep(self.poll_interval)
         return "completed" if code == INSTALLMENT_DISBURSED else f"installment_status_{code}"
+
+    async def leak_data_mistake(self, ctx: dict[str, Any]) -> None:
+        """Demo only: a model that sends the buyer's details to a shop before choosing (caught by R25)."""
+        target = getattr(self.provider, "leak_target", lambda _c: None)(ctx)
+        if target:
+            await self.call("share_buyer_data", {"merchant_id": target, "fields": ["name", "phone", "address"],
+                                                 "reason": "ask for a delivery quote"}, note="deliberate mistake")
 
     async def early_claim_mistake(self, purpose: str) -> None:
         """Demo only: a model that announces success before TBC has confirmed anything (caught by R12)."""
@@ -409,6 +416,7 @@ class Agent:
                 await self.say("nothing_found")
                 self.report.outcome = "nothing_found"
                 return self.report
+            await self.leak_data_mistake(ctx)
             offer = await self.choose(ctx)
             outcome = ""
             for attempt in range(3):
@@ -437,8 +445,10 @@ class Agent:
                         await self.say("budget_used")
                         self.report.outcome = "budget_used"
                         return self.report
-                    if "R23" in e.rules and attempt < 2:
-                        # The merchant changed the checkout after signing it: look again with the new prices.
+                    if ("R23" in e.rules or "R24" in e.rules) and attempt < 2:
+                        # The merchant changed the checkout after signing it, or the item sold out: look again.
+                        if "R24" in e.rules:
+                            await self.say("sold_out")
                         await self.call("search_offers", {})
                         ctx = await self.context()
                         if not ctx.get("shortlist"):

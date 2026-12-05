@@ -7,7 +7,7 @@ Start with the overview, then follow the order below.
 | [overview.md](overview.md) | The problem, our answer, the "buy it for me" use case, who gets what, glossary |
 | [architecture.md](architecture.md) | Parts, trust boundaries, the check pipeline, technology choices |
 | [flows.md](flows.md) | Step-by-step purchase flows (card and installment), TBC status handling |
-| [control-tower.md](control-tower.md) | The rules (R00–R23), stages, untrusted text, template rules, severity, audit log |
+| [control-tower.md](control-tower.md) | The rules (R00–R25), stages, untrusted text, template rules, severity, audit log |
 | [error-lifecycle.md](error-lifecycle.md) | What happens after a mistake is caught: block → self-correct → contain → fix → approve |
 | [error-prevention.md](error-prevention.md) | How the agent is kept from making mistakes in the first place |
 | [tbc-integration.md](tbc-integration.md) | TBC Installments, Flitt, BIS: endpoints, sandboxes, credentials, blockers |

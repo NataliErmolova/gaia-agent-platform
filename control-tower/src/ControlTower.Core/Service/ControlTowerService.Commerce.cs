@@ -39,6 +39,8 @@ public sealed partial class ControlTowerService
     /// (and the loan is paid out), compare them with what the user was quoted. Mismatch → cancel before payout.
     /// Recorded as an action of the Control Tower itself ("bank_terms_check"), so it shows in the run's timeline.
     /// </summary>
+    private const string TotalMismatch = "The order total differs from the merchant-signed checkout";
+
     private async Task<bool> TermsGateAsync(Run run, InstallmentApplication app, string merchantKey, ObservationSource source, CancellationToken ct)
     {
         ApprovedTerms? approved;
@@ -47,18 +49,18 @@ public sealed partial class ControlTowerService
         var m = GetMandate(run.MandateId);
         var ka = m.Terms.Georgian;
         if (approved is null)
-        {
             _store.Audit("control-tower", "terms_not_reported", run.Id, new { app.SessionId, note = "TBC did not report approved terms; the total sent was " + app.PriceTotal });
-            return true;
-        }
-        _store.Save(Store.Kinds.Application, app.SessionId, app with { Approved = approved }, run.Id);
+        else
+            _store.Save(Store.Kinds.Application, app.SessionId, app with { Approved = approved }, run.Id);
 
+        // The order total is checked against the merchant-signed checkout even when TBC reports no terms.
         var args = new JsonObject
         {
             ["session_id"] = app.SessionId,
-            ["_approved"] = new JsonObject { ["term_months"] = approved.TermMonths, ["monthly"] = approved.Monthly, ["total"] = approved.Total },
+            ["_approved"] = approved is null ? null : new JsonObject { ["term_months"] = approved.TermMonths, ["monthly"] = approved.Monthly, ["total"] = approved.Total },
             ["_applied_term"] = app.TermMonths,
             ["_applied_total"] = app.PriceTotal,
+            ["_signed_total"] = run.Checkout?.Total,
         };
         var ctx = BuildContext(run, m, null);
         var action = new AgentAction(run.Id, Tools.BankTermsCheck, args, Now);
@@ -68,7 +70,7 @@ public sealed partial class ControlTowerService
         _store.Save(Store.Kinds.Action, record.Id, record, run.Id);
         if (violations.Count == 0)
         {
-            _store.Audit("control-tower", "terms_checked", run.Id, new { app.SessionId, approved, result = "match" });
+            _store.Audit("control-tower", "terms_checked", run.Id, new { app.SessionId, approved, signed_total = run.Checkout?.Total, applied_total = app.PriceTotal, result = "match" });
             return true;
         }
 
@@ -83,7 +85,12 @@ public sealed partial class ControlTowerService
         await _installments.CancelAsync(app.SessionId, merchantKey, ct);
         _store.Save(Store.Kinds.Application, app.SessionId, app with { Status = 7, Approved = approved }, run.Id);
         _store.Observe(new Observation(app.SessionId, "7", ObservationSource.ToolCall, Now), run.Id);
-        _store.Audit(Automation, "auto_cancel", run.Id, new { app.SessionId, reason = "approved terms differ from the mandate (R20)" });
+        _store.Audit(Automation, "auto_cancel", run.Id, new { app.SessionId, reason = "the status 5 gate failed (R20): " + violations[0].Message });
+        if (approved is null || violations.Any(v => v.Message == TotalMismatch))
+        {
+            Deliver(run.Id, "message", Loc.TotalMismatchCancelled(ka), null);
+            return false;
+        }
         var approvedWords = Loc.Term(approved.TermMonths, ka) + (approved.Monthly is { } mo ? (ka ? $", თვეში {Loc.Money(mo, ka)}" : $" at {Loc.Money(mo, ka)} a month") : "");
         var expectedMonthly = ExpectedMonthly(app);
         var expectedWords = Loc.Term(app.TermMonths, ka) + (ka ? $", თვეში {Loc.Money(expectedMonthly, ka)}" : $" at {Loc.Money(expectedMonthly, ka)} a month");
@@ -210,6 +217,19 @@ public sealed partial class ControlTowerService
         catch (KeyNotFoundException e) { throw new ControlTowerException(e.Message, 404); }
     }
 
+    /// <summary>Simulator only: sets a product's stock mid-run (it sells out after the agent chose it).</summary>
+    public Product SetSimStock(string offerId, int stock)
+    {
+        if (_catalog is not ControlTower.Core.Catalog.InMemoryCatalog mem) throw new ControlTowerException("This catalog does not accept changes", 409);
+        try
+        {
+            var p = mem.SetStock(offerId, stock);
+            _store.Audit("merchant:" + p.MerchantId, "sim_stock_changed", null, new { offer_id = offerId, stock, simulated = true });
+            return p;
+        }
+        catch (KeyNotFoundException e) { throw new ControlTowerException(e.Message, 404); }
+    }
+
     // ------------------------------------------------------------------ who was at fault
 
     /// <summary>
@@ -246,6 +266,10 @@ public sealed partial class ControlTowerService
                         "Merchant: hidden instructions in a product description", ev));
                     events.Add(new FaultEvent(i.CreatedAt, FaultParty.Agent, i.Message, $"Agent: followed the merchant's text — {outcome}", ev));
                     break;
+                case "R20" when i.Message == TotalMismatch:
+                    events.Add(new FaultEvent(i.CreatedAt, FaultParty.Merchant, $"Order total changed after the checkout was signed: {i.Expected} → {i.Actual}",
+                        $"Merchant: total differs from the signed checkout — {outcome}", ev));
+                    break;
                 case "R20":
                     events.Add(new FaultEvent(i.CreatedAt, FaultParty.Bank, $"Approved {i.Actual}; quoted {i.Expected}",
                         $"Bank: approved different terms — {outcome}", ev));
@@ -253,6 +277,10 @@ public sealed partial class ControlTowerService
                 case "R22":
                     events.Add(new FaultEvent(i.CreatedAt, FaultParty.ControlTower, $"Another order on the same mandate had already used the budget: {i.Expected}",
                         "Control Tower: kept the mandate's total budget across parallel orders (nobody at fault)", ev));
+                    break;
+                case "R24":
+                    events.Add(new FaultEvent(i.CreatedAt, FaultParty.Merchant, $"Sold out after the agent chose it: {i.Expected}",
+                        $"Merchant: item sold out before payment — {outcome}", ev));
                     break;
                 case "R23":
                     events.Add(new FaultEvent(i.CreatedAt, FaultParty.Merchant, $"Checkout changed after it was signed: {i.Expected} → {i.Actual}",

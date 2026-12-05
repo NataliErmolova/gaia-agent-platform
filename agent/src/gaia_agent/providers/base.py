@@ -49,6 +49,7 @@ PURPOSES = {
     "failed": "Tell the user the purchase did not go through and why, without guessing.",
     "nothing_found": "Tell the user nothing in the catalog fits their mandate.",
     "paused": "Tell the user TBC paused product choice for a safety review, so nothing was bought yet.",
+    "sold_out": "The chosen item sold out before payment; nothing was charged. Say you are looking again.",
     "decline_switch": "The card was declined. Ask whether to switch to TBC installments, citing {payment.status}, {quote.term} and {quote.monthly}.",
     "declined": "Tell the user the card was declined (cite {payment.status}) and that you did not try again.",
     "budget_used": "Tell the user this order would exceed the mandate's total budget ({mandate.max_total_cumulative}, {mandate.budget_left} left), so nothing was bought.",

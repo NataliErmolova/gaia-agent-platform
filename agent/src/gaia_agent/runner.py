@@ -11,7 +11,8 @@ Endpoints (JSON):
 - ``GET /runs/{id}`` → ``{run_id, state, outcome, injected, scenario, lang, related_run_ids, dispute_id, step, error}``
 
 Scenarios (``scenario``) play the world around the agent: ``declined`` (the bank declines the card), ``bank_terms`` (TBC
-approves 24 months instead of the quoted term), ``price_change`` (the merchant raises the price after signing the
+approves 24 months instead of the quoted term), ``sold_out`` (the chosen item sells out right before payment),
+``price_change`` (the merchant raises the price after signing the
 checkout), ``split`` (a second order on the same mandate uses the shared budget first), ``refund`` (the item arrives
 damaged and the merchant accepts the return).
 - ``GET /health``
@@ -40,7 +41,7 @@ from .loop import Agent
 from .providers import MISTAKES, make_provider
 from .transport import McpTransport, RestClient
 
-DEFAULT_ORIGINS = "http://localhost:3200,http://devbox-natali:3200,http://127.0.0.1:3200"
+DEFAULT_ORIGINS = "http://localhost:3200,http://127.0.0.1:3200"
 #: How long an interactive run waits for the person to tap Buy or sign (seconds).
 INTERACTIVE_WAIT_S = 600
 MAX_KEPT_RUNS = 200

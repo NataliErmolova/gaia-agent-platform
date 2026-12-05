@@ -49,7 +49,8 @@ public sealed record MandateView(
     DateTimeOffset ExpiresAt,
     string Lang,
     decimal? MaxTotalCumulative,
-    List<Text.Phrase> Phrases);
+    List<Text.Phrase> Phrases,
+    BuyerView? Buyer = null);
 
 public sealed record ContextView(
     string RunId,
@@ -85,7 +86,8 @@ public sealed record RunDetail(
     bool SignatureValid,
     SignedCheckout? SignedCheckout,
     List<Dispute> Disputes,
-    decimal SpentOnMandateElsewhere);
+    decimal SpentOnMandateElsewhere,
+    List<DataShare> DataShares);
 
 /// <summary>A card payment with its verified status in words (what the user's phone shows).</summary>
 public sealed record PaymentView(string PayId, decimal Amount, string Currency, PaymentStatus Status, bool Verified, string Words, DateTimeOffset CreatedAt);

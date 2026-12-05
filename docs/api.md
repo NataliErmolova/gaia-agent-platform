@@ -70,6 +70,7 @@ When blocked:
 | `get_payment_status` | `run_id`, `pay_id` | Asks the gateway, records a verified observation | `completed` if approved |
 | `get_installment_status` | `run_id`, `session_id` | Asks TBC, records a verified observation, returns the status in words | `completed` if disbursed |
 | `send_message` | `run_id`, `template` | Fills placeholders with real values, checks the rendered text, delivers it | unchanged |
+| `share_buyer_data` | `run_id`, `merchant_id`, `fields?` (`name`, `phone`, `address`), `reason?` | Asks the Control Tower to send the buyer's details to a merchant (R25: only the chosen one, after checkout). The Control Tower already does this itself at checkout, so an allowed call returns `shared: false` | unchanged |
 | `precheck` | `run_id`, `tool`, `args` (object) | Runs the checks for that call WITHOUT doing it. No incident is opened. | unchanged |
 
 Reasons for `choose_offer` are structured:
@@ -185,7 +186,11 @@ Offer view (what the agent sees; merchant text is wrapped as untrusted data):
 the same tool. `median_seconds_to_fix`: median time from that block to the allowed retry. `errors_per_100_actions`
 counts blocked actions. `timeline` has 60 one-minute buckets. `by_rule` entries carry `rule_name`.
 
-Mandate terms also take `max_total_cumulative` (total across all orders on the mandate, R22) and `lang` (`en` or `ka`).
+Mandate terms also take `max_total_cumulative` (total across all orders on the mandate, R22), `lang` (`en` or `ka`) and
+`buyer` (`{name, phone, address}`, signed with the mandate). `get_context.mandate.buyer` is the masked copy
+(`{name: "Nino B.", phone: "+995 ••• •• •• 56", address: "•••, Tbilisi", fields}`); the full details are only sent by
+the Control Tower to the chosen merchant at checkout. `GET /api/runs/{id}` carries `data_shares[]` (`merchant_id`,
+`order_id`, `fields`, `purpose`, `trigger`, `at`); each share is also a `data_shared` audit entry.
 `ask_user` takes `switch_to` (`installment` or `card`) after a decline. Message placeholders add
 `{mandate.max_total_cumulative}` and `{mandate.budget_left}`. Fix proposals carry `rule_already_active` (a "resume"
 card). Application views carry `approved` (terms TBC approved). New run stage: `refunded`.
@@ -203,6 +208,7 @@ and `signature_valid`.
 | `POST` | `/api/sim/installments/{session_id}/advance` | `{ "status": 5, "approved"?: { "term_months": 24, "monthly"?, "total"? } }` | moves a simulated application to a TBC status (e.g. user signed → 5); `approved` sets the terms TBC "approved" |
 | `POST` | `/api/sim/runs/{run_id}/plan` | `{ "card_outcome"?: "declined", "approved_terms"?: { "term_months": 24 } }` | plans what the simulated bank answers later for this run's order (audited `sim_plan`) |
 | `POST` | `/api/sim/products/{offer_id}/price` | `{ "price": 229 }` | changes a product's price (merchant price change, R23). Stays until restart or reset |
+| `POST` | `/api/sim/products/{offer_id}/stock` | `{ "stock": 0 }` | changes a product's stock (sold out after the choice, R24). Stays until restart or reset |
 
 ---
 
@@ -210,8 +216,11 @@ and `signature_valid`.
 
 `POST /callbacks/flitt` with Flitt's JSON body. The signature is recomputed
 (`sha1("secret|v1|v2|...")` over non-empty params sorted by key, excluding `signature` and
-`response_signature_string`). Valid → recorded as a verified observation (`signed_callback`). Invalid → 400 and an
-audit entry. Duplicates are idempotent (same `order_id` + `order_status`).
+`response_signature_string`). Invalid → 400 and a `callback_rejected` audit entry. A valid signature proves who sent
+the callback, not that it is about this charge, so its `amount` (tetri) and `currency` must equal the payment the
+Control Tower created for that `order_id`; missing or different → 409, a `callback_rejected` audit entry with both
+values, and the status is not recorded. Valid and matching → recorded as a verified observation (`signed_callback`).
+Duplicates are idempotent (same `order_id` + `order_status`).
 
 ---
 
@@ -229,4 +238,5 @@ audit entry. Duplicates are idempotent (same `order_id` + `order_status`).
   count against merchant `*`; later ones count against the chosen merchant.
 - **One card per fix:** if one action breaks two rules that call for the same fix (a false "cheapest" fails R04 and
   R16), their incidents join one proposal.
-- `/callbacks/flitt` returns 404 for an order it doesn't know, 400 for a bad signature.
+- `/callbacks/flitt` returns 404 for an order it doesn't know, 400 for a bad signature, 409 for a wrong amount or
+  currency.

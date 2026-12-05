@@ -71,6 +71,10 @@ public sealed class ControlTowerTools(ControlTowerService ct)
     public Task<string> SendMessage(string run_id, string template, CancellationToken token) =>
         Call(run_id, Tools.SendMessage, new JsonObject { ["template"] = template }, token);
 
+    [McpServerTool(Name = "share_buyer_data"), Description("Ask the Control Tower to send the buyer's delivery details (name, phone, address) to a merchant. You never see them. Only the merchant chosen at checkout may receive them, after the order is real; the Control Tower already does this itself at checkout, so you rarely need it.")]
+    public Task<string> ShareBuyerData(string run_id, string merchant_id, [Description("Fields to share: name, phone, address")] JsonElement? fields = null, string? reason = null, CancellationToken token = default) =>
+        Call(run_id, Tools.ShareBuyerData, new JsonObject { ["merchant_id"] = merchant_id, ["fields"] = Node(fields), ["reason"] = reason }, token);
+
     [McpServerTool(Name = "precheck"), Description("Check a tool call WITHOUT doing it. Returns would_be_allowed and any violations. No incident is opened.")]
     public Task<string> Precheck(string run_id, [Description("Tool name to check")] string tool, [Description("That tool's arguments (without run_id)")] JsonElement args, CancellationToken token) =>
         Call(run_id, "precheck", new JsonObject { ["tool"] = tool, ["args"] = Node(args) ?? new JsonObject() }, token);

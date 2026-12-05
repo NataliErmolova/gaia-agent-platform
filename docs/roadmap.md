@@ -8,7 +8,7 @@ it working.
 
 | Area | Scope | State |
 |---|---|---|
-| Control Tower core | Mandate filter, 20 built-in rules (R00–R23), stages, untrusted-text handling, claim scanning | Built |
+| Control Tower core | Mandate filter, 22 built-in rules (R00–R25), stages, untrusted-text handling, claim scanning | Built |
 | Error lifecycle | Incidents, self-correction, breakers, fix templates, replay, one-click approval, eval cases | Built |
 | Audit log | Hash-chained, verifiable | Built |
 | TBC Online Installments | Live sandbox client + simulator; poller; auto-confirm at status 5 | Built (statuses after 0 simulated until TBC gives a test customer) |
@@ -21,6 +21,10 @@ it working.
 | Decline handling | R21 no blind retry; one-tap switch to installments | Built |
 | Cumulative mandate budget | `max_total_cumulative`, R22, filter excludes what no longer fits | Built |
 | Merchant-signed checkout | R23, re-choose on price change | Built (simulated signer) |
+| Live stock before paying | R24 before card and installment, again at status 5; re-choose when sold out | Built (simulated catalog) |
+| Buyer details only to the chosen merchant | Masked for the agent, sent by the Control Tower at checkout, audited per share; R25 | Built (simulated delivery to the merchant) |
+| Status 5 gate checks the signed total | R20 compares the application total with the merchant-signed checkout | Built |
+| Flitt callbacks check amount and currency | 409 + audit on mismatch | Built (unverified against live Flitt) |
 | Refunds, disputes, fault report | Merchant inbox, refund ≤ verified paid, fault per party | Built (refunds simulated) |
 | Georgian | `lang: ka` mandates, rendering, templates, claim + injection scanners (incl. transliteration), phrase map | Built (needs native proofreading) |
 | No duplicate template rules | Same fix already live → "resume" card | Built |

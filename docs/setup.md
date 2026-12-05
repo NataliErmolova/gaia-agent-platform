@@ -16,7 +16,7 @@ store is in memory, and the agent uses a deterministic scripted provider instead
 From the repo root:
 
 ```bash
-scripts/dotnet test               # 72 xUnit tests
+scripts/dotnet test               # 85 xUnit tests
 scripts/run-control-tower         # API + MCP on http://localhost:5080 (reads control-tower/.env if present)
 curl localhost:5080/health        # {"status":"ok","payments":"simulated","installments":"simulated","store":"inmemory"}
 ```
@@ -40,7 +40,7 @@ Copy `control-tower/.env.example` to `control-tower/.env` (never commit `.env`).
 | `ControlTower__BreakerThreshold` | `2` | Same rule + merchant + capability this many times… |
 | `ControlTower__BreakerWindowMinutes` | `60` | …within this window pauses the capability |
 | `Poller__Enabled`, `Poller__IntervalSeconds` | `true`, `3` | Bank status poller |
-| `Cors__Origins` | `http://localhost:3200,http://devbox-natali:3200` | Dashboard origins |
+| `Cors__Origins` | `http://localhost:3200` | Website origins allowed to call the API directly (not needed when the site forwards `/ct`) |
 | `Catalog__Path` | `config/catalog.json` (found automatically) | Seed catalog |
 
 ### Postgres (optional)
@@ -70,7 +70,7 @@ Flitt callbacks need a public URL (cloudflared or ngrok) pointing at `/callbacks
 ```bash
 cd agent
 uv sync
-uv run pytest                                                # 29 tests, fake Control Tower, no server needed
+uv run pytest                                                # 30 tests, fake Control Tower, no server needed
 
 # with the Control Tower running on :5080
 uv run gaia-agent demo --method card                         # creates a mandate, runs the agent, plays the user's phone
@@ -78,7 +78,7 @@ uv run gaia-agent demo --method installment --mistakes term,paid
 uv run gaia-agent demo --method card --auto-buy-limit 100 --reject
 uv run gaia-agent demo --method both --prefer card --scenario declined --auto-buy-limit 300
 uv run gaia-agent demo --method installment --scenario bank_terms --auto-buy-limit 300
-uv run gaia-agent demo --method card --scenario price_change   # also: refund; --lang ka for Georgian
+uv run gaia-agent demo --method card --scenario price_change   # also: sold_out, refund; --lang ka for Georgian
 uv run gaia-agent run --mandate man_123                      # run on an existing mandate
 
 uv run gaia-evals                                            # saved cases still blocked + error rate vs baseline
@@ -86,7 +86,8 @@ uv run gaia-evals --with-mistakes                            # every injected mi
 ```
 
 Deliberate mistakes (scripted provider, for demos): `cheapest`, `worse_deal`, `injection`, `paid`, `term`, `number`,
-`repeat`, `retry_card`. Scenarios (events around the agent): `declined`, `bank_terms`, `price_change`, `refund`, and
+`repeat`, `retry_card`, `leak_data`. Scenarios (events around the agent): `declined`, `bank_terms`, `price_change`,
+`sold_out`, `refund`, and
 `split` (runner only, two agents on one mandate).
 
 | Variable | Default | Meaning |
@@ -108,7 +109,7 @@ Lets the website start purchases at a pace people can follow, and waits for the 
 
 | Call | Body / result |
 |---|---|
-| `POST /runs` | `{method: "card" or "installment", mistakes: [...], step_delay_ms: 1200, start_delay_ms, interactive: true, auto_buy_limit: 200, red_team: {name?, description, price?} or null, scenario: "declined" \| "bank_terms" \| "price_change" \| "split" \| "refund" or null, card_outcome: "approved" \| "declined", lang: "en" \| "ka", reuse_mandate_id, max_total_cumulative}` → `{run_id, mandate_id, scenario, lang, related_run_ids}` |
+| `POST /runs` | `{method: "card" or "installment", mistakes: [...], step_delay_ms: 1200, start_delay_ms, interactive: true, auto_buy_limit: 200, red_team: {name?, description, price?} or null, scenario: "declined" \| "bank_terms" \| "price_change" \| "sold_out" \| "split" \| "refund" or null, card_outcome: "approved" \| "declined", lang: "en" \| "ka", reuse_mandate_id, max_total_cumulative}` → `{run_id, mandate_id, scenario, lang, related_run_ids}` |
 | `GET /runs/{id}` | `{state: starting, running, waiting_user, waiting_signature, waiting_approval, done or error, outcome, injected, scenario, lang, related_run_ids, dispute_id, step, error}` |
 | `GET /runs`, `GET /health` | |
 
@@ -127,9 +128,10 @@ npm run build && npm start       # http://localhost:3200
 | `NEXT_PUBLIC_API_URL` | `http://localhost:5080` | Control Tower, as the browser reaches it |
 | `NEXT_PUBLIC_RUNNER_URL` | `http://localhost:5090` | Run starter, as the browser reaches it |
 
-Both are baked in at build time. To open the site from another machine, build with the host's name, e.g.
-`NEXT_PUBLIC_API_URL=http://devbox-natali:5080 NEXT_PUBLIC_RUNNER_URL=http://devbox-natali:5090`, and make sure the
-origin is allowed by `Cors__Origins` and `RUNNER_CORS_ORIGINS`.
+Both are baked in at build time. To open the site from another machine, either build it to forward the calls
+(`NEXT_PUBLIC_API_URL=/ct NEXT_PUBLIC_RUNNER_URL=/runner`, see *Sharing the demo* below; no CORS needed), or build with
+the host's name, e.g. `NEXT_PUBLIC_API_URL=http://<host>:5080 NEXT_PUBLIC_RUNNER_URL=http://<host>:5090`, and allow
+`http://<host>:3200` in `Cors__Origins` and `RUNNER_CORS_ORIGINS`.
 
 Screens: **Live** (chat, agent steps, Control Tower side by side; start a purchase, inject mistakes, red team),
 **Overview** (numbers and charts), **Approvals** (one-click fixes), **Purchases** (replays), **Rules**, **Audit**.

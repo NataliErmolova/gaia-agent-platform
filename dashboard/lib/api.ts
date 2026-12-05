@@ -149,13 +149,29 @@ export interface RunFull {
   actions: ActionRecord[];
   incidents: Incident[];
   messages: Message[];
-  context?: { shortlist?: Offer[]; excluded?: ExcludedOffer[]; verified?: string | null };
+  context?: { shortlist?: Offer[]; excluded?: ExcludedOffer[]; verified?: string | null; mandate?: { buyer?: BuyerView | null } };
   chosen?: Offer | null;
   payment_views?: PaymentView[];
   application_views?: ApplicationView[];
   pending_fixes?: string[] | FixProposal[];
   signature_valid?: boolean;
+  /** Each time the buyer's details went to a merchant (only the chosen one, at checkout). */
+  data_shares?: DataShare[];
 }
+
+export interface DataShare {
+  id: string;
+  run_id: string;
+  order_id: string;
+  merchant_id: string;
+  fields: string[];
+  purpose: string;
+  trigger: string;
+  at: string;
+}
+
+/** The buyer as the agent sees it: masked. */
+export interface BuyerView { name: string; phone: string; address: string; fields: string[] }
 
 export type RunEvent =
   | { type: "action"; at: string; action: ActionRecord }

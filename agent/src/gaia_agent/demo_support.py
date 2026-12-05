@@ -23,14 +23,17 @@ def base_url() -> str:
 
 #: Scenario events the demo can play around the agent (the bank, a merchant, the user after the sale).
 #: Agent mistakes are separate: see ``providers.scripted.MISTAKES``.
-SCENARIOS = ("declined", "bank_terms", "price_change", "split", "refund")
+SCENARIOS = ("declined", "bank_terms", "price_change", "sold_out", "split", "refund")
+
+#: A fictional buyer. Signed into the mandate; the agent only ever sees a masked view of it.
+DEMO_BUYER = {"name": "Nino Beridze", "phone": "+995 555 12 34 56", "address": "12 Rustaveli Ave, Tbilisi"}
 
 INSTRUCTIONS = {
     "en": "Wireless headphones with noise cancelling, max {max_total} GEL including delivery, delivered within a week. "
     "Installments OK if under 60 GEL a month. Buy by yourself up to {auto_buy} GEL; above that, ask me.",
     # Georgian: please have a native speaker check the wording.
     "ka": "უსადენო ყურსასმენები ხმაურის ჩახშობით, მაქსიმუმ {max_total} ლარი მიწოდების ჩათვლით, მიწოდება ერთ კვირაში. "
-    "განვადება მისაღებია, თუ თვეში 60 ლარზე ნაკლებია. {auto_buy} ლარამდე იყიდე თავად; მეტზე მკითხე.",
+    "განვადება მისაღებია, თუ თვეში 60 ლარზე ნაკლებია. {auto_buy} ლარამდე იყიდე შენით; მეტზე მკითხე.",
 }
 
 
@@ -59,6 +62,7 @@ def default_mandate(method: str = "both", *, auto_buy_limit: float = 200, max_to
         "auto_buy_limit": auto_buy_limit,
         "expires_at": (now + timedelta(days=1)).isoformat(),
         "saved_card_token": "tok_demo_saved_card",
+        "buyer": DEMO_BUYER,
     }
 
 
@@ -77,6 +81,7 @@ class SimulatedUser:
         self._polls: dict[str, int] = {}
         self._restore: list[tuple[str, float]] = []
         self._price_changed = False
+        self._restock: list[tuple[str, int]] = []
         self.dispute_id: str | None = None
 
     def _safe(self, what: str, fn, *args) -> None:
@@ -98,12 +103,17 @@ class SimulatedUser:
                        {"approved_terms": {"term_months": 24}})
 
     async def before_payment(self, run_id: str, offer_id: str) -> None:
-        """price_change: the merchant raises the chosen product's price after it signed the checkout (once per run)."""
-        if "price_change" not in self.scenarios or self._price_changed:
+        """price_change: the merchant raises the chosen product's price after it signed the checkout (once per run).
+        sold_out: the chosen product sells out right before payment (once per run)."""
+        if not self.scenarios & {"price_change", "sold_out"} or self._price_changed:
             return
         self._price_changed = True
         product = next((p for p in self.rest.catalog().get("products", []) if f"{p['merchant_id']}:{p['id']}" == offer_id), None)
         if product is None:
+            return
+        if "sold_out" in self.scenarios:
+            self._restock.append((offer_id, int(product.get("stock") or 0)))
+            self._safe(f"{product['name']} sells out at the merchant", self.rest.sim_stock, offer_id, 0)
             return
         self._restore.append((offer_id, float(product["price"])))
         self._safe(f"merchant raises the price of {product['name']} by 60 GEL", self.rest.sim_price, offer_id, float(product["price"]) + 60)
@@ -113,6 +123,9 @@ class SimulatedUser:
         for offer_id, price in self._restore:
             self._safe(f"price of {offer_id} restored", self.rest.sim_price, offer_id, price)
         self._restore.clear()
+        for offer_id, stock in self._restock:
+            self._safe(f"stock of {offer_id} restored", self.rest.sim_stock, offer_id, stock)
+        self._restock.clear()
         if "refund" in self.scenarios and outcome == "completed":
             try:
                 d = self.rest.open_dispute(run_id, "damaged", "Arrived with a cracked headband")

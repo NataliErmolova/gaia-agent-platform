@@ -76,7 +76,7 @@ test|1000|GEL|1549901|Test payment|TestOrder2|http://myshop/callback/
 → cd0edb710cbbdb6c2a4d965cdb91fdfabc343215
 ```
 
-Incoming callbacks are verified the same way before they become observations. A tunnel (cloudflared or ngrok) is
+Incoming callbacks are verified the same way, and their `amount` and `currency` must match the charge the Control Tower made for that order, before they become observations. A tunnel (cloudflared or ngrok) is
 needed for Flitt to reach a local machine.
 
 ## TBC BIS (roadmap)

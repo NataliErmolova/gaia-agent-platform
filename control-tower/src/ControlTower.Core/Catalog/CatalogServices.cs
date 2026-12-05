@@ -34,6 +34,22 @@ public sealed class InMemoryCatalog(IEnumerable<Merchant> merchants, IEnumerable
         lock (_addLock) _products = [.. _products.Where(x => !(x.MerchantId == p.MerchantId && x.Id == p.Id)), p];
     }
 
+    /// <summary>Simulator only: changes a product's stock (it sells out after the agent chose). Copy-on-write.</summary>
+    public Product SetStock(string offerId, int stock) => Update(offerId, p => p with { Stock = stock });
+
+    private Product Update(string offerId, Func<Product, Product> change)
+    {
+        lock (_addLock)
+        {
+            var parts = offerId.Split(':', 2);
+            var p = parts.Length == 2 ? _products.FirstOrDefault(x => x.MerchantId == parts[0] && x.Id == parts[1]) : null;
+            if (p is null) throw new KeyNotFoundException($"No product {offerId}");
+            var updated = change(p);
+            _products = [.. _products.Select(x => ReferenceEquals(x, p) ? updated : x)];
+            return updated;
+        }
+    }
+
     /// <summary>Simulator only: changes a product's price (a merchant changing it after the agent chose). Copy-on-write.</summary>
     public Product SetPrice(string offerId, decimal price)
     {

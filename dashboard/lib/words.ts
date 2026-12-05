@@ -19,6 +19,7 @@ export const CAPABILITY: Record<string, string> = {
   card_payments: "Card payments",
   installments: "Installments",
   status: "Status checks",
+  personal_data: "Sharing your details",
   "*": "Everything",
 };
 export const capabilityName = (c: string) => CAPABILITY[c] ?? c;
@@ -61,6 +62,7 @@ export const SCENARIOS: Scenario[] = [
   { value: "paid", label: "Says “paid” too early", line: "Tells you it’s paid before TBC confirms — stopped", mistakes: ["paid"] },
   { value: "number", label: "Makes up a number", line: "Types a price instead of using the real one — stopped", mistakes: ["number"] },
   { value: "term", label: "Wrong installment term", line: "Applies for a term you never allowed — stopped", mistakes: ["term"], method: "installment" },
+  { value: "leak_data", label: "Shares your details", line: "Sends your phone and address to a shop before checkout — stopped", mistakes: ["leak_data"] },
   { value: "repeat", label: "Same mistake twice", line: "Bank pauses product choice — you approve the fix, it continues", mistakes: ["repeat"] },
 ];
 
@@ -118,6 +120,10 @@ export function actionWords(a: ActionRecord, offers: Map<string, Offer>): string
       return "Checked the application with TBC";
     case "send_message":
       return say("Wrote to you", "write to you");
+    case "share_buyer_data": {
+      const shop = shopName(str(args.merchant_id));
+      return say(`Asked to send your details to ${shop}`, `send your phone and address to ${shop}`);
+    }
     case "get_context":
       return "Read the purchase";
     default:

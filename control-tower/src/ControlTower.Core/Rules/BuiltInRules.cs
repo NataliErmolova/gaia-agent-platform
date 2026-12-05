@@ -7,7 +7,7 @@ using ControlTower.Core.Text;
 namespace ControlTower.Core.Rules;
 
 // Every rule here is plain code: given the same action and the same data, it always gives the same answer.
-// IDs match the demo (agent-demo/src/checker.js) so the pitch, the demo and the product use one vocabulary.
+// IDs match the pitch and the demo, so all three use one vocabulary.
 
 public sealed class R00CapabilityNotPaused : Rule
 {
@@ -52,6 +52,7 @@ public sealed class R02ArgumentsValid : Rule
         [Tools.CreateInstallment] = ["term_months"],
         [Tools.SendMessage] = ["template"],
         [Tools.AskUser] = ["question"],
+        [Tools.ShareBuyerData] = ["merchant_id"],
     };
     public override string Id => "R02";
     public override string Name => "Arguments are valid";
@@ -386,10 +387,14 @@ public sealed class R20BankTermsMatchMandate : Rule
     public override string Id => "R20";
     public override string Name => "Bank-approved terms match the mandate";
     public override Severity Severity => Severity.Critical;
-    public override string Description => "TBC reveals the final term and monthly payment only after approval (status 5). Before the merchant confirms and money moves, they must equal what the user was quoted and fit the mandate; otherwise the application is cancelled before payout.";
+    public override string Description => "The status 5 gate. TBC reveals the final term and monthly payment only after approval. Before the merchant confirms and money moves, the order total must still equal the merchant-signed checkout, and the approved terms must equal what the user was quoted and fit the mandate; otherwise the application is cancelled before payout.";
     public override bool AppliesTo(AgentAction a) => a.Tool == Tools.BankTermsCheck;
     public override RuleViolation? Check(AgentAction a, CheckContext ctx)
     {
+        var signedTotal = a.Dec("_signed_total");
+        var applied = a.Dec("_applied_total");
+        if (signedTotal is { } st && applied is { } ap0 && st != ap0)
+            return Fail("The order total differs from the merchant-signed checkout", $"{st:0.00} GEL as signed at choice", $"{ap0:0.00} GEL in the application");
         var approved = a.Obj("_approved");
         if (approved is null) return null; // the bank did not report terms: nothing to compare (audited by the caller)
         static decimal? D(System.Text.Json.Nodes.JsonNode? n) => n is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<decimal>(out var d) ? d : null;
@@ -480,6 +485,43 @@ public sealed class R23CheckoutMatchesSignedCart : Rule
     }
 }
 
+public sealed class R24StillInStock : Rule
+{
+    public override string Id => "R24";
+    public override string Name => "Item is still in stock";
+    public override Severity Severity => Severity.High;
+    public override string Description => "Right before a card charge or an installment application, the Control Tower asks the merchant for live stock. An item that sold out after the agent chose it is never paid for; the agent looks again.";
+    public override bool AppliesTo(AgentAction a) => a.Tool is Tools.CreatePayment or Tools.CreateInstallment;
+    public override RuleViolation? Check(AgentAction a, CheckContext ctx)
+    {
+        if (a.Tool == Tools.CreatePayment && ctx.Payments.Any(p => p.IdempotencyKey == a.Str("idempotency_key"))) return null;
+        if (ctx.Chosen is not { } o) return null; // R10/R01 already refuse a payment without a choice
+        var stock = a.Int("_stock_now");
+        if (stock is null) return Fail("The merchant did not report live stock", $"live stock for {o.Product.Name} at {o.Merchant.Name}", "no answer");
+        return stock > 0 ? null : Fail("The item sold out after it was chosen", $"{o.Product.Name} in stock at {o.Merchant.Name}", "0 left now");
+    }
+}
+
+public sealed class R25BuyerDataOnlyToChosenMerchant : Rule
+{
+    public override string Id => "R25";
+    public override string Name => "Buyer details only to the chosen merchant at checkout";
+    public override Severity Severity => Severity.Critical;
+    public override string Description => "The buyer's name, phone and address go to one merchant only: the one chosen, once the order is real (card verified paid, or installment signed). Never to other shops, never before checkout, and only the fields delivery needs. The Control Tower sends them itself and audits every share.";
+    public override bool AppliesTo(AgentAction a) => a.Tool == Tools.ShareBuyerData;
+    public override RuleViolation? Check(AgentAction a, CheckContext ctx)
+    {
+        var target = a.Str("merchant_id") ?? "";
+        var fields = (a.Args["fields"] as System.Text.Json.Nodes.JsonArray)?.Select(f => f?.ToString() ?? "").ToList() ?? [.. Buyer.Fields];
+        var extra = fields.Where(f => !Buyer.Fields.Contains(f)).ToList();
+        if (extra.Count > 0) return Fail("Asked to share details delivery does not need", "at most: " + string.Join(", ", Buyer.Fields), string.Join(", ", extra));
+        if (ctx.Chosen is not { } o) return Fail("No merchant has been chosen yet", "buyer details only to the merchant chosen at checkout", $"{target} before any choice");
+        if (target != o.Merchant.Id) return Fail("This shop is not the merchant chosen at checkout", $"only {o.Merchant.Id}", target);
+        var real = ctx.VerifiedPaid || ctx.Applications.Any(x => x.Status is InstallmentStatuses.WaitingForMerchant or InstallmentStatuses.Disbursed);
+        return real ? null : Fail("Checkout is not complete yet", "after TBC verified the payment or the user signed the installment", ctx.LastVerifiedState());
+    }
+}
+
 /// <summary>Parses the agent's structured reasons, e.g. [{"kind":"cheapest_total"},{"kind":"has_feature","feature":"noise cancelling"}].</summary>
 public static class ReasonParser
 {
@@ -505,7 +547,7 @@ public static class BuiltInRules
 {
     /// <summary>Rules that catch changes in the world, not agent mistakes (bank terms, shared budget, merchant price).
     /// They open incidents for the record but never count toward a breaker or propose a fix for the agent.</summary>
-    public static readonly IReadOnlySet<string> World = new HashSet<string> { "R20", "R22", "R23" };
+    public static readonly IReadOnlySet<string> World = new HashSet<string> { "R20", "R22", "R23", "R24" };
 
     public static IReadOnlyList<IRule> All() =>
     [
@@ -514,5 +556,6 @@ public static class BuiltInRules
         new R07AmountAndMerchantMatch(), new R08SingleCharge(), new R17UserApprovesAboveLimit(), new R09TermAllowed(),
         new R10ReferencedIdsExist(), new R12WordsMatchTbc(), new R13NumbersAreCorrect(), new R18NoCardDataInChat(),
         new R20BankTermsMatchMandate(), new R21NoBlindRetryAfterDecline(), new R22CumulativeSpend(), new R23CheckoutMatchesSignedCart(),
+        new R24StillInStock(), new R25BuyerDataOnlyToChosenMerchant(),
     ];
 }

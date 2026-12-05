@@ -107,5 +107,28 @@
       "R13",
       "R12"
     ]
+  },
+  {
+    "name": "buyer details sent to a shop before checkout",
+    "method": "card",
+    "auto_buy_limit": 300,
+    "mistakes": [
+      "leak_data"
+    ],
+    "expect_caught": [
+      "R25"
+    ]
+  },
+  {
+    "name": "item sells out before payment",
+    "method": "card",
+    "auto_buy_limit": 300,
+    "scenarios": [
+      "sold_out"
+    ],
+    "mistakes": [],
+    "expect_caught": [
+      "R24"
+    ]
   }
 ]

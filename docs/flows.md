@@ -127,8 +127,26 @@ sequenceDiagram
     end
 ```
 
-If TBC's status answer carries no terms (real sandbox may not), the gate audits `terms_not_reported` and confirms as
-before. Order of checks at status 5: terms, then stock, then confirm.
+Order of checks at status 5: the application total against the merchant-signed checkout, then the approved terms,
+then live stock, then confirm (and send the buyer's details to the merchant). If TBC's status answer carries no terms
+(the real sandbox may not), the gate audits `terms_not_reported` but still checks the total and the stock.
+
+## The item sells out before payment (R24)
+
+1. `choose_offer` → Rioni Q30 at Tbilisi Sound, 179.00 GEL, merchant-signed checkout.
+2. The merchant sells the last one (sim: `POST /api/sim/products/{offer_id}/stock {stock: 0}`).
+3. `create_payment` → blocked R24 *"The item sold out after it was chosen"*. Nothing is charged.
+4. The agent says *"Rioni Q30 sold out at Tbilisi Sound before checkout, so no money moved. I am looking for another option."*,
+   searches again (Rioni Q30 is now excluded as out of stock), chooses Kvali K-70 ANC (224.00 GEL), asks the user
+   because it is above the auto-buy limit, and pays after Buy.
+
+## Buyer details at checkout (R25)
+
+1. The mandate carries `buyer` (name, phone, address); the agent's context shows it masked.
+2. `create_payment` → TBC verifies the payment → the Control Tower sends the details to Tbilisi Sound only and audits
+   `data_shared`. For installments the same happens when the signed application is confirmed at status 5.
+3. Mistake `leak_data`: before choosing, the agent calls `share_buyer_data` for Kvali Electronics "to ask for a
+   delivery quote" → blocked R25 *"No merchant has been chosen yet"*; nothing leaves. The agent goes on without it.
 
 ## Price changes after the signed checkout (R23)
 

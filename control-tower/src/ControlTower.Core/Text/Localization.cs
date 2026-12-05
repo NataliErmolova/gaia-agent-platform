@@ -67,8 +67,12 @@ public static class Loc
         ? "პროდუქტი მარაგში აღარ არის, ამიტომ განვადების განაცხადი გაუქმდა. თანხა არ ჩამოგეჭრათ."
         : "The item went out of stock, so the installment application was cancelled. You have not been charged.";
 
+    public static string TotalMismatchCancelled(bool ka) => ka
+        ? "განაცხადის ჯამი არ ემთხვევა მაღაზიის მიერ ხელმოწერილ შეკვეთას, ამიტომ განაცხადი გაუქმდა, სანამ თანხა გადაირიცხებოდა."
+        : "The application total no longer matched the order the shop signed, so the application was cancelled before any money moved.";
+
     public static string TermsMismatchCancelled(string approved, string expected, bool ka) => ka
-        ? $"TBC-მ განსხვავებული პირობები დაამტკიცა ({approved}; თქვენი მანდატი: {expected}), ამიტომ განაცხადი გაუქმდა, სანამ თანხა გადაირიცხებოდა."
+        ? $"TBC-მ განსხვავებული პირობები დაამტკიცა ({approved}; თქვენი წესები: {expected}), ამიტომ განაცხადი გაუქმდა, სანამ თანხა გადაირიცხებოდა."
         : $"TBC approved different terms ({approved}; your mandate: {expected}), so the application was cancelled before any money moved.";
 
     public static string DisputeOpened(string product, string merchant, bool ka) => ka

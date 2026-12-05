@@ -12,7 +12,7 @@ from typing import Any
 
 from gaia_agent.transport import ToolResult
 
-ALWAYS = ["get_context", "send_message", "get_payment_status", "get_installment_status"]
+ALWAYS = ["get_context", "send_message", "get_payment_status", "get_installment_status", "share_buyer_data"]
 STAGE_TOOLS = {
     "started": ["search_offers"],
     "searched": ["search_offers", "quote_installment", "choose_offer"],
@@ -118,6 +118,10 @@ class FakeControlTower:
         if tool in ("create_payment", "create_installment") and self.chosen and self.chosen["total"] > self.mandate["auto_buy_limit"]:
             if not (self.approval and self.approval.get("approved")):
                 out.append(self.v("R17", "no user approval", "user taps Buy"))
+        if tool == "share_buyer_data":
+            chosen_merchant = self.chosen["offer_id"].split(":", 1)[0] if self.chosen else None
+            if a.get("merchant_id") != chosen_merchant or not self.verified:
+                out.append(self.v("R25", "buyer details only to the chosen merchant at checkout", f"only {chosen_merchant}", str(a.get("merchant_id"))))
         if tool == "create_installment" and a.get("term_months") not in (6, 12):
             out.append(self.v("R09", f"{a.get('term_months')} months not allowed", "allowed: 6, 12 months"))
         return out

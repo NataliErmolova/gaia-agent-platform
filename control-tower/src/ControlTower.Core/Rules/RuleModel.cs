@@ -108,6 +108,7 @@ public static class Capabilities
     public const string CardPayments = "card_payments";
     public const string Installments = "installments";
     public const string Status = "status";
+    public const string PersonalData = "personal_data";
 
     public static string For(string tool) => tool switch
     {
@@ -115,6 +116,7 @@ public static class Capabilities
         Tools.SendMessage or Tools.AskUser => Messages,
         Tools.CreatePayment => CardPayments,
         Tools.CreateInstallment or Tools.SendSigningLink or Tools.BankTermsCheck => Installments,
+        Tools.ShareBuyerData => PersonalData,
         _ => Status,
     };
 
@@ -124,6 +126,7 @@ public static class Capabilities
         Messages => "Messages to the user",
         CardPayments => "Card payments",
         Installments => "Installment applications",
+        PersonalData => "Sharing the buyer's details",
         _ => "Status checks",
     };
 }
@@ -143,20 +146,24 @@ public static class Tools
     public const string GetPaymentStatus = "get_payment_status";
     public const string GetInstallmentStatus = "get_installment_status";
     public const string SendMessage = "send_message";
+    /// <summary>Ask the Control Tower to send the buyer's delivery details to a merchant. R25 decides; the agent never holds them.</summary>
+    public const string ShareBuyerData = "share_buyer_data";
     /// <summary>Not an agent tool: the Control Tower's own check of the terms TBC approved, recorded like an action (R20).</summary>
     public const string BankTermsCheck = "bank_terms_check";
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>
     {
         StartRun, GetContext, SearchOffers, QuoteInstallment, ChooseOffer, AskUser, CreatePayment,
-        CreateInstallment, SendSigningLink, GetPaymentStatus, GetInstallmentStatus, SendMessage,
+        CreateInstallment, SendSigningLink, GetPaymentStatus, GetInstallmentStatus, SendMessage, ShareBuyerData,
     };
 }
 
 /// <summary>Which tools are offered at which stage. Code moves stages; a tool outside its stage is blocked.</summary>
 public static class StagePolicy
 {
-    private static readonly string[] Always = [Tools.GetContext, Tools.SendMessage, Tools.GetPaymentStatus, Tools.GetInstallmentStatus];
+    // share_buyer_data is offered at every stage on purpose: whether the details may leave is R25's decision, so a
+    // too-early or wrong-merchant share shows up as that rule, not as a generic stage error.
+    private static readonly string[] Always = [Tools.GetContext, Tools.SendMessage, Tools.GetPaymentStatus, Tools.GetInstallmentStatus, Tools.ShareBuyerData];
 
     public static IReadOnlySet<string> Allowed(RunStage stage)
     {

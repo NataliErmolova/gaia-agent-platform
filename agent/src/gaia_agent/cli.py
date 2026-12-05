@@ -78,7 +78,7 @@ def main(argv: list[str] | None = None) -> int:
     demo.add_argument("--auto-buy-limit", type=float, default=200)
     demo.add_argument("--reject", action="store_true", help="the user taps 'Do not buy'")
     demo.add_argument("--decline-card", action="store_true", help="the simulated card is declined")
-    demo.add_argument("--scenario", choices=["declined", "bank_terms", "price_change", "refund"], default=None,
+    demo.add_argument("--scenario", choices=["declined", "bank_terms", "price_change", "sold_out", "refund"], default=None,
                       help="play an event around the agent (split needs two agents: use the runner)")
     demo.add_argument("--lang", choices=["en", "ka"], default="en")
 

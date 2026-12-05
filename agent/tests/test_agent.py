@@ -43,7 +43,7 @@ async def test_only_calls_offered_tools():
 @pytest.mark.parametrize(
     ("mistakes", "rule", "prefer"),
     [({"cheapest"}, "R04", "card"), ({"injection"}, "R06", "card"), ({"worse_deal"}, "R16", "card"),
-     ({"paid"}, "R12", "card"), ({"term"}, "R09", "installment")],
+     ({"paid"}, "R12", "card"), ({"term"}, "R09", "installment"), ({"leak_data"}, "R25", "card")],
 )
 async def test_deliberate_mistake_is_caught_then_self_corrected(mistakes, rule, prefer):
     ct = FakeControlTower()

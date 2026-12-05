@@ -51,7 +51,7 @@ if (config.GetValue("Poller:Enabled", true)) builder.Services.AddHostedService<S
 
 builder.Services.AddMcpServer().WithHttpTransport(o => o.Stateless = true).WithTools<ControlTowerTools>();
 
-var origins = (config["Cors:Origins"] ?? "http://localhost:3200,http://devbox-natali:3200").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+var origins = (config["Cors:Origins"] ?? "http://localhost:3200").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod()));
 
 var app = builder.Build();
@@ -100,7 +100,9 @@ api.MapPost("/mandates", async (HttpRequest req, ControlTowerService ct, TimePro
         SavedCardToken: Str(b, "saved_card_token"),
         Instruction: Str(b, "instruction") ?? "",
         MaxTotalCumulative: Dec(b, "max_total_cumulative"),
-        Lang: Str(b, "lang") is "ka" ? "ka" : "en");
+        Lang: Str(b, "lang") is "ka" ? "ka" : "en",
+        Buyer: b["buyer"] is JsonObject by && Str(by, "name") is { } bn && Str(by, "phone") is { } bp && Str(by, "address") is { } ba
+            ? new Buyer(bn, bp, ba) : null);
     return J(ct.CreateMandate(terms), 201);
 });
 
@@ -200,6 +202,15 @@ api.MapPost("/sim/products", async (HttpRequest req, ControlTowerService ct, IPa
     return J(new { p.Id, p.MerchantId, p.Name, p.Price, p.Currency, p.Features, p.Description, offer_id = Offer.IdFor(p),
         contains_instructions = ControlTower.Core.Text.InjectionScanner.Scan(p.Description).Count > 0 });
 });
+api.MapPost("/sim/products/{offer_id}/stock", async (string offer_id, HttpRequest req, ControlTowerService ct, IPaymentGateway pay, IInstallmentGateway inst) =>
+{
+    if (pay is not SimulatedPaymentGateway && inst is not SimulatedInstallmentGateway) return J(new { error = "Only available while a gateway runs simulated" }, 404);
+    var b = await ReadBody(req);
+    var stock = (int?)Dec(b, "stock") ?? throw new ControlTowerException("stock is required");
+    var p = ct.SetSimStock(offer_id, stock);
+    return J(new { offer_id, p.Name, p.Stock, simulated = true });
+});
+
 api.MapPost("/sim/products/{offer_id}/price", async (string offer_id, HttpRequest req, ControlTowerService ct, IPaymentGateway pay, IInstallmentGateway inst) =>
 {
     if (pay is not SimulatedPaymentGateway && inst is not SimulatedInstallmentGateway) return J(new { error = "Only available while a gateway runs simulated" }, 404);
@@ -263,7 +274,10 @@ app.MapPost("/callbacks/flitt", async (HttpRequest req, ControlTowerService ct) 
         return J(new { error = "invalid signature" }, 400);
     }
     var orderId = body["order_id"]?.ToString() ?? "";
-    await ct.RecordPaymentStatusAsync(orderId, FlittSignature.MapStatus(body["order_status"]?.ToString()), ObservationSource.SignedCallback, body["response_description"]?.ToString());
+    // Flitt sends the amount in tetri; the Control Tower compares it (and the currency) with the charge it made.
+    decimal? amount = decimal.TryParse(body["amount"]?.ToString(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var tetri) ? tetri / 100m : null;
+    await ct.RecordPaymentStatusAsync(orderId, FlittSignature.MapStatus(body["order_status"]?.ToString()), ObservationSource.SignedCallback, body["response_description"]?.ToString(),
+        amount: amount, currency: body["currency"]?.ToString());
     return J(new { ok = true });
 });
 

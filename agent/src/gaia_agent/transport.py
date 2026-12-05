@@ -138,6 +138,9 @@ class RestClient:
     def sim_plan(self, run_id: str, plan: dict[str, Any]) -> Any:
         return self._req("POST", f"/api/sim/runs/{run_id}/plan", plan)
 
+    def sim_stock(self, offer_id: str, stock: int) -> Any:
+        return self._req("POST", f"/api/sim/products/{offer_id}/stock", {"stock": stock})
+
     def sim_price(self, offer_id: str, price: float) -> Any:
         return self._req("POST", f"/api/sim/products/{offer_id}/price", {"price": price})
 

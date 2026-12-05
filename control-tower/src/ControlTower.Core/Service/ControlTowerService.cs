@@ -146,7 +146,8 @@ public sealed partial class ControlTowerService
             MandateSigner.Verify(m),
             run.Checkout,
             _store.List<Dispute>(DisputeKind, runId, 100).OrderBy(d => d.CreatedAt).ToList(),
-            ctx.SpentElsewhere);
+            ctx.SpentElsewhere,
+            DataShares(runId));
     }
 
     /// <summary>Paused capabilities that would block a run at this merchant (or every merchant), with the fix waiting for approval.</summary>
@@ -388,6 +389,8 @@ public sealed partial class ControlTowerService
                 };
                 // Ask the merchant for its CURRENT signed checkout; R23 compares it with the one signed at choice.
                 args["_checkout_now"] = Json.ToNode(ControlTower.Core.Catalog.Checkout.Issue(o, Now));
+                // And for live stock (R24): the shortlist was filtered on stock at search time, which may be minutes old.
+                if (_catalog.GetProduct(o.Merchant.Id, o.Product.Id) is { } live) args["_stock_now"] = live.Stock;
                 break;
         }
     }
@@ -547,6 +550,13 @@ public sealed partial class ControlTowerService
                 var fresh = _store.Get<InstallmentApplication>(Store.Kinds.Application, a.SessionId)!;
                 return Json.ToNode(new { session_id = a.SessionId, status = fresh.Status, words = InstallmentStatuses.Describe(fresh.Status), verified = true });
             }
+            case Tools.ShareBuyerData:
+            {
+                // R25 passed: the chosen merchant, after checkout. The Control Tower sends the details, never the agent.
+                var share = ShareBuyerDetails(run, m, ctx.Chosen!.Merchant.Id, "requested by the agent");
+                return Json.ToNode(new { shared = share is not null, merchant_id = ctx.Chosen!.Merchant.Id, fields = Buyer.Fields,
+                    note = share is null ? "Already shared with this merchant for this order, or no details on file." : "Sent by the Control Tower; the agent never sees the details." });
+            }
             case Tools.SendMessage:
             {
                 var text = args["_text"]!.GetValue<string>();
@@ -597,13 +607,49 @@ public sealed partial class ControlTowerService
             _ => RunStage.AwaitingBank,
         };
         _store.Audit(source == ObservationSource.SignedCallback ? "tbc" : "control-tower", "payment_status", run.Id, new { p.PayId, status, source, detail });
+        // The order is real now: the merchant needs to know where to deliver.
+        if (status == PaymentStatus.Approved) ShareBuyerDetails(run, GetMandate(run.MandateId), p.MerchantId, "card payment verified by TBC");
     }
 
+    public const string DataShareKind = "data_share";
+
+    /// <summary>
+    /// Sends the buyer's delivery details to one merchant, once per order and merchant, and audits it. Only called after
+    /// the order is real (verified payment, or the installment the user signed is being confirmed). Simulated delivery:
+    /// the demo merchants live inside the Control Tower; a live merchant would receive them over its adapter.
+    /// </summary>
+    private DataShare? ShareBuyerDetails(Run run, Mandate m, string merchantId, string trigger)
+    {
+        if (m.Terms.Buyer is null) return null;
+        if (_store.List<DataShare>(DataShareKind, run.Id, 100).Any(d => d.MerchantId == merchantId)) return null;
+        var share = new DataShare(NewId("share"), run.Id, run.OrderId, merchantId, Buyer.Fields, "delivery of this order", trigger, Now);
+        _store.Save(DataShareKind, share.Id, share, run.Id);
+        _store.Audit("control-tower", "data_shared", run.Id, new { share.Id, merchant_id = merchantId, share.OrderId, fields = share.Fields, share.Purpose, trigger, simulated = true });
+        return share;
+    }
+
+    public List<DataShare> DataShares(string runId) => _store.List<DataShare>(DataShareKind, runId, 100).OrderBy(d => d.At).ToList();
+
     /// <summary>Records a card payment status that came from outside a tool call (poller or signed callback).</summary>
-    public async Task RecordPaymentStatusAsync(string orderId, PaymentStatus status, ObservationSource source, string? detail, CancellationToken ct = default)
+    public async Task RecordPaymentStatusAsync(string orderId, PaymentStatus status, ObservationSource source, string? detail, CancellationToken ct = default,
+        decimal? amount = null, string? currency = null)
     {
         var p = _store.List<PaymentRecord>(Store.Kinds.Payment, null, 100_000).FirstOrDefault(x => x.OrderId == orderId)
             ?? throw new ControlTowerException($"No payment for order {orderId}", 404);
+        if (source == ObservationSource.SignedCallback)
+        {
+            // A valid signature proves who sent it, not that it is about THIS charge: the amount and currency must be
+            // the ones the Control Tower itself sent to the gateway, or the status is not accepted as a fact.
+            var reason = amount is null || currency is null ? "the callback has no amount or currency"
+                : amount != p.Amount ? $"amount {amount:0.00} differs from the {p.Amount:0.00} charged"
+                : !string.Equals(currency, p.Currency, StringComparison.OrdinalIgnoreCase) ? $"currency {currency} differs from {p.Currency}"
+                : null;
+            if (reason is not null)
+            {
+                _store.Audit("control-tower", "callback_rejected", p.RunId, new { order_id = orderId, reason, p.PayId, expected_amount = p.Amount, expected_currency = p.Currency, amount, currency });
+                throw new ControlTowerException("Callback rejected: " + reason, 409);
+            }
+        }
         var gate = LockFor(p.RunId);
         await gate.WaitAsync(ct);
         try
@@ -638,6 +684,7 @@ public sealed partial class ControlTowerService
             {
                 await _installments.ConfirmAsync(a.SessionId, key, ct);
                 _store.Audit(Automation, "auto_confirm", run.Id, new { a.SessionId, reason = $"in stock ({product.Stock})" });
+                ShareBuyerDetails(run, GetMandate(run.MandateId), a.MerchantId, "installment signed by the user and confirmed");
             }
             else
             {
@@ -1030,5 +1077,5 @@ public sealed partial class ControlTowerService
 
     public static MandateView ToView(Mandate m) => new(m.Id, m.Terms.Instruction, m.Terms.Category, m.Terms.RequiredFeatures, m.Terms.MaxTotal,
         m.Terms.Currency, m.Terms.DeliverBy, m.Terms.PaymentMethods, m.Terms.MaxMonthly, m.Terms.AllowedTerms, m.Terms.AutoBuyLimit, m.Terms.ExpiresAt,
-        m.Terms.Lang, m.Terms.MaxTotalCumulative, PhraseMap.Find(m.Terms.Instruction));
+        m.Terms.Lang, m.Terms.MaxTotalCumulative, PhraseMap.Find(m.Terms.Instruction), m.Terms.Buyer?.Masked());
 }

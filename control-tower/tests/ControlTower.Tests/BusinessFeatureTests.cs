@@ -271,7 +271,7 @@ public class BusinessFeatureTests
 
     [Theory]
     [InlineData("Wireless headphones with noise cancelling, max 300 GEL including delivery, delivered within a week. Installments OK if under 60 GEL a month. Buy by yourself up to 200 GEL; above that, ask me.")]
-    [InlineData("უსადენო ყურსასმენები ხმაურის ჩახშობით, მაქსიმუმ 300 ლარი მიწოდების ჩათვლით, მიწოდება ერთ კვირაში. განვადება მისაღებია, თუ თვეში 60 ლარზე ნაკლებია. 200 ლარამდე იყიდე თავად; მეტზე მკითხე.")]
+    [InlineData("უსადენო ყურსასმენები ხმაურის ჩახშობით, მაქსიმუმ 300 ლარი მიწოდების ჩათვლით, მიწოდება ერთ კვირაში. განვადება მისაღებია, თუ თვეში 60 ლარზე ნაკლებია. 200 ლარამდე იყიდე შენით; მეტზე მკითხე.")]
     public void Phrase_map_finds_every_field_in_both_languages(string instruction)
     {
         var phrases = PhraseMap.Find(instruction);
