@@ -136,8 +136,8 @@ the host's name, e.g. `NEXT_PUBLIC_API_URL=http://<host>:5080 NEXT_PUBLIC_RUNNER
 Screens: **Live** (chat, agent steps, Control Tower side by side; start a purchase, inject mistakes, red team),
 **Overview** (numbers and charts), **Approvals** (one-click fixes), **Purchases** (replays), **Rules**, **Audit**.
 
-The UI is built on a self-contained design system in `dashboard/components/system` (standalone: icons
-from `components/system/icons.ts`, a no-op stand-in for assistant hints).
+The UI is written on open-source parts: Tailwind CSS, Radix UI primitives with shadcn/ui-style wrappers, lucide icons,
+framer-motion and recharts (see `dashboard/README.md`).
 
 ## A full walkthrough
 

@@ -6,7 +6,7 @@ A Next.js (App Router) site that shows the Control Tower working, in panels a ju
 |---|---|
 | **Live** | Start a run (card or installments, mistakes to inject, "ask me before buying"), or plant a red-team product. Three windows: **Chat** (you ↔ the agent, with Buy and Sign in TBC buttons; messages the Tower stopped are struck through), **Agent** (signed mandate, chosen product, every step, the options as a price chart), **Control Tower** (checks, what was stopped, the agent's claim next to the real data, paused capabilities) |
 | **Overview** | Checks run, allowed, stopped, % fixed by itself, fixed by people, median time to fix; actions per minute; mistakes by rule and by shop |
-| **Approvals** | Each proposed fix: the evidence, the new rule, the replay (mistakes it stops vs good actions it would stop), Approve / Reject signed with your name |
+| **Approvals** | Each proposed fix: the evidence, the new rule, the replay (mistakes it stops vs good actions it would stop), Approve / Reject (recorded as "Demo operator") |
 | **Purchases** | Every run; open one to replay it in the same three windows |
 | **Rules** | Built-in rules and rules added by approved fixes, with how often each stopped a mistake |
 | **Audit** | The hash-chained log in plain words, with a tamper check |
@@ -28,16 +28,21 @@ npm run lint
 
 Both URLs are baked in at build time.
 
-## UI library
+## UI
 
-`components/system` is a **self-contained** design system (no external imports), with:
+Written for this project on open-source parts only:
 
-- `components/system/icons.ts`: the one icon module, mapping each icon name to a Font Awesome Free
-  equivalents (no private registry needed);
-- `lib/ai`: a no-op stand-in for the website's assistant bridge (the components call it; nothing registers);
-- skipped families: Map, Team, Permit and the space-window modal (`AppWindowModal`);
-- one addition: `Composer/ChatThread.tsx`, a two-sided chat (the website only had one-sided message previews).
+| Part | Used for |
+|---|---|
+| Tailwind CSS v3 + `tailwindcss-animate` | All styling; the theme is CSS variables in `app/globals.css` (TBC blue, GAIA violet accent, light by default, dark on `.dark`) |
+| Radix UI primitives | Tabs (segmented switches), Switch, Tooltip, Dialog (side sheet), Collapsible, Slot |
+| shadcn/ui-style wrappers | `components/ui/*`: small components in the shadcn pattern (`cva` + `tailwind-merge`) |
+| lucide-react | Icons |
+| framer-motion | The mandate build, feed entrances, the presenter's pointer, chapter swaps |
+| recharts | The actions-per-minute chart on Overview |
+| sonner | Toasts |
+| `next/font/google` | Inter (Latin) and Noto Sans Georgian |
 
-Tokens, Tailwind v3 config and the FiraGO font live alongside it. The library folders are excluded from
-lint (`eslint.config.mjs`); this site's own code (`app/`, `components/demo/`, `lib/api.ts`, `lib/words.ts`) is linted.
-`lib/words.ts` turns every code the API sends (tools, rules, stages, `*` = "All shops") into plain words.
+Layout: `components/app/blocks.tsx` (panels, stats, rows, empty states, bars) and `components/app/chat.tsx`
+(the two-sided chat). Demo screens: `components/demo/*`. `lib/words.ts` turns every code the API sends (tools,
+rules, stages, `*` = "All shops") into plain words; `lib/motion.ts` holds the demo's timing.

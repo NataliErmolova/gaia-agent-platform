@@ -31,7 +31,7 @@ flowchart LR
 | **Agent** | Python | Calls the AI model, reads results, decides the next tool. Provider-agnostic (decided later). | `agent/` |
 | **Eval runner** | Python | Re-runs saved mistakes and scripted scenarios; fails CI if the agent got worse. | `agent/evals` |
 | **Run starter** | Python | Starts agent purchases for the website at a readable pace; waits for the person to tap Buy or sign. Port 5090. | `agent/` (`gaia-agent serve`) |
-| **Demo website** | Next.js | Live (chat, agent steps, Control Tower side by side), overview charts, approvals, purchases, rules, audit. Built on a self-contained design system. | `dashboard/` |
+| **Demo website** | Next.js | Live (chat, agent steps, Control Tower side by side), overview charts, approvals, purchases, rules, audit. Built on Tailwind, Radix/shadcn-style components, framer-motion and recharts. | `dashboard/` |
 | **Config** | JSON | Catalog seed, campaigns, optional rule settings. Fixes are data, not code. | `config/` |
 
 ## Trust boundaries

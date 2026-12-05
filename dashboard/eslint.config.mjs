@@ -13,17 +13,6 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     ".next-*/**",
-    // The UI library and its helpers are excluded from lint here.
-    "components/system/**",
-    "components/layers/**",
-    "components/ui/**",
-    "components/ui-v2/**",
-    "lib/ai/**",
-    "lib/utils/**",
-    "lib/helpers/**",
-    "lib/realtime/**",
-    "lib/hooks/**",
-    "lib/analytics/**",
   ]),
 ]);
 
