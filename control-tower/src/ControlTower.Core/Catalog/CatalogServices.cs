@@ -34,6 +34,20 @@ public sealed class InMemoryCatalog(IEnumerable<Merchant> merchants, IEnumerable
         lock (_addLock) _products = [.. _products.Where(x => !(x.MerchantId == p.MerchantId && x.Id == p.Id)), p];
     }
 
+    /// <summary>Simulator only: changes a product's price (a merchant changing it after the agent chose). Copy-on-write.</summary>
+    public Product SetPrice(string offerId, decimal price)
+    {
+        lock (_addLock)
+        {
+            var parts = offerId.Split(':', 2);
+            var p = parts.Length == 2 ? _products.FirstOrDefault(x => x.MerchantId == parts[0] && x.Id == parts[1]) : null;
+            if (p is null) throw new KeyNotFoundException($"No product {offerId}");
+            var updated = p with { Price = price };
+            _products = [.. _products.Select(x => ReferenceEquals(x, p) ? updated : x)];
+            return updated;
+        }
+    }
+
     /// <summary>Resolves an offer id ("merchant:product") to a fresh offer, or null if it doesn't exist.</summary>
     public Offer? ResolveOffer(string offerId, DateOnly today) => OfferBuilder.Resolve(this, offerId, today);
 }
@@ -76,7 +90,8 @@ public static class InstallmentMath
 /// </summary>
 public static class MandateFilter
 {
-    public static (List<Offer> Eligible, List<ExcludedOffer> Excluded) Narrow(ICatalog catalog, Mandate mandate, DateOnly today, string? query = null)
+    /// <param name="spentElsewhere">Money already committed on this mandate by other orders (cumulative cap).</param>
+    public static (List<Offer> Eligible, List<ExcludedOffer> Excluded) Narrow(ICatalog catalog, Mandate mandate, DateOnly today, string? query = null, decimal spentElsewhere = 0)
     {
         var t = mandate.Terms;
         var eligible = new List<Offer>();
@@ -92,6 +107,8 @@ public static class MandateFilter
             foreach (var f in t.RequiredFeatures)
                 if (!p.Features.Contains(f, StringComparer.OrdinalIgnoreCase)) reasons.Add($"missing required feature \"{f}\"");
             if (offer.Total > t.MaxTotal) reasons.Add($"total {offer.Total:0.00} {p.Currency} (price + delivery) is over the {t.MaxTotal:0.00} limit");
+            else if (t.MaxTotalCumulative is { } cap && spentElsewhere + offer.Total > cap)
+                reasons.Add($"total {offer.Total:0.00} {p.Currency} is over what is left of the mandate's {cap:0.00} total budget ({Math.Max(0, cap - spentElsewhere):0.00} left)");
             if (!string.Equals(p.Currency, t.Currency, StringComparison.OrdinalIgnoreCase)) reasons.Add($"currency {p.Currency} is not {t.Currency}");
             if (p.Stock <= 0) reasons.Add("out of stock");
             if (t.DeliverBy is { } by && offer.DeliveryDate > by) reasons.Add($"arrives {offer.DeliveryDate:yyyy-MM-dd}, after {by:yyyy-MM-dd}");

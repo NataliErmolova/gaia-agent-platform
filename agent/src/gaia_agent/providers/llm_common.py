@@ -8,7 +8,7 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any
 
-from .base import PURPOSES, Choice, Feedback
+from .base import LANGUAGE_NOTE, PURPOSES, Choice, Feedback
 
 PROMPTS = Path(__file__).resolve().parents[3] / "prompts"
 REASON_KINDS = {"cheapest_total", "fastest_delivery", "has_feature", "lowest_monthly", "highest_rated", "within_budget"}
@@ -65,5 +65,5 @@ class LlmProvider(ABC):
         return int(self._ask("pick_term", context, feedback, extra)["term_months"])
 
     def write_message(self, context: dict[str, Any], purpose: str, feedback: Feedback) -> str:
-        extra = f"\n## Purpose\n{PURPOSES[purpose]}"
+        extra = f"\n## Purpose\n{PURPOSES[purpose]}\n{LANGUAGE_NOTE}"
         return str(self._ask("write_message", context, feedback, extra)["template"])

@@ -25,7 +25,14 @@ public sealed record InstallmentApplication(
     int CampaignId,
     int Status,
     string? RedirectUrl,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    ApprovedTerms? Approved = null);
+
+/// <summary>
+/// The terms TBC approved for an application. TBC reveals them only after approval ("terms last"), so they are checked
+/// against the mandate at status 5, before the merchant confirms and any money moves (R20).
+/// </summary>
+public sealed record ApprovedTerms(int TermMonths, decimal? Monthly, decimal? Total);
 
 public enum ObservationSource { Poll, SignedCallback, ToolCall }
 

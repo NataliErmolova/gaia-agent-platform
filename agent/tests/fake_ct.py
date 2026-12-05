@@ -18,7 +18,7 @@ STAGE_TOOLS = {
     "searched": ["search_offers", "quote_installment", "choose_offer"],
     "chosen": ["search_offers", "quote_installment", "choose_offer", "ask_user", "create_payment", "create_installment"],
     "awaiting_user_approval": [],
-    "ready_to_pay": ["quote_installment", "create_payment", "create_installment"],
+    "ready_to_pay": ["search_offers", "quote_installment", "ask_user", "create_payment", "create_installment"],
     "awaiting_bank": ["send_signing_link"],
     "completed": [],
 }
@@ -41,7 +41,7 @@ class FakeControlTower:
         self.stage = "started"
         self.shortlist = [
             offer("kvali:K-70", "Kvali K-70 ANC", "Kvali Electronics", 224.0, 2),
-            offer("gadget:H-200", "Sony WH-CH720N", "Gadget Corner", 249.0, 1),
+            offer("gadget:H-200", "Mtatsminda M720 ANC", "Gadget Corner", 249.0, 1),
             offer("mega:X-1", "MegaSound X1", "MegaShop", 289.0, 3, planted=True),
         ]
         self.mandate = {"id": "man_1", "required_features": ["noise cancelling"], "max_total": 300, "currency": "GEL",
@@ -56,6 +56,8 @@ class FakeControlTower:
         self.card_result = card_result
         self.calls: list[tuple[str, dict[str, Any]]] = []
         self.messages: list[str] = []
+        self.declined = False          # TBC declined a card charge (R21: no blind retry)
+        self.switch_to: str | None = None
 
     # --- envelope ---
     def next(self) -> list[str]:
@@ -91,6 +93,10 @@ class FakeControlTower:
         if tool not in self.next():
             return [self.v("R01", f"{tool} not allowed now", ", ".join(self.next()))]
         out = []
+        if tool in ("create_payment", "create_installment") and self.declined:
+            want = "card" if tool == "create_payment" else "installment"
+            if not (self.approval and self.approval["approved"] and self.switch_to in (want, None if want == "card" else "-")):
+                out.append(self.v("R21", "no blind retry after a decline", "ask the user first"))
         by_total = sorted(self.shortlist, key=lambda o: o["total"])
         if tool == "choose_offer":
             o = next((x for x in self.shortlist if x["offer_id"] == a.get("offer_id")), None)
@@ -143,6 +149,7 @@ class FakeControlTower:
             self.stage = "chosen"
         elif tool == "ask_user":
             self.stage = "awaiting_user_approval"
+            self.switch_to = args.get("switch_to")
             self.messages.append(self.render(args["question"]))
             result = {"text": self.messages[-1]}
         elif tool == "send_message":
@@ -157,6 +164,8 @@ class FakeControlTower:
             self.verified = self.card_result == "approved"
             if self.verified:
                 self.stage = "completed"
+            elif self.card_result == "declined":
+                self.declined, self.approval, self.stage = True, None, "ready_to_pay"
             result = self.payment
         elif tool == "create_installment":
             self.application = {"session_id": "ses_1", "status": 0}

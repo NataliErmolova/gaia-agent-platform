@@ -9,7 +9,12 @@ public interface IPaymentGateway
     /// <summary>Charges a saved card with no customer present (agent-initiated, under a mandate).</summary>
     Task<GatewayPayment> ChargeSavedCardAsync(ChargeRequest request, CancellationToken ct);
     Task<GatewayPayment> GetStatusAsync(string orderId, CancellationToken ct);
+    /// <summary>Gives money back for a paid order (full or partial). <paramref name="refundId"/> makes retries safe.</summary>
+    Task<GatewayRefund> RefundAsync(string orderId, decimal amount, string currency, string refundId, CancellationToken ct);
 }
+
+/// <summary>A refund as the gateway reports it. <see cref="Simulated"/> is true when no real money system was involved.</summary>
+public sealed record GatewayRefund(string RefundId, string OrderId, decimal Amount, PaymentStatus Status, bool Simulated, string? Detail);
 
 public sealed record ChargeRequest(string OrderId, string MerchantId, decimal Amount, string Currency, string Description, string CardToken, string IdempotencyKey);
 
@@ -24,11 +29,17 @@ public interface IInstallmentGateway
     Task<int> GetStatusAsync(string sessionId, string merchantKey, CancellationToken ct);
     Task ConfirmAsync(string sessionId, string merchantKey, CancellationToken ct);
     Task CancelAsync(string sessionId, string merchantKey, CancellationToken ct);
+    /// <summary>The terms TBC approved (term, monthly, total), or null when the bank does not report them.</summary>
+    Task<ApprovedTerms?> GetApprovedTermsAsync(string sessionId, string merchantKey, CancellationToken ct);
 }
 
 public sealed record InstallmentLine(string Name, decimal Price, int Quantity);
 
-public sealed record InstallmentRequest(string OrderId, string MerchantKey, int CampaignId, decimal PriceTotal, IReadOnlyList<InstallmentLine> Products);
+/// <summary>
+/// An application request. <see cref="IntendedTermMonths"/> is NOT sent to TBC (the customer picks the term in TBC's
+/// window); the simulator uses it as the term it "approves" unless a demo plan says otherwise.
+/// </summary>
+public sealed record InstallmentRequest(string OrderId, string MerchantKey, int CampaignId, decimal PriceTotal, IReadOnlyList<InstallmentLine> Products, int? IntendedTermMonths = null);
 
 public sealed record GatewayApplication(string SessionId, string? RedirectUrl);
 

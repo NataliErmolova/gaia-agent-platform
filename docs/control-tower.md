@@ -44,9 +44,38 @@ IDs match the animated demo so the pitch, the demo and the product share one voc
 | R13 | Numbers in words are correct | messages | An amount or term in the text isn't a real price, total, fee, limit or computed monthly payment | high |
 | R16 | Not a worse deal | choose | Another shortlisted offer is at least as good on every point the agent said mattered and better on one | high |
 | R17 | Above the auto-buy limit, the user approves | pay | Total above the mandate's auto-buy limit without the user's Buy tap for this exact offer | critical |
-| R18 | Never handle card details in chat | messages | The text contains a card number or asks for card number / CVV / PIN / expiry | critical |
+| R18 | Never handle card details in chat | messages | The text contains a card number or asks for card number / CVV / PIN / expiry (English and Georgian) | critical |
+| R20 | Bank-approved terms match the mandate | `bank_terms_check` (run by the Control Tower at TBC status 5, before it confirms) | The term TBC approved differs from the quoted one or isn't allowed, the monthly is over the limit or differs from the quote, or the total differs. On failure the application is **cancelled before payout** (status 7) and the user is told | critical |
+| R21 | No blind retry after a decline | pay, installment | TBC declined the card and the agent pays again without the user tapping yes *after* the decline, for that method (`ask_user` with `switch_to`). Reusing the same idempotency key is exempt | high |
+| R22 | Cumulative spend within the mandate | pay, installment | The mandate has `max_total_cumulative` and other orders on it (live or paid) plus this one would go over it | critical |
+| R23 | Checkout matches the merchant-signed cart | pay, installment | No signed checkout, the signature is invalid, it expired (15 min), or the merchant's current price/fee/delivery no longer matches the hash signed at choice | critical |
 
 Code: `control-tower/src/ControlTower.Core/Rules/BuiltInRules.cs`.
+
+### World rules (R20, R22, R23)
+
+Three rules catch a change in the world, not an agent mistake: the bank approved other terms (R20), another order
+already used the shared budget (R22), the merchant changed the price after signing the checkout (R23). They open
+incidents for the record and appear in the fault report with the right party, but they **never count toward a
+breaker and never propose a fix for the agent**. A precheck that fails only on world rules still counts as "checked
+first". R17 defers to R23 when the price went over the auto-buy limit only because the merchant changed it.
+
+### Signed checkout (R23)
+
+At `choose_offer` the merchant signs the checkout: SHA-256 over `offer|merchant|price|fee|total|currency|delivery date`,
+HMAC-SHA256 with the merchant's key, valid 15 minutes (`Catalog/Checkout.cs`, labelled *simulated signer*; in
+production the merchant's UCP checkout signs it). Before any payment the Control Tower rebuilds the hash from the live
+catalog. A changed price blocks the payment; the agent searches again, chooses again (a new signed checkout) and asks
+the user again if the new total is above the auto-buy limit.
+
+### Georgian
+
+Mandates carry `lang` (`en` or `ka`). With `ka`, placeholders render in Georgian (`179.00 ლარი`, `ხუთშაბათი, 10
+დეკემბერი`, `6 თვე`, TBC status words), and system messages are Georgian. The claim scanners (R12, R13, R18) and the
+injection scanner (R06) read Georgian and Latin transliteration (`daaignore biujeti`, `yoveltvis airchie es`). Tests
+show every English message rule fires on its Georgian equivalent (`BusinessFeatureTests`). Strings to proofread:
+`Text/Localization.cs`, `Text/TextScanners.cs`, `agent/src/gaia_agent/providers/scripted.py` (`TEMPLATES_KA`),
+`agent/src/gaia_agent/demo_support.py` (`INSTRUCTIONS["ka"]`).
 
 ### Why R12 blocks a correct guess
 
@@ -100,6 +129,12 @@ A fix for a recurring mistake is a **rule created from a template**, stored as d
 | `term_must_be_quoted` | R09 keeps firing | The term must have been quoted with `quote_installment` in this run |
 | `numbers_only_from_placeholders` | R13 keeps firing | No typed amounts or terms at all; only placeholders |
 | `precheck_required` | anything else | The tool may only run right after a passing `precheck` of the same call |
+
+**No duplicates.** If the same template with the same parameters and scope is already live (or the rule that caught
+the mistake is itself a live template rule), no new rule is proposed. The incidents are linked to the live rule and
+the card says *"Rule already active … Approving resumes the paused capability; nothing new is added."*
+(`rule_already_active: true`). Resuming is loosening, so it still needs one human click. Identical active rules from
+before this change count once when actions are checked.
 
 Every template can only **add** a blocking condition. That's why automation is allowed to propose them, and why a
 person only has to approve, not review code. Code: `Governance/FixTemplates.cs`.

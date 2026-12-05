@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json.Nodes;
+using ControlTower.Core.Domain;
 using ControlTower.Core.Gateways;
 
 namespace ControlTower.Tbc;
@@ -73,6 +74,26 @@ public sealed class TbcInstallmentsClient(HttpClient http, TbcInstallmentsOption
         using var req = await AuthorizedAsync(HttpMethod.Get, $"{Base}/applications/{sessionId}/status", new JsonObject { ["merchantKey"] = merchantKey }, ct);
         var body = await SendAsync(req, ct);
         return ReadStatus(body) ?? throw new GatewayException("TBC status response without a status code");
+    }
+
+    /// <summary>
+    /// Approved term / monthly / total, if TBC's status response carries them. The public docs don't name these fields, so
+    /// they are read defensively; when none is present this returns null and the Control Tower records "terms not
+    /// reported" (it still checks the total it sent).
+    /// </summary>
+    public async Task<ApprovedTerms?> GetApprovedTermsAsync(string sessionId, string merchantKey, CancellationToken ct)
+    {
+        using var req = await AuthorizedAsync(HttpMethod.Get, $"{Base}/applications/{sessionId}/status", new JsonObject { ["merchantKey"] = merchantKey }, ct);
+        var body = await SendAsync(req, ct) as JsonObject;
+        static decimal? D(JsonObject? o, params string[] keys)
+        {
+            foreach (var k in keys)
+                if (o?[k] is JsonValue v && decimal.TryParse(v.ToString(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var d)) return d;
+            return null;
+        }
+        var term = D(body, "term", "termMonths", "duration", "loanTerm", "approvedTerm");
+        if (term is null) return null;
+        return new ApprovedTerms((int)term.Value, D(body, "monthlyPayment", "monthly", "monthlyAmount"), D(body, "loanAmount", "priceTotal", "amount"));
     }
 
     public async Task ConfirmAsync(string sessionId, string merchantKey, CancellationToken ct)

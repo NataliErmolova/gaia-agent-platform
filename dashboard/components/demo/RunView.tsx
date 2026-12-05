@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
@@ -11,10 +10,11 @@ import {
   type ChatThreadMessage,
 } from '@/components/system';
 import {
-  faBan, faCheck, faMessage, faPause, faRobot, faShieldHalved, faTag, faHeadphones, faLock, faFileLines, faUserShield,
+  faBan, faCheck, faMessage, faPause, faRobot, faShieldHalved, faTag, faHeadphones, faLock, faFileLines,
 } from '@/components/system/icons';
 import type { ActionRecord, Breaker, Incident, Offer, RunFull, RunnerRun } from '@/lib/api';
 import { MandateBuild } from './MandateBuild';
+import { ApprovalCard } from './ApprovalCard';
 import {
   actionWords, agentClaim, capabilityName, ruleName, day, INCIDENT, isPrecheck, messageText, money, realFact, shopName, stage, time,
 } from '@/lib/words';
@@ -345,27 +345,16 @@ function TowerColumn({ data, breakers, runner, busy, onApproveFix, onResume }: T
   const pauses: { merchant_id: string; capability: string; fix_id?: string | null; rule_name?: string }[] = (breakers ?? []).filter(b => b.paused)
     .map(b => ({ ...b, rule_name: runFix && runFix.fix_id === b.fix_id ? runFix.rule_name : undefined }));
   if (runFix && isPaused(data, runner) && !pauses.some(p => p.fix_id === runFix.fix_id)) pauses.unshift({ ...runFix });
+  const byAction = new Map((data?.actions ?? []).map(a => [a.id, a]));
+  // This run's catches that a pause card already explains: shown once, folded inside that card.
+  const behind = (p: { merchant_id: string; capability: string }) => catches(data).filter(i =>
+    i.capability === p.capability && (p.merchant_id === '*' || i.merchant_id === p.merchant_id)
+    && (i.status === 'contained' || i.status === 'awaiting_approval'));
+  const folded = new Set(pauses.flatMap(p => behind(p).map(i => i.id)));
   const pauseCards = pauses.map(p => (
     <FeedItem key={`pause:${p.merchant_id}|${p.capability}`} id={`pause:${p.merchant_id}|${p.capability}`}>
-      <PanelCard size="sm" tone="warning" title="Needs approval" icon={fa(faUserShield)} actions={<Badge size="sm">{shopName(p.merchant_id)}</Badge>}>
-        <StepTrail aria-label="Where it stands" steps={[{ label: 'Same mistake twice', state: 'done' }, { label: `${capabilityName(p.capability)} paused`, state: 'done' }, { label: 'Your approval', state: 'active', tone: 'warning' }]} />
-        {p.rule_name && (
-          <div className="flex min-w-0 items-center gap-2 rounded-2xl bg-[var(--sys-surface-sunken)] px-3 py-2">
-            <Badge tone="info" size="xs" className="shrink-0">New rule</Badge>
-            <span className="ds-text-p-sm min-w-0 truncate">{ruleName(p.rule_name)}</span>
-          </div>
-        )}
-        <div className="flex flex-wrap items-center gap-2">
-          {p.fix_id && onApproveFix ? (
-            <span data-demo="approve-fix">
-              <Button intent="filledPrimary" size="sm" shape="pill" iconLeft={fa(faUserShield)} loading={busy} onClick={() => onApproveFix(p.fix_id!)} ai={{ label: 'Approve the fix as operator', effect: 'commit' }}>Approve</Button>
-            </span>
-          ) : onResume ? (
-            <Button intent="filledPrimary" size="sm" shape="pill" loading={busy} onClick={() => onResume(p.merchant_id, p.capability)} ai={{ label: 'Resume as operator', effect: 'commit' }}>Resume</Button>
-          ) : null}
-          <Link href="/approvals"><Button intent="white" size="sm" shape="pill" ai={{ label: 'Open approvals', effect: 'view' }}>Details</Button></Link>
-        </div>
-      </PanelCard>
+      <ApprovalCard merchantId={p.merchant_id} capability={p.capability} fixId={p.fix_id} folded={behind(p)} actions={byAction}
+        busy={busy} onApproveFix={onApproveFix} onResume={onResume} />
     </FeedItem>
   ));
   if (!data) {
@@ -381,7 +370,6 @@ function TowerColumn({ data, breakers, runner, busy, onApproveFix, onResume }: T
   const stopped = data.actions.filter(a => !a.allowed && !isPause(a)).length;
   // Count stopped actions that the agent fixed itself (one action can break two rules).
   const selfFixed = new Set(list.filter(i => i.status === 'self_corrected').map(i => i.action_id)).size;
-  const byAction = new Map(data.actions.map(a => [a.id, a]));
   return (
     <Stack gap={2}>
       <Feed>{pauseCards}</Feed>
@@ -394,7 +382,7 @@ function TowerColumn({ data, breakers, runner, busy, onApproveFix, onResume }: T
         <StateBlock kind="empty" frame="surface" icon={fa(faCheck)} title="Nothing caught" description="Every action matched the real data" />
       ) : (
         <Feed>
-          {list.slice().sort((a, b) => a.created_at.localeCompare(b.created_at)).map(i => (
+          {list.filter(i => !folded.has(i.id)).sort((a, b) => a.created_at.localeCompare(b.created_at)).map(i => (
             <FeedItem key={i.id} id={i.id}>
               <div className="relative" data-incident={i.id}>
                 <IncidentCard incident={i} action={i.action_id ? byAction.get(i.action_id) : undefined} />

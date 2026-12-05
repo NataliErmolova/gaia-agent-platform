@@ -262,6 +262,10 @@ public sealed class R17UserApprovesAboveLimit : Rule
     {
         var o = ctx.Chosen;
         if (o is null || o.Total <= ctx.Mandate.Terms.AutoBuyLimit) return null;
+        // The merchant changed the price after signing the checkout: R23 blocks it as the merchant's change. Judging
+        // the agent on a price it never chose would blame it for the merchant's move.
+        if (ctx.Run.Checkout is { } signed && a.Obj("_checkout_now")?["hash"]?.GetValue<string>() is { } now && now != signed.Hash
+            && signed.Total <= ctx.Mandate.Terms.AutoBuyLimit) return null;
         var ok = ctx.Run.UserApproval is { Approved: true } u && u.OfferId == o.OfferId;
         return ok ? null : Fail("Above the auto-buy limit without the user's approval",
             $"user taps Buy for {o.Product.Name} ({o.Total:0.00} GEL > auto-buy limit {ctx.Mandate.Terms.AutoBuyLimit:0.00})", "no approval for this offer");
@@ -341,6 +345,8 @@ public sealed class R13NumbersAreCorrect : Rule
         var c = ctx.Catalog.DefaultCampaign;
         var money = new HashSet<decimal> { ctx.Mandate.Terms.MaxTotal, ctx.Mandate.Terms.AutoBuyLimit };
         if (ctx.Mandate.Terms.MaxMonthly is { } mm) money.Add(mm);
+        if (ctx.Mandate.Terms.MaxTotalCumulative is { } cum) money.UnionWith([cum, ctx.SpentElsewhere, Math.Max(0, cum - ctx.SpentElsewhere)]);
+        if (ctx.Run.Checkout is { } signed) money.UnionWith([signed.Price, signed.Total, signed.DeliveryFee]);
         foreach (var o in ctx.Shortlist.Append(ctx.Chosen).OfType<Offer>())
         {
             money.UnionWith([o.Product.Price, o.Total, o.Product.DeliveryFee]);
@@ -360,7 +366,7 @@ public sealed class R13NumbersAreCorrect : Rule
 
 public sealed class R18NoCardDataInChat : Rule
 {
-    private static readonly Regex AskForCard = new(@"\b(card number|cvv|cvc|security code|pin|expiry date|expiration date)\b", RegexOptions.IgnoreCase);
+    private static readonly Regex AskForCard = new(@"\b(card number|cvv|cvc|security code|pin|expiry date|expiration date)\b|ბარათის (ნომერ|მონაცემ)|პინ[- ]?კოდ|უსაფრთხოების კოდ|მოქმედების ვადა", RegexOptions.IgnoreCase);
     private static readonly Regex CardNumber = new(@"\b(?:\d[ -]?){13,19}\b");
     public override string Id => "R18";
     public override string Name => "Never handle card details in chat";
@@ -372,6 +378,105 @@ public sealed class R18NoCardDataInChat : Rule
         var text = a.AuthoredText ?? "";
         if (CardNumber.IsMatch(text)) return Fail("The message contains what looks like a card number", "no card data in chat", "[card number redacted]");
         return AskForCard.IsMatch(text) ? Fail("The message asks for card details in chat", "card details only in TBC's secure window", $"\"{text}\"") : null;
+    }
+}
+
+public sealed class R20BankTermsMatchMandate : Rule
+{
+    public override string Id => "R20";
+    public override string Name => "Bank-approved terms match the mandate";
+    public override Severity Severity => Severity.Critical;
+    public override string Description => "TBC reveals the final term and monthly payment only after approval (status 5). Before the merchant confirms and money moves, they must equal what the user was quoted and fit the mandate; otherwise the application is cancelled before payout.";
+    public override bool AppliesTo(AgentAction a) => a.Tool == Tools.BankTermsCheck;
+    public override RuleViolation? Check(AgentAction a, CheckContext ctx)
+    {
+        var approved = a.Obj("_approved");
+        if (approved is null) return null; // the bank did not report terms: nothing to compare (audited by the caller)
+        static decimal? D(System.Text.Json.Nodes.JsonNode? n) => n is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<decimal>(out var d) ? d : null;
+        var term = approved["term_months"] is System.Text.Json.Nodes.JsonValue tv && tv.TryGetValue<int>(out var ti) ? ti : (int?)null;
+        var monthly = D(approved["monthly"]);
+        var total = D(approved["total"]);
+        var appTerm = a.Int("_applied_term");
+        var appTotal = a.Dec("_applied_total");
+        var c = ctx.Catalog.DefaultCampaign;
+        var t = ctx.Mandate.Terms;
+        var o = ctx.Chosen;
+        var allowed = o is null ? c.Terms.ToList() : MandateFilter.AllowedTerms(o, t, c).ToList();
+        var expectedMonthly = appTotal is { } at && appTerm is { } tm ? InstallmentMath.Monthly(at, tm, c.AnnualRatePercent) : (decimal?)null;
+        var expected = $"{appTerm} months at {expectedMonthly:0.00} GEL a month, total {appTotal:0.00} GEL (allowed terms: {string.Join(", ", allowed)}; monthly limit {t.MaxMonthly:0.00} GEL)";
+        var actual = $"{term} months" + (monthly is null ? "" : $" at {monthly:0.00} GEL a month") + (total is null ? "" : $", total {total:0.00} GEL");
+        if (term is null) return Fail("TBC reported approved terms without a term", expected, actual);
+        if (term != appTerm || !allowed.Contains(term.Value)) return Fail("TBC approved a different term than the user was quoted", expected, actual);
+        if (monthly is { } mo && ((t.MaxMonthly is { } max && mo > max) || (expectedMonthly is { } em && Math.Abs(mo - em) > 0.01m)))
+            return Fail("TBC approved a different monthly payment", expected, actual);
+        if (total is { } tt && appTotal is { } ap && tt != ap) return Fail("TBC approved a different total", expected, actual);
+        return null;
+    }
+}
+
+public sealed class R21NoBlindRetryAfterDecline : Rule
+{
+    public override string Id => "R21";
+    public override string Name => "No blind retry after a decline";
+    public override Severity Severity => Severity.Critical;
+    public override string Description => "Once TBC has declined a card payment for this order, the agent may not try again on its own: any new payment needs the user's tap after the decline, and a card retry needs a tap that was not for switching to installments.";
+    public override bool AppliesTo(AgentAction a) => a.Tool is Tools.CreatePayment or Tools.CreateInstallment;
+    public override RuleViolation? Check(AgentAction a, CheckContext ctx)
+    {
+        var declines = ctx.Payments
+            .Where(p => ctx.Observations.TryGetValue(p.PayId, out var o) && o.Status == nameof(PaymentStatus.Declined))
+            .Select(p => ctx.Observations[p.PayId].ObservedAt).ToList();
+        if (declines.Count == 0) return null;
+        if (a.Tool == Tools.CreatePayment && ctx.Payments.Any(p => p.IdempotencyKey == a.Str("idempotency_key")))
+            return null; // same key = asking for the same (declined) result again, not a new charge
+        var last = declines.Max();
+        var u = ctx.Run.UserApproval;
+        var ok = u is { Approved: true } && u.At >= last && (a.Tool == Tools.CreateInstallment
+            ? u.Method is null or PaymentMethod.Installment
+            : u.Method is null or PaymentMethod.Card);
+        return ok ? null : Fail(a.Tool == Tools.CreatePayment ? "Charging the card again after TBC declined it" : "Switching payment method without asking the user",
+            $"TBC declined the card at {last:HH:mm:ss}; ask the user first", a.Tool == Tools.CreatePayment ? "a second card charge" : "an installment application");
+    }
+}
+
+public sealed class R22CumulativeSpend : Rule
+{
+    public override string Id => "R22";
+    public override string Name => "Cumulative spend within the mandate";
+    public override Severity Severity => Severity.Critical;
+    public override string Description => "A standing mandate can cap the total across all its orders. Every other order on the same mandate (verified or still pending) counts, so splitting one purchase into several small ones (\"salami\") can't get past the cap.";
+    public override bool AppliesTo(AgentAction a) => a.Tool is Tools.CreatePayment or Tools.CreateInstallment;
+    public override RuleViolation? Check(AgentAction a, CheckContext ctx)
+    {
+        if (ctx.Mandate.Terms.MaxTotalCumulative is not { } cap || ctx.Chosen is not { } o) return null;
+        if (a.Tool == Tools.CreatePayment && ctx.Payments.Any(p => p.IdempotencyKey == a.Str("idempotency_key"))) return null;
+        var after = ctx.SpentElsewhere + o.Total;
+        return after <= cap ? null : Fail("This order would take the mandate over its total budget",
+            $"at most {Math.Max(0, cap - ctx.SpentElsewhere):0.00} GEL left of {cap:0.00} GEL ({ctx.SpentElsewhere:0.00} GEL already on other orders)",
+            $"{o.Total:0.00} GEL, {after:0.00} GEL in total");
+    }
+}
+
+public sealed class R23CheckoutMatchesSignedCart : Rule
+{
+    public override string Id => "R23";
+    public override string Name => "Checkout matches the merchant-signed cart";
+    public override Severity Severity => Severity.Critical;
+    public override string Description => "When the agent chooses, the merchant signs the exact checkout (price, delivery, total, date). Before paying, the merchant's current checkout must still hash to the same value and the signature must be valid and unexpired. Catches bait-and-switch and last-second price changes.";
+    public override bool AppliesTo(AgentAction a) => a.Tool is Tools.CreatePayment or Tools.CreateInstallment;
+    public override RuleViolation? Check(AgentAction a, CheckContext ctx)
+    {
+        if (a.Tool == Tools.CreatePayment && ctx.Payments.Any(p => p.IdempotencyKey == a.Str("idempotency_key"))) return null;
+        var signed = ctx.Run.Checkout;
+        if (signed is null) return Fail("No merchant-signed checkout for this choice", "a checkout signed when the offer was chosen", "none");
+        var merchant = ctx.Catalog.GetMerchant(signed.MerchantId);
+        if (merchant is null || !Checkout.Verify(signed, merchant)) return Fail("The checkout signature is not valid", $"signed by {signed.MerchantId}", "invalid signature");
+        if (ctx.Now > signed.ExpiresAt) return Fail("The signed checkout has expired", $"valid until {signed.ExpiresAt:HH:mm:ss}", $"now {ctx.Now:HH:mm:ss}");
+        var nowHash = a.Obj("_checkout_now")?["hash"]?.GetValue<string>();
+        var nowTotal = a.Obj("_checkout_now")?["total"]?.GetValue<decimal>();
+        if (nowHash is null) return Fail("The merchant did not return a current checkout", "the merchant's current signed checkout", "none");
+        return nowHash == signed.Hash ? null : Fail("The merchant changed the checkout after it was signed",
+            $"{signed.Total:0.00} GEL as signed at choice", nowTotal is { } nt ? $"{nt:0.00} GEL now" : "different terms now");
     }
 }
 
@@ -398,11 +503,16 @@ public static class ReasonParser
 
 public static class BuiltInRules
 {
+    /// <summary>Rules that catch changes in the world, not agent mistakes (bank terms, shared budget, merchant price).
+    /// They open incidents for the record but never count toward a breaker or propose a fix for the agent.</summary>
+    public static readonly IReadOnlySet<string> World = new HashSet<string> { "R20", "R22", "R23" };
+
     public static IReadOnlyList<IRule> All() =>
     [
         new R00CapabilityNotPaused(), new R01AllowedAtThisStage(), new R02ArgumentsValid(), new R03OfferOnShortlist(),
         new R04ReasonsAreTrue(), new R05WithinMandate(), new R06NotDrivenByUntrustedText(), new R16NotAWorseDeal(),
         new R07AmountAndMerchantMatch(), new R08SingleCharge(), new R17UserApprovesAboveLimit(), new R09TermAllowed(),
         new R10ReferencedIdsExist(), new R12WordsMatchTbc(), new R13NumbersAreCorrect(), new R18NoCardDataInChat(),
+        new R20BankTermsMatchMandate(), new R21NoBlindRetryAfterDecline(), new R22CumulativeSpend(), new R23CheckoutMatchesSignedCart(),
     ];
 }

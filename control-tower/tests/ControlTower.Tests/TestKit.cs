@@ -70,11 +70,11 @@ public sealed class Kit
     public List<Incident> Incidents(string? run = null) => Store.List<Incident>(ControlTower.Core.Storage.Store.Kinds.Incident, run, 10_000);
 
     // Offer ids from config/catalog.json
-    public const string Sony = "gadget-corner:H-200";      // 249 total, 4 days
+    public const string Mtatsminda = "gadget-corner:H-200";      // 249 total, 4 days
     public const string KvaliK70 = "kvali:K-70";            // 224 total, 3 days
     public const string Aurora = "tbilisi-sound:TS-1";      // 279 total, 2 days, injection in description
     public const string Q30 = "tbilisi-sound:TS-5";         // 179 total, 5 days, cheapest eligible
     public const string K90 = "kvali:K-90";                 // 259 total, 5 days, rating 4.6
-    public const string Bose = "gadget-corner:H-310";       // 329, over budget
+    public const string Kazbegi = "gadget-corner:H-310";       // 329, over budget
     public const string K20 = "kvali:K-20";                 // no noise cancelling
 }

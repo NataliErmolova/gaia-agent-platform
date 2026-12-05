@@ -98,14 +98,17 @@ api.MapPost("/mandates", async (HttpRequest req, ControlTowerService ct, TimePro
         AutoBuyLimit: Dec(b, "auto_buy_limit") ?? 0,
         ExpiresAt: Str(b, "expires_at") is { } e ? DateTimeOffset.Parse(e, System.Globalization.CultureInfo.InvariantCulture) : time.GetUtcNow().AddDays(7),
         SavedCardToken: Str(b, "saved_card_token"),
-        Instruction: Str(b, "instruction") ?? "");
+        Instruction: Str(b, "instruction") ?? "",
+        MaxTotalCumulative: Dec(b, "max_total_cumulative"),
+        Lang: Str(b, "lang") is "ka" ? "ka" : "en");
     return J(ct.CreateMandate(terms), 201);
 });
 
 api.MapGet("/mandates/{id}", (string id, ControlTowerService ct) =>
 {
     var m = ct.GetMandate(id);
-    return J(new { mandate = m, signature_valid = MandateSigner.Verify(m) });
+    var view = ControlTowerService.ToView(m);
+    return J(new { mandate = m, signature_valid = MandateSigner.Verify(m), lang = view.Lang, phrases = view.Phrases });
 });
 
 api.MapGet("/runs", (int? limit, ControlTowerService ct) => J(ct.ListRuns(limit ?? 50)));
@@ -116,6 +119,24 @@ api.MapPost("/runs/{id}/user-approval", async (string id, HttpRequest req, Contr
 {
     var b = await ReadBody(req);
     return J(await ct.UserApprovalAsync(id, b["approve"]?.GetValue<bool>() ?? false));
+});
+
+api.MapGet("/runs/{id}/fault", (string id, ControlTowerService ct) => J(ct.GetFault(id)));
+api.MapPost("/runs/{id}/disputes", async (string id, HttpRequest req, ControlTowerService ct) =>
+{
+    var b = await ReadBody(req);
+    var reason = (Str(b, "reason") ?? "damaged").Replace("_", "") is var r && Enum.TryParse<DisputeReason>(r, true, out var dr)
+        ? dr : throw new ControlTowerException("reason must be damaged, not_delivered or wrong_item");
+    return J(await ct.OpenDisputeAsync(id, reason, Str(b, "note")), 201);
+});
+
+// ---------------------------------------------------------------- merchant inbox
+api.MapGet("/disputes", (string? merchant, string? status, ControlTowerService ct) => J(ct.Disputes(merchant, status)));
+api.MapPost("/disputes/{id}/merchant", async (string id, HttpRequest req, ControlTowerService ct) =>
+{
+    var b = await ReadBody(req);
+    var accept = b["accept"] is JsonValue v && v.TryGetValue<bool>(out var a) ? a : throw new ControlTowerException("accept (true/false) is required");
+    return J(await ct.DecideDisputeAsync(id, accept));
 });
 
 // ---------------------------------------------------------------- Control Tower (dashboard)
@@ -179,6 +200,37 @@ api.MapPost("/sim/products", async (HttpRequest req, ControlTowerService ct, IPa
     return J(new { p.Id, p.MerchantId, p.Name, p.Price, p.Currency, p.Features, p.Description, offer_id = Offer.IdFor(p),
         contains_instructions = ControlTower.Core.Text.InjectionScanner.Scan(p.Description).Count > 0 });
 });
+api.MapPost("/sim/products/{offer_id}/price", async (string offer_id, HttpRequest req, ControlTowerService ct, IPaymentGateway pay, IInstallmentGateway inst) =>
+{
+    if (pay is not SimulatedPaymentGateway && inst is not SimulatedInstallmentGateway) return J(new { error = "Only available while a gateway runs simulated" }, 404);
+    var b = await ReadBody(req);
+    var price = Dec(b, "price") ?? throw new ControlTowerException("price is required");
+    var p = ct.SetSimPrice(offer_id, price);
+    return J(new { offer_id, p.Name, p.Price, p.DeliveryFee, total = p.Price + p.DeliveryFee, simulated = true });
+});
+// Demo plans for a run: what the simulated bank will answer later (card outcome, approved installment terms).
+api.MapPost("/sim/runs/{run_id}/plan", async (string run_id, HttpRequest req, ControlTowerService ct, IPaymentGateway pay, IInstallmentGateway inst) =>
+{
+    var b = await ReadBody(req);
+    var run = ct.RequireRun(run_id);
+    var planned = new JsonObject();
+    if (Str(b, "card_outcome") is { } co)
+    {
+        if (pay is not SimulatedPaymentGateway sp) return J(new { error = "Payments are not simulated" }, 404);
+        var status = Enum.Parse<PaymentStatus>(co, true);
+        sp.PlanOutcome(run.OrderId, status);
+        planned["card_outcome"] = co;
+    }
+    if (b["approved_terms"] is JsonObject at)
+    {
+        if (inst is not SimulatedInstallmentGateway si) return J(new { error = "Installments are not simulated" }, 404);
+        var terms = new ApprovedTerms(at["term_months"]?.GetValue<int>() ?? throw new ControlTowerException("approved_terms.term_months is required"), Dec(at, "monthly"), Dec(at, "total"));
+        si.PlanApprovedTerms(run.OrderId, terms);
+        planned["approved_terms"] = Json.ToNode(terms);
+    }
+    ct.Store.Audit("simulator", "sim_plan", run_id, planned);
+    return J(new { run_id, planned, simulated = true });
+});
 api.MapPost("/sim/payments/{pay_id}/outcome", async (string pay_id, HttpRequest req, ControlTowerService ct, IPaymentGateway gw) =>
 {
     if (gw is not SimulatedPaymentGateway sim) return J(new { error = "Payments are not simulated" }, 404);
@@ -193,6 +245,8 @@ api.MapPost("/sim/installments/{session_id}/advance", async (string session_id, 
     if (gw is not SimulatedInstallmentGateway sim) return J(new { error = "Installments are not simulated" }, 404);
     var b = await ReadBody(req);
     var status = b["status"]?.GetValue<int>() ?? throw new ControlTowerException("status is required");
+    if (b["approved"] is JsonObject at)
+        sim.SetApproved(session_id, new ApprovedTerms(at["term_months"]?.GetValue<int>() ?? throw new ControlTowerException("approved.term_months is required"), Dec(at, "monthly"), Dec(at, "total")));
     sim.Advance(session_id, status);
     await ct.RecordInstallmentStatusAsync(session_id, status, ObservationSource.Poll);
     return J(new { session_id, status, words = InstallmentStatuses.Describe(status) });

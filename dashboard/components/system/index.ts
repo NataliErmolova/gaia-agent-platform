@@ -1,5 +1,3 @@
-// The one import path for the unified UI library: `import { Button } from '@/components/system'`.
-// Preview of everything here: /dev/system (dev only).
 export { Button } from './Button/Button';
 export type { ButtonProps, ButtonIntent, ButtonSize, ButtonShape, Minimize, ButtonTone, ButtonIconSize } from './Button/Button';
 export { Badge } from './Badge/Badge';
@@ -54,24 +52,18 @@ export { StatusPill, AiBadge, Spark, FactChip, StatCard, Table, Th, Td, Tr, Cell
 export type { Status } from './Display/Display';
 export { SearchField, Slider } from './Input/SearchField';
 export type { SearchFieldProps, SliderProps } from './Input/SearchField';
-// The app panel that unfolds out of the control that opened it (products, data connect, handbook,
-// team): layers Unfold, unchanged, plus hug / fill sizing and an optional scroll.
 export { AppPanel } from './AppPanel/AppPanel';
 export type { AppPanelProps, AppPanelWidth } from './AppPanel/AppPanel';
 export { APP_PANEL_WIDTH } from './AppPanel/AppPanel';
-// Motion: one set of presets every component uses (built on the layers springs).
 export { Presence, Collapse, Swap, motionPreset, useMotionPreset, SPRING, DURATION, EASE_OUT, SlideSwap, AutoWidth, useDirection, slideVariants, SLIDE_PX } from './motion';
 export type { MotionPreset, MotionSide, PresenceProps, MotionDirection } from './motion';
 export { Stagger, STAGGER, STAGGER_UNFOLD } from './motion';
 export { MANDATE_BUILD, MANDATE_BUILD_TOTAL_MS, ATTENTION_PULSE, SIDE_NAV, WAITING_PULSE, DEMO_POINTER, CHAPTER_SWAP, PRESENTATION } from './motion';
 export type { StaggerProps } from './motion';
-// A panel opened inside an app lays over it while the app steps back (App Store, Contact Center).
 export { Layover, LayerPanel, LAYOVER } from './Layover/Layover';
 export type { LayoverProps, LayoverDepth, LayerSpec, LayerPanelProps } from './Layover/Layover';
-// One item of a list opened in place: its card glides up, its details slide down from under it.
 export { Spotlight } from './Spotlight/Spotlight';
 export type { SpotlightProps } from './Spotlight/Spotlight';
-// The app window (WidgeraModal with a typed API): what every app opens in.
 export { AppWindowBody } from './AppWindow/AppWindowBody';
 export type { AppWindowBodyProps } from './AppWindow/AppWindowBody';
 export { AppWindowSplit } from './AppWindow/AppWindowSplit';
@@ -84,27 +76,19 @@ export { AppBottomBar, placeIslands, DEFAULT_PLACEMENT, APP_BOTTOM_BAR_HEIGHT } 
 export type { PlacedIsland, IslandKind, DesktopSpot, PhoneSpot, AppLayout } from './AppToolbar/placement';
 export { useIsPhone, useScreenLayout, useAppLayout, PHONE_MAX_WIDTH, AppLayoutContext } from './responsive';
 export type { ScreenLayout } from './responsive';
-// The changing row of islands in an app's header: arrivals grow in, leavers fade, keepers slide.
 export { HeaderGroup } from './Header/Header';
 export type { HeaderGroupProps } from './Header/Header';
-// Values, filters and choices (ui-v2 Chip, TagChip), and the tray clusters of them sit in.
 export { Chip, ChipTray } from './Chip/Chip';
 export type { ChipProps, ChipTone, ChipSize } from './Chip/Chip';
-// Click to copy, with the "Copied" hint (ui-v2 Copyable, unchanged: it already seals secrets for Aiva).
 export { Copyable, copyToClipboard } from '@/components/ui-v2/Copyable/Copyable';
-// Controls by permission level: hidden or disabled-with-a-reason for people without access.
-// The website's table: glass header pill with chip column names, each record its own white card.
 export { RowTable, RowTableHeader, RowTableHeaderCell, RowTableBody, RowTableRow, RowTableCell, RowTablePill } from './RowTable/RowTable';
 export type { RowTableProps, RowTableHeaderCellProps, RowTableBodyProps, RowTableRowProps, SortDirection } from './RowTable/RowTable';
-// Menus: ActionMenu (the full one: sections, drill-down, search, checkable) and MenuPanel (a list drawn in place).
 export { ActionMenu } from './Menu/ActionMenu';
 export type { ActionMenuItem, ActionMenuSection, ActionMenuProps } from './Menu/ActionMenu';
 export { FloatingLayer } from './Menu/FloatingLayer';
 export { MenuPanel } from './Menu/MenuPanel';
 export type { MenuPanelItem, MenuPanelProps } from './Menu/MenuPanel';
-// Layered skeletons and the skeleton-to-content swap.
 export { SkeletonPills, SkeletonFields, SkeletonSection, SkeletonPanel, Loadable } from './Feedback/Skeletons';
-// From the Customer Center rebuild: drag-to-reorder lists, in-place editing, sparklines, preview strips.
 export { SortableList, SortableItem, SortableHandle } from './Sortable/Sortable';
 export type { SortableActivator, SortableListProps, SortableItemProps, SortableHandleProps } from './Sortable/Sortable';
 export { useDraggable, useDropTarget, useReorder, useDragState, dragItemProps, dropTargetProps } from './DragDrop/DragDrop';
@@ -119,14 +103,10 @@ export type { BarChartProps, BarListProps, BarListItem, BarPoint, ChartSeries } 
 export type { SparklineProps, SparklineTone } from './Sparkline/Sparkline';
 export { PreviewStrip, PREVIEW_TILE_SIZE, PREVIEW_TILE_GAP } from './PreviewStrip/PreviewStrip';
 export type { PreviewStripProps } from './PreviewStrip/PreviewStrip';
-// Dates: Calendar (single or range), DatePicker field, DateRangePicker with presets and times, period selects.
 export { Calendar, DatePicker, DateRangePicker, DatePeriodSelects, PeriodSelect, DEFAULT_DATE_RANGE_PRESETS } from './DatePicker/DatePicker';
 export type { CalendarProps, CalendarRange, CalendarLook, DatePickerProps, DateRangePickerProps, DateRangeValue, DateRangePreset, DatePeriodSelectsProps, PeriodSelectProps } from './DatePicker/DatePicker';
-// The app header's team: faces on a header island, the team panel unfolding from it.
-// A card in a list that opens into its panel in place: the card rises, the panel slides down from behind it.
 export { CardDrawer } from './CardDrawer/CardDrawer';
 export type { CardDrawerProps } from './CardDrawer/CardDrawer';
-// How every panel with scrolling content scrolls: the container is the box, the scroll runs edge to edge inside it (vertical or horizontal).
 export { ScrollContainer } from './ScrollContainer/ScrollContainer';
 export type { ScrollContainerProps, ScrollDirection, ScrollSpace } from './ScrollContainer/ScrollContainer';
 export { Panel, Confirm } from './Panel/Panel';
@@ -167,7 +147,6 @@ export { MorphHandoff, useRecordMorph, useTakeMorph } from './Expand/MorphHandof
 export type { MorphSnapshot } from './Expand/MorphHandoff';
 export { AnchoredReveal } from './Expand/AnchoredReveal';
 export type { AnchoredRevealProps } from './Expand/AnchoredReveal';
-
 export { Help } from './Help/Help';
 export { CardHeads, CardTitle, headBand, useCardHeads } from './CardHeads/CardHeads';
 export type { CardHeadStyle } from './CardHeads/CardHeads';
@@ -175,44 +154,36 @@ export type { HelpProps } from './Help/Help';
 export { Branch, TreeGuides } from './Branch/Branch';
 export type { TreeGuidesProps } from './Branch/Branch';
 export type { BranchProps } from './Branch/Branch';
-
-// ── Foundations (2026-11-26): surface context, layout primitives, scroll owner + chrome clearance ──
 export { SurfaceContext, SurfaceProvider, SurfaceScope, useSurface, nextLevel, invertedAttr, SURFACE_FILL, SURFACE_CLASS, LEVEL_ROLE } from './foundations/surface';
 export type { SurfaceLevel, SurfaceValue, SurfaceScopeProps, SurfaceRole } from './foundations/surface';
 export { Stack, Inline, Grid, Box, SPACE_PX } from './foundations/layout';
 export type { Space, Align, Justify, StackProps, InlineProps, GridProps, BoxProps } from './foundations/layout';
 export { ScrollOwnerContext, ScrollOwner, useScrollOwner, chromeVars, CHROME_TOP, CHROME_BOTTOM } from './foundations/scroll';
-// ── Vocabulary + contracts ──
 export { toTone, deprecated, TONE_ALIASES } from './vocabulary';
 export type { Tone, Size, Width } from './vocabulary';
 export { defineContract } from './contract';
 export type { ComponentContract, Category, Placement } from './contract';
-// ── One layer stack (2026-11-26): z scale, Escape/outside/focus/scroll for every overlay ──
 export { useLayer, LayerScope, LayerStackProvider, useLayerStackIds, LayerStackStore } from './Layers/LayerStack';
 export type { LayerOptions, LayerHandle, LayerKind, DismissReason } from './Layers/LayerStack';
 export { Z, layerZ } from './Layers/z';
 export { LayerMirror, useLayerMirror } from './Layers/LayerMirror';
 export { usePublishChrome, chromeTop, chromeBottom, chromeRootOf, CHROME_VAR } from './Layers/chrome';
 export { AutoHeight, MOTION, DIM, EASE_IN } from './motion';
-// ── Action island (2026-11-26): floating action/Save-Discard island and its panel-edge slot ──
 export { ActionIsland, IslandLabel, SaveDiscard, useIslandSlot, IslandPortal } from './ActionIsland/ActionIsland';
 export type { ActionIslandProps, ActionIslandVariant, SaveDiscardProps } from './ActionIsland/ActionIsland';
 export type { IslandProps, IslandSize, IslandPad, IslandSpace, TitleDiscProps } from './Layer/Layer';
 export type { ToolbarIconButtonProps, ToolbarButtonProps } from './AppToolbar/AppToolbar';
-// ── Text (2026-11-26) and the single chip group ──
 export { Text, Heading, textClass } from './Text/Text';
 export type { TextProps, HeadingProps, TextSize, HeadingSize, TextWeight, TextTone } from './Text/Text';
 export { ChoiceChips } from './Chip/ChoiceChips';
 export type { ChoiceChipsProps, ChoiceChipOption } from './Chip/ChoiceChips';
 export type { ChipVariant } from './Chip/Chip';
-// ── Rows and panels promoted from candidates (2026-11-26) ──
 export { Row, RowButton, AddNewRow, IconDisc, KeyValue, GroupLabel, FieldListContext } from './Rows/Rows';
 export type { RowProps, RowButtonProps, RowContentProps, AddNewRowProps, IconDiscProps, KeyValueProps, GroupLabelProps, FieldListVariant, FieldListContextValue } from './Rows/Rows';
 export { GroupTray } from './Layout/GroupTray';
 export type { GroupTrayProps } from './Layout/GroupTray';
 export { FoldingCard } from './Layout/Layout';
 export type { FoldingCardProps } from './Layout/Layout';
-// ── Labels, states, progress, data (2026-11-26) ──
 export { HeroIcons } from './Hero/HeroIcons';
 export type { HeroIconsProps, HeroIconsItem } from './Hero/HeroIcons';
 export { Note } from './Feedback/Note';

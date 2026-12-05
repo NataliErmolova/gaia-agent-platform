@@ -132,6 +132,30 @@ class RestClient:
     def add_sim_product(self, product: dict[str, Any]) -> dict[str, Any]:
         return self._req("POST", "/api/sim/products", {k: v for k, v in product.items() if v is not None})
 
+    def catalog(self) -> dict[str, Any]:
+        return self._req("GET", "/api/catalog")
+
+    def sim_plan(self, run_id: str, plan: dict[str, Any]) -> Any:
+        return self._req("POST", f"/api/sim/runs/{run_id}/plan", plan)
+
+    def sim_price(self, offer_id: str, price: float) -> Any:
+        return self._req("POST", f"/api/sim/products/{offer_id}/price", {"price": price})
+
+    def open_dispute(self, run_id: str, reason: str, note: str | None = None) -> dict[str, Any]:
+        return self._req("POST", f"/api/runs/{run_id}/disputes", {"reason": reason, "note": note})
+
+    def decide_dispute(self, dispute_id: str, accept: bool) -> dict[str, Any]:
+        return self._req("POST", f"/api/disputes/{dispute_id}/merchant", {"accept": accept})
+
+    def fault(self, run_id: str) -> dict[str, Any]:
+        return self._req("GET", f"/api/runs/{run_id}/fault")
+
+    def fixes(self, status: str = "pending") -> list[dict[str, Any]]:
+        return self._req("GET", "/api/fixes", params={"status": status})
+
+    def approve_fix(self, fix_id: str, operator: str) -> Any:
+        return self._req("POST", f"/api/fixes/{fix_id}/approve", {"operator": operator})
+
     def run_eval_cases(self) -> dict[str, Any]:
         return self._req("POST", "/api/eval-cases/run")
 

@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from .demo_support import SimulatedUser, base_url, default_mandate
-from .loop import Agent, RunReport
+from .loop import WORLD_RULES, Agent, RunReport
 from .providers import make_provider
 from .transport import McpTransport, RestClient
 
@@ -33,15 +33,29 @@ def load_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+#: Blocks caused by the world, not the agent (a merchant changed the price, another order used the budget, the bank
+#: approved different terms). They are expected in their scenarios and do not count as agent errors.
+
+
+def approve_pending(rest: RestClient, log=print) -> None:
+    """Injected mistakes trip the breaker by design. The person running the evals approves the proposed (stricter)
+    fixes; a fix for a rule that is already live comes back as a "resume" card and adds nothing."""
+    for f in rest.fixes("pending"):
+        rest.approve_fix(f["id"], "gaia-evals operator")
+        kind = "resume" if f.get("rule_already_active") else "new rule"
+        print(f"   [fix] approved {f['rule']['id']} ({kind}) after {f['trigger_rule_id']}")
+
+
 def summarize(reports: list[RunReport]) -> dict[str, Any]:
     actions = sum(r.actions for r in reports)
     by_rule: Counter[str] = Counter()
     for r in reports:
-        by_rule.update(r.by_rule)
+        by_rule.update({k: v for k, v in r.by_rule.items() if k not in WORLD_RULES})
     blocked = sum(by_rule.values())
     return {
         "runs": len(reports),
         "completed": sum(1 for r in reports if r.outcome == "completed"),
+        "world_blocks": sum(v for r in reports for k, v in r.by_rule.items() if k in WORLD_RULES),
         "actions": actions,
         "blocked": blocked,
         "errors_per_100_actions": round(100 * blocked / actions, 2) if actions else 0.0,
@@ -65,13 +79,20 @@ def compare(summary: dict[str, Any], baseline: dict[str, Any]) -> list[str]:
 
 async def run_scenario(url: str, rest: RestClient, scenario: dict[str, Any], provider_name: str | None, mistakes: set[str], quiet: bool) -> RunReport:
     log = (lambda _m: None) if quiet else print
-    mandate = rest.create_mandate(default_mandate(scenario.get("method", "card"), auto_buy_limit=scenario.get("auto_buy_limit", 200)))
-    user = SimulatedUser(rest, approve=scenario.get("approve", True), decline_card=scenario.get("decline_card", False), log=log)
+    mandate = rest.create_mandate(default_mandate(scenario.get("mandate_methods", scenario.get("method", "card")),
+                                                  auto_buy_limit=scenario.get("auto_buy_limit", 200), lang=scenario.get("lang", "en")))
+    user = SimulatedUser(rest, approve=scenario.get("approve", True), decline_card=scenario.get("decline_card", False), log=log,
+                         scenarios=set(scenario.get("scenarios", [])))
     async with McpTransport(f"{url}/mcp") as tools:
         agent = Agent(tools, make_provider(provider_name, mistakes), prefer=scenario.get("method"), poll_interval=0.5,
                       on_user_approval=user.on_user_approval, on_payment_created=user.on_payment_created,
-                      on_signing=user.on_signing, on_poll=user.on_poll, log=log)
-        return await agent.run(mandate["id"])
+                      on_signing=user.on_signing, on_poll=user.on_poll, on_start=user.on_start,
+                      before_payment=user.before_payment, log=log,
+                      # with injected mistakes the breaker trips by design: the operator approves, the run continues
+                      pause_wait=20 if mistakes else 0, on_paused=(lambda: approve_pending(rest, log)) if mistakes else None)
+        report = await agent.run(mandate["id"])
+    await user.after_run(report.run_id, report.outcome)
+    return report
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -105,7 +126,8 @@ def main(argv: list[str] | None = None) -> int:
         reports.append(r)
         line = f"[scenario] {s['name']}: {r.outcome}, {r.actions} actions, blocked {dict(r.by_rule) or 0}"
         if a.with_mistakes:
-            missing = [rule for rule in s.get("expect_caught", []) if r.by_rule.get(rule, 0) == 0]
+            seen = r.by_rule + r.caught_by_precheck   # world events (R20-R23) may be caught by the agent's own precheck
+            missing = [rule for rule in s.get("expect_caught", []) if seen.get(rule, 0) == 0]
             finished = r.outcome == s.get("expect_outcome", "completed")
             if missing or not finished:
                 failed = True

@@ -48,7 +48,14 @@ PURPOSES = {
     "done_installment": "Tell the user the result of the installment.",
     "failed": "Tell the user the purchase did not go through and why, without guessing.",
     "nothing_found": "Tell the user nothing in the catalog fits their mandate.",
+    "paused": "Tell the user TBC paused product choice for a safety review, so nothing was bought yet.",
+    "decline_switch": "The card was declined. Ask whether to switch to TBC installments, citing {payment.status}, {quote.term} and {quote.monthly}.",
+    "declined": "Tell the user the card was declined (cite {payment.status}) and that you did not try again.",
+    "budget_used": "Tell the user this order would exceed the mandate's total budget ({mandate.max_total_cumulative}, {mandate.budget_left} left), so nothing was bought.",
 }
+
+#: Messages are written in the mandate's language: mandate.lang is "en" or "ka" (Georgian).
+LANGUAGE_NOTE = "Write in the language of mandate.lang: \"ka\" means Georgian, otherwise English. Placeholders stay as they are."
 
 
 class Provider(Protocol):
