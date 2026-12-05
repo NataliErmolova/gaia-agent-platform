@@ -134,8 +134,8 @@ origin is allowed by `Cors__Origins` and `RUNNER_CORS_ORIGINS`.
 Screens: **Live** (chat, agent steps, Control Tower side by side; start a purchase, inject mistakes, red team),
 **Overview** (numbers and charts), **Approvals** (one-click fixes), **Purchases** (replays), **Rules**, **Audit**.
 
-The UI is built on a self-contained design system in `dashboard/components/system` (standalone: a free icon set
-icons through `components/system/icons.ts`, a no-op stand-in for assistant hints).
+The UI is built on a self-contained design system in `dashboard/components/system` (standalone: icons
+from `components/system/icons.ts`, a no-op stand-in for assistant hints).
 
 ## A full walkthrough
 
