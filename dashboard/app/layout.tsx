@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { firaGO } from './fonts';
 import './globals.css';
 import './brand.css';
-import { Shell } from '@/components/demo/Shell';
+import { ShellGate } from '@/components/demo/ShellGate';
 
 export const metadata: Metadata = {
   title: 'Control Tower · AI agents on TBC',
@@ -21,7 +21,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className={`${firaGO.className} min-h-screen bg-bg-solid-base text-text-primary antialiased`} suppressHydrationWarning>
-        <Shell>{children}</Shell>
+        <ShellGate>{children}</ShellGate>
       </body>
     </html>
   );

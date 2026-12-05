@@ -168,3 +168,20 @@ The Playwright version must match the Chromium build installed on the machine (`
 | Run starter | 5090 |
 | Demo website | 3200 |
 | Postgres (optional) | 5432 |
+
+## Sharing the demo (password + public link)
+
+The website forwards the calls it needs (`/ct/api/*` → Control Tower, `/runner/*` → run starter), so one address is
+enough and the two services are never exposed directly. Build it that way and set a password:
+
+```bash
+cd dashboard
+echo "DEMO_PASSWORD=<choose one>" > .env.local                      # never committed (.env* is ignored)
+NEXT_PUBLIC_API_URL=/ct NEXT_PUBLIC_RUNNER_URL=/runner npm run build
+npx next start -p 3200 -H 0.0.0.0
+cloudflared tunnel --no-autoupdate --url http://localhost:3200       # prints a public https://….trycloudflare.com link
+```
+
+Every page and every forwarded call needs the password (`proxy.ts`); the sign-in page sets a 14-day cookie holding a
+hash of it. Without `DEMO_PASSWORD` the site is open, which is what local development uses. A quick tunnel's link
+changes each time `cloudflared` restarts.
