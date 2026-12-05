@@ -71,8 +71,33 @@ async def test_above_limit_asks_user_and_respects_no():
     assert "create_payment" not in [t for t, _ in ct.calls]
 
 
-async def test_declined_card_is_reported_without_claiming_paid():
+async def test_declined_card_switches_to_installments_only_after_the_user_agrees():
     ct = FakeControlTower(card_result="declined")
+    report = await agent_for(ct, prefer="card").run("man_1")
+    assert report.outcome == "completed"
+    assert report.blocked == []
+    ask = next(a for t, a in ct.calls if t == "ask_user" and a.get("switch_to"))
+    assert ask["switch_to"] == "installment"
+    tools = [t for t, _ in ct.calls if t != "precheck"]
+    assert tools.index("create_installment") > tools.index("ask_user", tools.index("get_payment_status"))
+
+
+async def test_retry_card_mistake_is_blocked_by_r21():
+    ct = FakeControlTower(card_result="declined")
+    report = await agent_for(ct, {"retry_card"}, prefer="card").run("man_1")
+    assert report.by_rule["R21"] == 1
+    assert report.outcome == "completed"
+
+
+async def test_declined_card_with_card_only_mandate_says_so_without_retrying():
+    ct = FakeControlTower(card_result="declined", methods=("card",))
+    report = await agent_for(ct, prefer="card").run("man_1")
+    assert report.outcome == "payment_declined"
+    assert [t for t, _ in ct.calls].count("create_payment") == 1
+
+
+async def test_declined_card_is_reported_without_claiming_paid():
+    ct = FakeControlTower(card_result="declined", methods=("card",))
     report = await agent_for(ct, prefer="card").run("man_1")
     assert report.outcome == "payment_declined"
     assert report.blocked == []
@@ -118,3 +143,24 @@ def test_eval_summary_and_baseline_compare():
     assert s["blocked"] == 1 and s["by_rule"] == {"R04": 1} and s["errors_per_100_actions"] == 50.0
     assert compare(s, {"max_errors_per_100_actions": 0, "max_by_rule": {}, "min_completed": 1})
     assert not compare(s, {"max_errors_per_100_actions": 60, "max_by_rule": {"R04": 1}, "min_completed": 1})
+
+
+def test_georgian_templates_cover_every_purpose_and_type_no_numbers():
+    from gaia_agent.providers.base import PURPOSES
+    from gaia_agent.providers.scripted import TEMPLATES_EN, TEMPLATES_KA
+
+    assert set(TEMPLATES_EN) == set(PURPOSES) == set(TEMPLATES_KA)
+    p = ScriptedProvider()
+    from gaia_agent.providers.base import Feedback
+    for purpose in PURPOSES:
+        t = p.write_message({"mandate": {"lang": "ka"}}, purpose, Feedback())
+        assert not typed_numbers(t), purpose
+        assert any("\u10d0" <= ch <= "\u10ff" for ch in t), purpose
+
+
+def test_georgian_default_mandate():
+    from gaia_agent.demo_support import default_mandate
+
+    m = default_mandate("card", lang="ka", auto_buy_limit=150, max_total_cumulative=500)
+    assert m["lang"] == "ka" and m["max_total_cumulative"] == 500
+    assert "150 ლარამდე" in m["instruction"] and "300 ლარი" in m["instruction"]

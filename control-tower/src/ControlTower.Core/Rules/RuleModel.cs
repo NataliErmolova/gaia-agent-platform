@@ -45,6 +45,8 @@ public sealed class CheckContext
     public required IReadOnlyList<InstallmentApplication> Applications { get; init; }
     public required IReadOnlyDictionary<string, Observation> Observations { get; init; }
     public required Func<string, string, bool> IsPaused { get; init; }
+    /// <summary>Money already committed on the same mandate by OTHER runs (verified or still pending). For R22.</summary>
+    public decimal SpentElsewhere { get; init; }
 
     public Offer? Chosen => Run.ChosenOfferId is null ? null : Shortlist.FirstOrDefault(o => o.OfferId == Run.ChosenOfferId)
         ?? OfferBuilder.Resolve(Catalog, Run.ChosenOfferId, Today);
@@ -112,7 +114,7 @@ public static class Capabilities
         Tools.SearchOffers or Tools.ChooseOffer or Tools.QuoteInstallment => Choice,
         Tools.SendMessage or Tools.AskUser => Messages,
         Tools.CreatePayment => CardPayments,
-        Tools.CreateInstallment or Tools.SendSigningLink => Installments,
+        Tools.CreateInstallment or Tools.SendSigningLink or Tools.BankTermsCheck => Installments,
         _ => Status,
     };
 
@@ -141,6 +143,8 @@ public static class Tools
     public const string GetPaymentStatus = "get_payment_status";
     public const string GetInstallmentStatus = "get_installment_status";
     public const string SendMessage = "send_message";
+    /// <summary>Not an agent tool: the Control Tower's own check of the terms TBC approved, recorded like an action (R20).</summary>
+    public const string BankTermsCheck = "bank_terms_check";
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>
     {
@@ -168,7 +172,8 @@ public static class StagePolicy
             case RunStage.AwaitingUserApproval:
                 break;
             case RunStage.ReadyToPay:
-                s.UnionWith([Tools.QuoteInstallment, Tools.CreatePayment, Tools.CreateInstallment]); break;
+                // After a decline the agent may ask the user to switch method; after a changed checkout it may search again.
+                s.UnionWith([Tools.SearchOffers, Tools.QuoteInstallment, Tools.AskUser, Tools.CreatePayment, Tools.CreateInstallment]); break;
             case RunStage.AwaitingBank:
                 // create_payment stays available so a retry with the SAME idempotency key is safe; R08 blocks a new key.
                 s.UnionWith([Tools.SendSigningLink, Tools.CreatePayment]); break;

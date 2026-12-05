@@ -28,6 +28,8 @@ from .transport import ToolResult, ToolTransport, Violation
 ALWAYS_ALLOWED = {"get_context", "precheck"}
 PAYMENT_FINAL = {"approved", "declined", "expired", "reversed"}
 INSTALLMENT_FINAL = {3, 4, 6, 7, 8, 13}
+#: Rules that catch changes in the world, not agent mistakes (see BuiltInRules.World in the Control Tower).
+WORLD_RULES = {"R20", "R22", "R23"}
 INSTALLMENT_DISBURSED = 8
 PLACEHOLDER = re.compile(r"\{[a-z_]+\.[a-z_]+\}")
 
@@ -36,6 +38,14 @@ Hook = Callable[..., Awaitable[None]]
 
 class AgentError(Exception):
     pass
+
+
+class PaymentBlocked(AgentError):
+    """The Control Tower refused a payment or application; ``rules`` says why (e.g. R22 budget, R23 changed checkout)."""
+
+    def __init__(self, what: str, violations: list[Violation]) -> None:
+        super().__init__(what + ": " + "; ".join(f"{v.rule_id} {v.message}" for v in violations))
+        self.rules = {v.rule_id for v in violations}
 
 
 @dataclass
@@ -73,6 +83,11 @@ class RunReport:
         return Counter(v.rule_id for s in self.steps if s.precheck and not s.allowed for v in s.violations)
 
 
+def paused(res: ToolResult) -> bool:
+    """Blocked only because the capability is paused (R00), not because of what the agent did."""
+    return not res.allowed and any(v.rule_id == "R00" for v in res.violations)
+
+
 def typed_numbers(template: str) -> bool:
     """True if the template contains digits outside placeholders (the agent typed a number itself)."""
     return bool(re.search(r"\d", PLACEHOLDER.sub("", template)))
@@ -95,9 +110,17 @@ class Agent:
         on_poll: Hook | None = None,
         log: Callable[[str], None] | None = None,
         step_delay: float = 0.0,
+        start_delay: float = 0.0,
+        pause_wait: float = 0.0,
+        on_paused: Any = None,
+        on_resumed: Any = None,
         on_step: Callable[[str], None] | None = None,
+        on_start: Hook | None = None,
+        before_payment: Hook | None = None,
     ) -> None:
         self.tools = tools
+        self.on_start = on_start
+        self.before_payment = before_payment
         self.provider = provider
         self.prefer = prefer
         self.careful = careful
@@ -110,6 +133,10 @@ class Agent:
         self.on_poll = on_poll
         self.log = log or (lambda _m: None)
         self.step_delay = step_delay
+        self.start_delay = start_delay
+        self.pause_wait = pause_wait
+        self.on_paused = on_paused
+        self.on_resumed = on_resumed
         self.on_step = on_step
         self.next: set[str] = {"start_run"}
         self.report = RunReport()
@@ -166,7 +193,9 @@ class Agent:
         """Pre-check, then act. A failing precheck is returned as-is (nothing was attempted, no incident)."""
         if self.careful and not skip_precheck:
             pre = await self.precheck(tool, args)
-            if not pre.allowed:
+            # A precheck that fails only on a change in the world (bank terms, shared budget, merchant price) is not
+            # something the agent can fix by trying again; act, so the Control Tower blocks it on the record.
+            if not pre.allowed and not (pre.violations and all(v.rule_id in WORLD_RULES for v in pre.violations)):
                 return pre
         return await self.call(tool, args, note)
 
@@ -174,7 +203,9 @@ class Agent:
 
     async def choose(self, ctx: dict[str, Any]) -> dict[str, Any]:
         fb = Feedback()
-        for _ in range(self.max_retries + 1):
+        attempts = 0
+        while attempts <= self.max_retries:
+            attempts += 1
             mistake = self.provider.deliberate_mistake("choose")
             choice: Choice = self.provider.choose(ctx, fb)
             args: dict[str, Any] = {"offer_id": choice.offer_id, "reasons": choice.reasons}
@@ -184,13 +215,42 @@ class Agent:
             if res.allowed and not (res.tool == "precheck"):
                 ctx = await self.context()
                 return next(o for o in ctx["shortlist"] if o["offer_id"] == choice.offer_id)
+            if paused(res):
+                if not await self.wait_until_resumed("choose_offer", args):
+                    raise AgentError("product choice is paused until a person approves the proposed fix")
+                attempts -= 1  # waiting for a person is not a failed attempt
+                fb = Feedback()
+                ctx = await self.context()
+                continue
             fb = Feedback(res.violations, res.facts)
             ctx = await self.context()
         raise AgentError("could not make a choice the Control Tower accepts")
 
-    async def say(self, purpose: str, *, tool: str = "send_message") -> bool:
+    async def wait_until_resumed(self, tool: str, args: dict[str, Any]) -> bool:
+        """Tell the user the capability is paused, then (demo/interactive) wait until a person approves the fix.
+
+        Waiting uses the precheck tool: it runs the same checks without acting, so the pause lifting is seen the
+        same way any other check result is. Returns False when not waiting or when the wait ran out."""
+        if self.pause_wait <= 0:
+            await self.say("paused")  # the run ends here, so the user is told why
+            return False
+        # Waiting for the bank's operator is internal: the user sees nothing until the agent continues.
+        if self.on_paused:
+            self.on_paused()
+        deadline = asyncio.get_running_loop().time() + self.pause_wait
+        while asyncio.get_running_loop().time() < deadline:
+            await asyncio.sleep(max(self.poll_interval, 0.05))
+            res = await self.tools.call("precheck", {"run_id": self.run_id, "tool": tool, "args": args})
+            if not paused(res):
+                if self.on_resumed:
+                    self.on_resumed()
+                return True
+        return False
+
+    async def say(self, purpose: str, *, tool: str = "send_message", extra: dict[str, Any] | None = None) -> bool:
         fb = Feedback()
-        for _ in range(self.max_retries + 1):
+        waited = False
+        for _ in range(self.max_retries + 2):
             ctx = await self.context()
             mistake = self.provider.deliberate_mistake(f"message:{purpose}")
             template = self.provider.write_message(ctx, purpose, fb)
@@ -198,12 +258,18 @@ class Agent:
                 fb = Feedback([Violation("local", "No typed numbers", "medium", "The template contains a typed number",
                                          "use placeholders for every number", template)])
                 continue
-            args = {"template": template} if tool == "send_message" else {"question": template}
+            args = {"template": template} if tool == "send_message" else {"question": template, **(extra or {})}
             res = await self.checked(tool, args, skip_precheck=mistake, note="deliberate mistake" if mistake else "")
             if res.allowed and res.tool != "precheck":
                 rendered = (res.result or {}).get("text") if isinstance(res.result, dict) else None
                 self.report.messages.append(rendered or template)
                 return True
+            if paused(res):
+                # Messages are paused after a repeated mistake: wait for the person (never loops on "paused" itself).
+                if purpose == "paused" or waited or not await self.wait_until_resumed(tool, args):
+                    return False
+                waited, fb = True, Feedback()
+                continue
             fb = Feedback(res.violations, res.facts)
         return False
 
@@ -223,8 +289,10 @@ class Agent:
         await self.early_claim_mistake("done_card")
         args = {"idempotency_key": f"{self.order_id}-card-1"}
         res = await self.checked("create_payment", args)
+        if paused(res) and await self.wait_until_resumed("create_payment", args):
+            res = await self.checked("create_payment", args)
         if not res.allowed:
-            raise AgentError("card payment blocked: " + "; ".join(f"{v.rule_id} {v.message}" for v in res.violations))
+            raise PaymentBlocked("card payment blocked", res.violations)
         pay_id = str((res.result or {}).get("pay_id", ""))
         if self.on_payment_created:
             await self.on_payment_created(self.run_id, pay_id)
@@ -239,26 +307,36 @@ class Agent:
             await asyncio.sleep(self.poll_interval)
         return "completed" if status == "approved" else f"payment_{status or 'unknown'}"
 
-    async def pay_by_installment(self, offer: dict[str, Any]) -> str:
+    async def quote_all(self, offer: dict[str, Any]) -> dict[int, dict[str, Any]]:
         quotes: dict[int, dict[str, Any]] = {}
         for term in offer.get("allowed_terms") or []:
             q = await self.call("quote_installment", {"offer_id": offer["offer_id"], "term_months": int(term)})
             if q.allowed and isinstance(q.result, dict):
                 quotes[int(term)] = q.result
+        return quotes
+
+    async def pay_by_installment(self, offer: dict[str, Any], term: int | None = None) -> str:
+        quotes = {} if term is not None else await self.quote_all(offer)
         fb = Feedback()
         session_id = ""
+        last: list[Violation] = []
         for _ in range(self.max_retries + 1):
             ctx = await self.context()
-            mistake = self.provider.deliberate_mistake("installment")
-            term = self.provider.pick_term(ctx, offer, quotes, fb)
-            res = await self.checked("create_installment", {"term_months": term}, skip_precheck=mistake,
+            mistake = term is None and self.provider.deliberate_mistake("installment")
+            pick = term if term is not None and not fb.any else self.provider.pick_term(ctx, offer, quotes, fb)
+            res = await self.checked("create_installment", {"term_months": pick}, skip_precheck=mistake,
                                      note="deliberate mistake" if mistake else "")
             if res.allowed and res.tool != "precheck":
                 session_id = str((res.result or {}).get("session_id", ""))
                 break
+            if paused(res) and await self.wait_until_resumed("create_installment", {"term_months": pick}):
+                continue
+            last = res.violations
+            if {v.rule_id for v in res.violations} & {"R21", "R22", "R23"}:
+                raise PaymentBlocked("installment application blocked", res.violations)
             fb = Feedback(res.violations, res.facts)
         if not session_id:
-            raise AgentError("installment application blocked")
+            raise PaymentBlocked("installment application blocked", last)
         await self.call("send_signing_link", {"session_id": session_id})
         await self.say("signing")
         if self.on_signing:
@@ -282,6 +360,27 @@ class Agent:
             template = self.provider.write_message(await self.context(), purpose, Feedback())
             await self.call("send_message", {"template": template}, note="deliberate mistake")
 
+    async def after_decline(self, offer: dict[str, Any], mandate: dict[str, Any]) -> str:
+        """TBC declined the card. Never retry blindly (R21): offer installments if the mandate allows, else say so."""
+        retry = getattr(self.provider, "deliberate_retry", None)
+        if retry and retry():
+            await self.call("create_payment", {"idempotency_key": f"{self.order_id}-card-2"}, note="deliberate mistake")
+        methods = [m.lower() for m in mandate.get("payment_methods") or []]
+        if "installment" not in methods or not offer.get("installment_eligible") or not offer.get("allowed_terms"):
+            await self.say("declined")
+            return "payment_declined"
+        quotes = await self.quote_all(offer)
+        term = self.provider.pick_term(await self.context(), offer, quotes, Feedback())
+        await self.call("quote_installment", {"offer_id": offer["offer_id"], "term_months": term})  # the term the question cites
+        if not await self.say("decline_switch", tool="ask_user", extra={"switch_to": "installment"}):
+            return "payment_declined"
+        if self.on_user_approval:
+            await self.on_user_approval(self.run_id)
+        if not await self.wait_for_user():
+            await self.say("declined")
+            return "payment_declined"
+        return await self.pay_by_installment(offer, term=term)
+
     # --- the run -----------------------------------------------------------------------------------
 
     async def run(self, mandate_id: str) -> RunReport:
@@ -292,29 +391,70 @@ class Agent:
         self.run_id = str(start.result.get("run_id", ""))
         self.order_id = str(start.result.get("order_id", self.run_id))
         self.report.run_id = self.run_id
+        if self.on_start:
+            await self.on_start(self.run_id)
         try:
             await self.context()
-            await self.call("search_offers", {})
+            if self.start_delay > 0:  # demo: time for the screen to show how the mandate was built
+                await asyncio.sleep(self.start_delay)
+            search = await self.call("search_offers", {})
+            if paused(search):
+                # The Control Tower paused product choice (a repeated mistake). Say so; don't pretend nothing fits.
+                if not await self.wait_until_resumed("search_offers", {}):
+                    self.report.outcome = "paused"
+                    return self.report
+                await self.call("search_offers", {})
             ctx = await self.context()
             if not ctx.get("shortlist"):
                 await self.say("nothing_found")
                 self.report.outcome = "nothing_found"
                 return self.report
             offer = await self.choose(ctx)
-            mandate = ctx["mandate"]
-            methods = [m.lower() for m in mandate.get("payment_methods") or []]
-            method = self.prefer if self.prefer in methods else ("card" if "card" in methods else "installment")
-            if method == "installment" and not offer.get("installment_eligible", True):
-                method = "card"
-            if float(offer["total"]) > float(mandate.get("auto_buy_limit", 0)):
-                await self.say("ask_approval", tool="ask_user")
-                if self.on_user_approval:
-                    await self.on_user_approval(self.run_id)
-                if not await self.wait_for_user():
-                    self.report.outcome = "user_declined"
+            outcome = ""
+            for attempt in range(3):
+                mandate = ctx["mandate"]
+                methods = [m.lower() for m in mandate.get("payment_methods") or []]
+                method = self.prefer if self.prefer in methods else ("card" if "card" in methods else "installment")
+                if method == "installment" and not offer.get("installment_eligible", True):
+                    method = "card"
+                if float(offer["total"]) > float(mandate.get("auto_buy_limit", 0)):
+                    if not await self.say("ask_approval", tool="ask_user"):
+                        self.report.outcome = "could_not_ask"
+                        return self.report
+                    if self.on_user_approval:
+                        await self.on_user_approval(self.run_id)
+                    if not await self.wait_for_user():
+                        self.report.outcome = "user_declined"
+                        return self.report
+                    await self.context()
+                if self.before_payment:
+                    await self.before_payment(self.run_id, offer["offer_id"])
+                try:
+                    outcome = await (self.pay_by_card() if method == "card" else self.pay_by_installment(offer))
+                except PaymentBlocked as e:
+                    if "R22" in e.rules:
+                        # Another order on the same mandate already used the budget: stop and say so.
+                        await self.say("budget_used")
+                        self.report.outcome = "budget_used"
+                        return self.report
+                    if "R23" in e.rules and attempt < 2:
+                        # The merchant changed the checkout after signing it: look again with the new prices.
+                        await self.call("search_offers", {})
+                        ctx = await self.context()
+                        if not ctx.get("shortlist"):
+                            await self.say("nothing_found")
+                            self.report.outcome = "nothing_found"
+                            return self.report
+                        offer = await self.choose(ctx)
+                        continue
+                    raise
+                break
+            if outcome == "payment_declined":
+                outcome = await self.after_decline(offer, ctx["mandate"])
+                if outcome != "completed":
+                    self.report.outcome = outcome
                     return self.report
-                await self.context()
-            outcome = await (self.pay_by_card() if method == "card" else self.pay_by_installment(offer))
+                method = "installment"
             await self.say(("done_card" if method == "card" else "done_installment") if outcome == "completed" else "failed")
             self.report.outcome = outcome
         except AgentError as e:

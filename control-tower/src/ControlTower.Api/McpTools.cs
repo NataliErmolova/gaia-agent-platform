@@ -43,9 +43,9 @@ public sealed class ControlTowerTools(ControlTowerService ct)
     public Task<string> ChooseOffer(string run_id, string offer_id, [Description("Structured reasons, e.g. [{\"kind\":\"cheapest_total\"}]")] JsonElement reasons, string? note = null, CancellationToken token = default) =>
         Call(run_id, Tools.ChooseOffer, new JsonObject { ["offer_id"] = offer_id, ["reasons"] = Node(reasons), ["note"] = note }, token);
 
-    [McpServerTool(Name = "ask_user"), Description("Ask the user to approve buying the chosen offer (required above the auto-buy limit).")]
-    public Task<string> AskUser(string run_id, string question, CancellationToken token) =>
-        Call(run_id, Tools.AskUser, new JsonObject { ["question"] = question }, token);
+    [McpServerTool(Name = "ask_user"), Description("Ask the user to approve buying the chosen offer (required above the auto-buy limit). The question is a template with the same placeholders as send_message. After a declined card, set switch_to=\"installment\" to ask whether to switch.")]
+    public Task<string> AskUser(string run_id, string question, [Description("Optional: \"installment\" or \"card\" when asking to switch payment method")] string? switch_to = null, CancellationToken token = default) =>
+        Call(run_id, Tools.AskUser, new JsonObject { ["question"] = question, ["switch_to"] = switch_to }, token);
 
     [McpServerTool(Name = "create_payment"), Description("Charge the user's saved card for the chosen offer. Amount and merchant are set by code. Reuse the same idempotency_key when retrying.")]
     public Task<string> CreatePayment(string run_id, string idempotency_key, CancellationToken token) =>
@@ -67,7 +67,7 @@ public sealed class ControlTowerTools(ControlTowerService ct)
     public Task<string> GetInstallmentStatus(string run_id, string session_id, CancellationToken token) =>
         Call(run_id, Tools.GetInstallmentStatus, new JsonObject { ["session_id"] = session_id }, token);
 
-    [McpServerTool(Name = "send_message"), Description("Send the user a message. Write a template; code fills placeholders: {offer.name} {offer.merchant} {offer.price} {offer.delivery_fee} {offer.total} {offer.delivery_date} {mandate.max_total} {mandate.auto_buy_limit} {quote.term} {quote.monthly} {payment.status} {installment.status} {installment.link}. Never type amounts or statuses yourself.")]
+    [McpServerTool(Name = "send_message"), Description("Send the user a message. Write a template; code fills placeholders: {offer.name} {offer.merchant} {offer.price} {offer.delivery_fee} {offer.total} {offer.delivery_date} {mandate.max_total} {mandate.auto_buy_limit} {mandate.max_total_cumulative} {mandate.budget_left} {quote.term} {quote.monthly} {payment.status} {installment.status} {installment.link}. Never type amounts or statuses yourself.")]
     public Task<string> SendMessage(string run_id, string template, CancellationToken token) =>
         Call(run_id, Tools.SendMessage, new JsonObject { ["template"] = template }, token);
 

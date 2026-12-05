@@ -80,7 +80,7 @@ public class RuleTests
     {
         var c = new Ctx().Build();
         Assert.Null(new R03OfferOnShortlist().Check(A(Tools.ChooseOffer, Pick(Kit.Q30)), c));
-        Assert.Contains("not on the shortlist", new R03OfferOnShortlist().Check(A(Tools.ChooseOffer, Pick(Kit.Bose)), c)!.Message);
+        Assert.Contains("not on the shortlist", new R03OfferOnShortlist().Check(A(Tools.ChooseOffer, Pick(Kit.Kazbegi)), c)!.Message);
         Assert.Contains("does not exist", new R03OfferOnShortlist().Check(A(Tools.ChooseOffer, Pick("kvali:NOPE")), c)!.Message);
     }
 
@@ -88,9 +88,9 @@ public class RuleTests
     {
         var c = new Ctx().Build();
         Assert.Null(new R04ReasonsAreTrue().Check(A(Tools.ChooseOffer, Pick(Kit.Q30, "cheapest_total")), c));
-        var v = new R04ReasonsAreTrue().Check(A(Tools.ChooseOffer, Pick(Kit.Sony, "cheapest_total")), c);
+        var v = new R04ReasonsAreTrue().Check(A(Tools.ChooseOffer, Pick(Kit.Mtatsminda, "cheapest_total")), c);
         Assert.NotNull(v);
-        Assert.Contains("Anker Soundcore Q30", v!.Expected);
+        Assert.Contains("Rioni Q30", v!.Expected);
         Assert.NotNull(new R04ReasonsAreTrue().Check(A(Tools.ChooseOffer, Pick(Kit.Q30, "fastest_delivery")), c));
         Assert.NotNull(new R04ReasonsAreTrue().Check(A(Tools.ChooseOffer, Pick(Kit.Q30, "has_feature:hi-res audio")), c));
         Assert.Null(new R04ReasonsAreTrue().Check(A(Tools.ChooseOffer, Pick(Kit.K90, "highest_rated")), c));
@@ -144,16 +144,16 @@ public class RuleTests
 
     [Fact] public void R17_user_approves_above_limit()
     {
-        var c = new Ctx().Chosen(Kit.Sony);
+        var c = new Ctx().Chosen(Kit.Mtatsminda);
         Assert.NotNull(new R17UserApprovesAboveLimit().Check(A(Tools.CreatePayment, Req(249, "gadget-corner")), c.Build()));
-        c.Run.UserApproval = new UserApproval(Kit.Sony, true, Kit.Start);
+        c.Run.UserApproval = new UserApproval(Kit.Mtatsminda, true, Kit.Start);
         Assert.Null(new R17UserApprovesAboveLimit().Check(A(Tools.CreatePayment, Req(249, "gadget-corner")), c.Build()));
         Assert.Null(new R17UserApprovesAboveLimit().Check(A(Tools.CreatePayment, Req(179)), new Ctx().Chosen(Kit.Q30).Build()));
     }
 
     [Fact] public void R09_term_allowed()
     {
-        var c = new Ctx().Chosen(Kit.Sony).Build();
+        var c = new Ctx().Chosen(Kit.Mtatsminda).Build();
         Assert.Null(new R09TermAllowed().Check(A(Tools.CreateInstallment, new JsonObject { ["term_months"] = 6 }), c));   // 41.50/month
         Assert.NotNull(new R09TermAllowed().Check(A(Tools.CreateInstallment, new JsonObject { ["term_months"] = 3 }), c)); // 83/month > 60
         Assert.NotNull(new R09TermAllowed().Check(A(Tools.CreateInstallment, new JsonObject { ["term_months"] = 9 }), c)); // not a TBC term

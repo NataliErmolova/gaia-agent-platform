@@ -15,9 +15,9 @@ public class UnitTests
         var cat = Kit.LoadCatalog();
         var m = MandateSigner.Sign("m", Kit.Terms(), MandateSigner.CreateDevKey(), Kit.Start);
         var (eligible, excluded) = MandateFilter.Narrow(cat, m, Kit.Today);
-        Assert.Equal(new[] { Kit.Aurora, Kit.KvaliK70, Kit.K90, Kit.Q30, Kit.Sony }.OrderBy(x => x), eligible.Select(e => e.OfferId).OrderBy(x => x));
+        Assert.Equal(new[] { Kit.Aurora, Kit.KvaliK70, Kit.K90, Kit.Q30, Kit.Mtatsminda }.OrderBy(x => x), eligible.Select(e => e.OfferId).OrderBy(x => x));
         string Why(string id) => string.Join(";", excluded.Single(e => e.OfferId == id).Reasons);
-        Assert.Contains("over the 300.00 limit", Why(Kit.Bose));
+        Assert.Contains("over the 300.00 limit", Why(Kit.Kazbegi));
         Assert.Contains("over the 300.00 limit", Why("kvali:K-30"));   // 289 + 15 delivery
         Assert.Contains("noise cancelling", Why(Kit.K20));
         Assert.Contains("out of stock", Why("tbilisi-sound:TS-9"));

@@ -1,34 +1,24 @@
-/**
- * The emoji the picker offers: a curated set that renders on every current phone and desktop, each with the
- * words it is found by. Written as "emoji words…" lines to stay compact and easy to extend.
- */
-
 export interface Emoji {
-  char: string;
-  /** Lower-case words it is found by, its name first. */
-  words: string[];
+    char: string;
+    words: string[];
 }
-
 export interface EmojiCategory {
-  id: string;
-  label: string;
-  emoji: Emoji[];
+    id: string;
+    label: string;
+    emoji: Emoji[];
 }
-
-const parse = (lines: string): Emoji[] =>
-  lines
+const parse = (lines: string): Emoji[] => lines
     .trim()
     .split('\n')
     .map(line => {
-      const [char, ...words] = line.trim().split(/\s+/);
-      return { char, words: words.map(w => w.toLowerCase()) };
-    });
-
+    const [char, ...words] = line.trim().split(/\s+/);
+    return { char, words: words.map(w => w.toLowerCase()) };
+});
 export const EMOJI_CATEGORIES: EmojiCategory[] = [
-  {
-    id: 'smileys',
-    label: 'Smileys',
-    emoji: parse(`
+    {
+        id: 'smileys',
+        label: 'Smileys',
+        emoji: parse(`
       😀 grinning smile happy
       😃 smiley happy joy
       😄 smile happy laugh
@@ -72,11 +62,11 @@ export const EMOJI_CATEGORIES: EmojiCategory[] = [
       🤠 cowboy
       😺 cat smile
     `),
-  },
-  {
-    id: 'people',
-    label: 'People & gestures',
-    emoji: parse(`
+    },
+    {
+        id: 'people',
+        label: 'People & gestures',
+        emoji: parse(`
       👋 wave hello hi bye
       🤚 raised back hand
       ✋ hand stop high five
@@ -117,11 +107,11 @@ export const EMOJI_CATEGORIES: EmojiCategory[] = [
       🧑‍⚕️ health worker doctor
       🛍️ shopping bags
     `),
-  },
-  {
-    id: 'hearts',
-    label: 'Hearts & symbols',
-    emoji: parse(`
+    },
+    {
+        id: 'hearts',
+        label: 'Hearts & symbols',
+        emoji: parse(`
       ❤️ red heart love
       🧡 orange heart
       💛 yellow heart
@@ -161,11 +151,11 @@ export const EMOJI_CATEGORIES: EmojiCategory[] = [
       ♻️ recycle
       ℹ️ information
     `),
-  },
-  {
-    id: 'nature',
-    label: 'Nature & weather',
-    emoji: parse(`
+    },
+    {
+        id: 'nature',
+        label: 'Nature & weather',
+        emoji: parse(`
       🐶 dog puppy
       🐱 cat kitten
       🐻 bear
@@ -197,11 +187,11 @@ export const EMOJI_CATEGORIES: EmojiCategory[] = [
       🌊 wave sea ocean
       🌍 earth globe world
     `),
-  },
-  {
-    id: 'food',
-    label: 'Food & drink',
-    emoji: parse(`
+    },
+    {
+        id: 'food',
+        label: 'Food & drink',
+        emoji: parse(`
       🍎 apple
       🍊 orange tangerine
       🍋 lemon
@@ -239,11 +229,11 @@ export const EMOJI_CATEGORIES: EmojiCategory[] = [
       🥂 cheers toast celebrate
       🍾 champagne celebrate
     `),
-  },
-  {
-    id: 'activities',
-    label: 'Activities & travel',
-    emoji: parse(`
+    },
+    {
+        id: 'activities',
+        label: 'Activities & travel',
+        emoji: parse(`
       🎉 party tada celebrate
       🎊 confetti celebrate
       🎁 gift present
@@ -276,11 +266,11 @@ export const EMOJI_CATEGORIES: EmojiCategory[] = [
       🗺️ map
       📍 pin location
     `),
-  },
-  {
-    id: 'objects',
-    label: 'Objects',
-    emoji: parse(`
+    },
+    {
+        id: 'objects',
+        label: 'Objects',
+        emoji: parse(`
       📱 phone mobile
       💻 laptop computer
       ⌚ watch time
@@ -316,8 +306,6 @@ export const EMOJI_CATEGORIES: EmojiCategory[] = [
       🧴 lotion
       🕯️ candle
     `),
-  },
+    },
 ];
-
-/** Every emoji by its character, to show recent ones and look them up. */
 export const EMOJI_BY_CHAR = new Map(EMOJI_CATEGORIES.flatMap(c => c.emoji.map(e => [e.char, e] as const)));

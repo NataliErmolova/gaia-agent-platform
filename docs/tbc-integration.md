@@ -30,6 +30,16 @@ Base: `https://test-api.tbcbank.ge` (test). Paths under `/v1/online-installments
 | Status changes feed | `GET /merchant/applications/status-changes` `{merchantKey, take}` then `POST .../status-changes-sync` `{merchantKey, synchronizationRequestId}` | **No callbacks exist: poll.** The poller uses this feed in live mode. Its response field names aren't in TBC's public docs, so the client reads it defensively; unverified against the live sandbox. |
 
 Statuses 0–13 and what the system does with each: see [flows.md](flows.md#tbc-installment-statuses).
+
+**Terms last (R20).** Before confirming at status 5 the Control Tower reads the terms TBC approved from the status
+answer (`term`, `termMonths`, `duration`, `monthlyPayment`, `priceTotal`, read defensively because the public docs
+don't name them) and compares them with the quote and the mandate. A mismatch is cancelled (`/cancel`) instead of
+confirmed, so no money moves. If the answer has no terms, the gate audits `terms_not_reported` and confirms as before.
+The term the agent quoted is sent to the simulator only (TBC's create call has no term field; the customer picks it in
+TBC's window), which is exactly why the check is needed.
+
+**Refunds.** Card refunds go through Flitt `reverse` (simulated in the demo, status `reversed`). Installment refunds are
+recorded as a simulated refund observation; in production they would be a return package for TBC.
 Expiry: an application must reach status 2 or 11 within 24 hours and a final status within 30 days.
 
 **Credentials:** your own app at `myapps.tbcbank.ge` → New App → Online Installments (key + secret), a merchant key and

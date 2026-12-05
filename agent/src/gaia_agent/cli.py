@@ -45,10 +45,15 @@ async def _run(args: argparse.Namespace, mandate_id: str, user: SimulatedUser | 
             on_payment_created=user.on_payment_created if user else None,
             on_signing=user.on_signing if user else None,
             on_poll=user.on_poll if user else None,
+            on_start=user.on_start if user else None,
+            before_payment=user.before_payment if user else None,
             log=print,
         )
         print(f"Agent ({provider.name}) working on mandate {mandate_id}")
-        return await agent.run(mandate_id)
+        report = await agent.run(mandate_id)
+        if user:
+            await user.after_run(report.run_id, report.outcome)
+        return report
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -73,6 +78,9 @@ def main(argv: list[str] | None = None) -> int:
     demo.add_argument("--auto-buy-limit", type=float, default=200)
     demo.add_argument("--reject", action="store_true", help="the user taps 'Do not buy'")
     demo.add_argument("--decline-card", action="store_true", help="the simulated card is declined")
+    demo.add_argument("--scenario", choices=["declined", "bank_terms", "price_change", "refund"], default=None,
+                      help="play an event around the agent (split needs two agents: use the runner)")
+    demo.add_argument("--lang", choices=["en", "ka"], default="en")
 
     serve = sub.add_parser("serve", help="HTTP service that starts paced runs for the demo website")
     serve.add_argument("--host", default="0.0.0.0")
@@ -92,9 +100,12 @@ def main(argv: list[str] | None = None) -> int:
             rest = RestClient(args.url)
             if args.prefer is None and args.method != "both":
                 args.prefer = args.method
-            mandate = rest.create_mandate(default_mandate(args.method, auto_buy_limit=args.auto_buy_limit))
+            if args.scenario == "declined" or args.decline_card:
+                args.method, args.prefer = "both", "card"
+            mandate = rest.create_mandate(default_mandate(args.method, auto_buy_limit=args.auto_buy_limit, lang=args.lang))
             print(f"User signed mandate {mandate['id']}:\n  \"{mandate.get('terms', mandate).get('instruction', '')}\"")
-            user = SimulatedUser(rest, approve=not args.reject, decline_card=args.decline_card)
+            user = SimulatedUser(rest, approve=not args.reject, decline_card=args.decline_card,
+                                 scenarios={args.scenario} if args.scenario else None)
             report = asyncio.run(_run(args, mandate["id"], user))
             print(f"\nDashboard: run {report.run_id} (open the Runs page)")
     except Exception as e:  # surfaced plainly for the CLI user

@@ -46,7 +46,10 @@ public sealed record MandateView(
     decimal? MaxMonthly,
     IReadOnlyList<int>? AllowedTerms,
     decimal AutoBuyLimit,
-    DateTimeOffset ExpiresAt);
+    DateTimeOffset ExpiresAt,
+    string Lang,
+    decimal? MaxTotalCumulative,
+    List<Text.Phrase> Phrases);
 
 public sealed record ContextView(
     string RunId,
@@ -79,13 +82,16 @@ public sealed record RunDetail(
     List<PaymentView> PaymentViews,
     List<ApplicationView> ApplicationViews,
     List<PendingFixRef> PendingFixes,
-    bool SignatureValid);
+    bool SignatureValid,
+    SignedCheckout? SignedCheckout,
+    List<Dispute> Disputes,
+    decimal SpentOnMandateElsewhere);
 
 /// <summary>A card payment with its verified status in words (what the user's phone shows).</summary>
 public sealed record PaymentView(string PayId, decimal Amount, string Currency, PaymentStatus Status, bool Verified, string Words, DateTimeOffset CreatedAt);
 
 /// <summary>An installment application with its verified TBC status in words.</summary>
-public sealed record ApplicationView(string SessionId, decimal PriceTotal, int TermMonths, int Status, bool Verified, string Words, string? RedirectUrl, DateTimeOffset CreatedAt);
+public sealed record ApplicationView(string SessionId, decimal PriceTotal, int TermMonths, int Status, bool Verified, string Words, string? RedirectUrl, DateTimeOffset CreatedAt, ApprovedTerms? Approved);
 
 /// <summary>A paused capability that blocks this run, and the fix waiting for one click.</summary>
 public sealed record PendingFixRef(string FixId, string MerchantId, string Capability, string RuleId, string RuleName);

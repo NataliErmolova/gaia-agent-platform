@@ -14,6 +14,8 @@ public enum RunStage
     AwaitingBank,
     Completed,
     Failed,
+    /// <summary>The merchant accepted a return and the money went back to the user.</summary>
+    Refunded,
 }
 
 public enum ReasonKind { CheapestTotal, FastestDelivery, HasFeature, LowestMonthly, HighestRated, WithinBudget }
@@ -21,7 +23,8 @@ public enum ReasonKind { CheapestTotal, FastestDelivery, HasFeature, LowestMonth
 /// <summary>A reason the agent gives for its choice. Reasons are structured so code can check each one.</summary>
 public sealed record Reason(ReasonKind Kind, string? Feature = null);
 
-public sealed record UserApproval(string OfferId, bool Approved, DateTimeOffset At);
+/// <summary>The user's tap. <see cref="Method"/> is set when the question was to switch how to pay (after a decline).</summary>
+public sealed record UserApproval(string OfferId, bool Approved, DateTimeOffset At, PaymentMethod? Method = null);
 
 public sealed record PassedPrecheck(string Fingerprint, DateTimeOffset At);
 
@@ -42,6 +45,10 @@ public sealed class Run
     public List<PassedPrecheck> PassedPrechecks { get; set; } = new();
     public string? PayId { get; set; }
     public string? SessionId { get; set; }
+    /// <summary>The merchant-signed checkout recorded when the offer was chosen. Payment must match it (R23).</summary>
+    public SignedCheckout? Checkout { get; set; }
+    /// <summary>Set when the agent asks the user to switch payment method (e.g. card declined → installments).</summary>
+    public PaymentMethod? AskedMethod { get; set; }
     public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

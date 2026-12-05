@@ -1,7 +1,15 @@
 namespace ControlTower.Core.Domain;
 
 /// <summary>A shop connected to the platform. In production this comes from the merchant's UCP profile.</summary>
-public sealed record Merchant(string Id, string Name, string Domain, string TbcMerchantKey);
+public sealed record Merchant(string Id, string Name, string Domain, string TbcMerchantKey, string? CheckoutSigningKey = null)
+{
+    /// <summary>
+    /// The key this merchant signs its checkouts with. SIMULATED: the demo merchants live inside the Control Tower, so
+    /// their keys are in config (or derived from the id). In production each merchant signs on its own server (UCP).
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string SigningKey => string.IsNullOrEmpty(CheckoutSigningKey) ? $"simulated-merchant-key:{Id}" : CheckoutSigningKey;
+}
 
 /// <summary>
 /// One product in the shared catalog. Every value that the agent may repeat to a user is traceable to

@@ -1,14 +1,14 @@
-/* DragDrop: the carried item's own place while its copy is under the pointer. */
+
 [data-ds-draggable] {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
 }
-/* In a reorder area its place stays open (the others make room around it). */
+
 [data-ds-drag-source='hide'] {
   opacity: 0;
 }
-/* Dimmed as it lifts; back at once when the copy lands (a fade would flash under it). */
+
 [data-ds-drag-source='dim'] {
   opacity: 0.4;
   transition: opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);

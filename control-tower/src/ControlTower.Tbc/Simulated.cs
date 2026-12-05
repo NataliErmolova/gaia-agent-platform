@@ -20,10 +20,16 @@ public sealed class SimulatedPaymentGateway : IPaymentGateway
     /// <summary>The next charge(s) will get these outcomes, in order (e.g. Declined, then Approved).</summary>
     public void EnqueueOutcome(PaymentStatus status) => _next.Enqueue(status);
 
+    private readonly ConcurrentDictionary<string, PaymentStatus> _plans = new();
+
+    /// <summary>Demo plan: the next charge for an order id starting with <paramref name="orderPrefix"/> gets this outcome.</summary>
+    public void PlanOutcome(string orderPrefix, PaymentStatus status) => _plans[orderPrefix] = status;
+
     public Task<GatewayPayment> ChargeSavedCardAsync(ChargeRequest r, CancellationToken ct)
     {
         if (_byOrder.TryGetValue(r.OrderId, out var existing)) return Task.FromResult(existing);
-        var status = _next.TryDequeue(out var s) ? s : DefaultOutcome;
+        var plan = _plans.Keys.FirstOrDefault(k => r.OrderId.StartsWith(k, StringComparison.Ordinal));
+        var status = plan is not null && _plans.TryRemove(plan, out var planned) ? planned : _next.TryDequeue(out var s) ? s : DefaultOutcome;
         var detail = status == PaymentStatus.Declined ? "decline: insufficient funds (simulated)" : "simulated";
         var p = new GatewayPayment($"sim_pay_{Interlocked.Increment(ref _seq)}", r.OrderId, status, r.Amount, r.Currency, status.ToString().ToLowerInvariant(), detail);
         _byOrder[r.OrderId] = p;
@@ -32,6 +38,15 @@ public sealed class SimulatedPaymentGateway : IPaymentGateway
 
     public Task<GatewayPayment> GetStatusAsync(string orderId, CancellationToken ct) =>
         _byOrder.TryGetValue(orderId, out var p) ? Task.FromResult(p) : throw new GatewayException($"Unknown order {orderId}");
+
+    public Task<GatewayRefund> RefundAsync(string orderId, decimal amount, string currency, string refundId, CancellationToken ct)
+    {
+        if (!_byOrder.TryGetValue(orderId, out var p)) throw new GatewayException($"Unknown order {orderId}");
+        if (p.Status != PaymentStatus.Approved) throw new GatewayException($"Order {orderId} is {p.Status}, nothing to refund");
+        if (amount > p.Amount) throw new GatewayException($"Refund {amount} is more than the paid {p.Amount}");
+        _byOrder[orderId] = p with { Status = PaymentStatus.Reversed, RawStatus = "reversed", Detail = "refunded (simulated)" };
+        return Task.FromResult(new GatewayRefund(refundId, orderId, amount, PaymentStatus.Reversed, true, "simulated refund"));
+    }
 
     /// <summary>Sets the outcome of an existing payment (POST /api/sim/payments/{pay_id}/outcome).</summary>
     public GatewayPayment SetOutcome(string payId, PaymentStatus status)
@@ -51,9 +66,17 @@ public sealed class SimulatedPaymentGateway : IPaymentGateway
 public sealed class SimulatedInstallmentGateway : IInstallmentGateway
 {
     private readonly ConcurrentDictionary<string, int> _status = new();
+    private readonly ConcurrentDictionary<string, ApprovedTerms> _approved = new();
+    private readonly ConcurrentDictionary<string, ApprovedTerms> _plans = new();
     private int _seq;
 
     public string Name => "simulated";
+
+    /// <summary>Demo plan: applications for an order id starting with <paramref name="orderPrefix"/> get these approved terms.</summary>
+    public void PlanApprovedTerms(string orderPrefix, ApprovedTerms terms) => _plans[orderPrefix] = terms;
+
+    /// <summary>Sets the terms the simulated bank approved for a session (POST .../advance with "approved").</summary>
+    public void SetApproved(string sessionId, ApprovedTerms terms) => _approved[sessionId] = terms;
 
     public Task<GatewayApplication> CreateAsync(InstallmentRequest r, CancellationToken ct)
     {
@@ -61,6 +84,11 @@ public sealed class SimulatedInstallmentGateway : IInstallmentGateway
         if (sum != r.PriceTotal) throw new GatewayException($"priceTotal {r.PriceTotal} must equal the sum of products {sum} (TBC returns 400)");
         var id = $"sim_sess_{Interlocked.Increment(ref _seq)}";
         _status[id] = 0;
+        var plan = _plans.Keys.FirstOrDefault(k => r.OrderId.StartsWith(k, StringComparison.Ordinal));
+        if (plan is not null && _plans.TryRemove(plan, out var planned))
+            _approved[id] = planned with { Total = planned.Total ?? r.PriceTotal };
+        else if (r.IntendedTermMonths is { } term)
+            _approved[id] = new ApprovedTerms(term, null, r.PriceTotal);
         return Task.FromResult(new GatewayApplication(id, $"https://sim.tbc-installments.local/sign/{id}"));
     }
 
@@ -79,6 +107,9 @@ public sealed class SimulatedInstallmentGateway : IInstallmentGateway
         _status[sessionId] = 7;
         return Task.CompletedTask;
     }
+
+    public Task<ApprovedTerms?> GetApprovedTermsAsync(string sessionId, string merchantKey, CancellationToken ct) =>
+        Task.FromResult(_status.TryGetValue(sessionId, out var s) && s >= 2 && _approved.TryGetValue(sessionId, out var t) ? t : null);
 
     /// <summary>Moves an application to a status (POST /api/sim/installments/{session_id}/advance), e.g. user signed → 5.</summary>
     public void Advance(string sessionId, int status)

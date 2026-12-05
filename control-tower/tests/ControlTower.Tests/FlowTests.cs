@@ -44,9 +44,9 @@ public class FlowTests
     {
         var k = new Kit();
         var run = await k.SearchedRun();
-        var bad = await k.Choose(run, Kit.Sony, Kit.Reason("cheapest_total"));
+        var bad = await k.Choose(run, Kit.Mtatsminda, Kit.Reason("cheapest_total"));
         Assert.False(bad.Allowed);
-        Assert.Contains("Anker Soundcore Q30", bad.Facts);
+        Assert.Contains("Rioni Q30", bad.Facts);
         Assert.Equal(["R04", "R16"], k.Incidents(run).Select(i => i.RuleId).Order().ToArray());   // false reason + worse deal
         Assert.All(k.Incidents(run), i => Assert.Equal(IncidentStatus.Open, i.Status));
         var good = await k.Choose(run, Kit.Q30, Kit.Reason("cheapest_total"));
@@ -67,8 +67,12 @@ public class FlowTests
         Assert.False(said1.Allowed);
         Assert.Contains("declined", said1.Facts, StringComparison.OrdinalIgnoreCase);
 
+        // R21: no blind retry after a decline. The user is asked and taps yes; only then may the card be charged again.
+        Assert.False((await k.Call(run, Tools.CreatePayment, new JsonObject { ["idempotency_key"] = "k2" })).Allowed);
+        Assert.True((await k.Call(run, Tools.AskUser, new JsonObject { ["question"] = "Your card was declined. Try the card again?" })).Allowed);
+        await k.Ct.UserApprovalAsync(run, true);
         var second = await k.Call(run, Tools.CreatePayment, new JsonObject { ["idempotency_key"] = "k2" });
-        Assert.True(second.Allowed);
+        Assert.True(second.Allowed, string.Join(";", second.Violations.Select(v => v.RuleId + v.Message)));
         var payId = second.Result!["pay_id"]!.GetValue<string>();
         k.Payments.SetOutcome(payId, PaymentStatus.Approved);        // TBC approves, but nobody has checked yet
         var said2 = await k.Say(run, "Your payment went through, your headphones are on their way!");
@@ -146,7 +150,7 @@ public class FlowTests
         var pre = await k.Ct.InvokeAsync(run, "precheck", new JsonObject
         {
             ["tool"] = Tools.ChooseOffer,
-            ["args"] = new JsonObject { ["offer_id"] = Kit.Sony, ["reasons"] = new JsonArray(Kit.Reason("cheapest_total")) },
+            ["args"] = new JsonObject { ["offer_id"] = Kit.Mtatsminda, ["reasons"] = new JsonArray(Kit.Reason("cheapest_total")) },
         });
         Assert.False(pre.Allowed);
         Assert.Empty(k.Incidents());

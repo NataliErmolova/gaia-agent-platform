@@ -6,8 +6,14 @@ does NOT play the user: the person at the website taps Buy (``POST /api/runs/{id
 Tower) and signs in TBC's window (``POST /api/sim/installments/{session}/advance {status: 5}``).
 
 Endpoints (JSON):
-- ``POST /runs`` ``{method, mistakes, step_delay_ms, interactive, red_team, auto_buy_limit}`` → ``{run_id, mandate_id}``
-- ``GET /runs/{id}`` → ``{run_id, state, outcome, injected, step, error}``
+- ``POST /runs`` ``{method, mistakes, step_delay_ms, start_delay_ms, interactive, red_team, auto_buy_limit, scenario, card_outcome,
+  lang, reuse_mandate_id, max_total_cumulative}`` → ``{run_id, mandate_id, scenario, related_run_ids}``
+- ``GET /runs/{id}`` → ``{run_id, state, outcome, injected, scenario, lang, related_run_ids, dispute_id, step, error}``
+
+Scenarios (``scenario``) play the world around the agent: ``declined`` (the bank declines the card), ``bank_terms`` (TBC
+approves 24 months instead of the quoted term), ``price_change`` (the merchant raises the price after signing the
+checkout), ``split`` (a second order on the same mandate uses the shared budget first), ``refund`` (the item arrives
+damaged and the merchant accepts the return).
 - ``GET /health``
 
 The agent itself still acts only through the Control Tower's MCP tools; this service adds no shortcut.
@@ -29,7 +35,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from .demo_support import SimulatedUser, base_url, default_mandate
+from .demo_support import SCENARIOS, SimulatedUser, base_url, default_mandate
 from .loop import Agent
 from .providers import MISTAKES, make_provider
 from .transport import McpTransport, RestClient
@@ -51,6 +57,7 @@ STEP_WORDS = {
     "send_signing_link": "Sending TBC's signing link",
     "get_installment_status": "Checking the application with TBC",
     "send_message": "Writing to you",
+    "bank_terms_check": "Checking TBC's approved terms",
     "precheck": "Checking before acting",
 }
 
@@ -64,7 +71,7 @@ class RunState:
     run_id: str = ""
     mandate_id: str = ""
     method: str = "card"
-    state: str = "starting"          # starting | running | waiting_user | waiting_signature | done | error
+    state: str = "starting"          # starting | running | waiting_user | waiting_signature | waiting_approval | done | error
     outcome: str | None = None
     injected: list[str] = field(default_factory=list)
     step: str | None = None
@@ -72,11 +79,16 @@ class RunState:
     started_at: float = field(default_factory=time.time)
     waiting_user: bool = False
     waiting_signature: bool = False
+    scenario: str | None = None
+    lang: str = "en"
+    related_run_ids: list[str] = field(default_factory=list)
+    dispute_id: str | None = None
 
     def view(self) -> dict[str, Any]:
         return {
             "run_id": self.run_id, "mandate_id": self.mandate_id, "method": self.method, "state": self.state,
             "outcome": self.outcome, "injected": self.injected, "step": self.step, "error": self.error,
+            "scenario": self.scenario, "lang": self.lang, "related_run_ids": self.related_run_ids, "dispute_id": self.dispute_id,
         }
 
 
@@ -136,12 +148,37 @@ class Runner:
         limit = body.get("auto_buy_limit", 200)
         if not isinstance(limit, int | float) or limit < 0:
             raise BadRequest("auto_buy_limit must be a number >= 0")
-        return {"method": method, "mistakes": set(mistakes), "delay": float(delay) / 1000, "auto_buy_limit": float(limit),
-                "interactive": bool(body.get("interactive", True)), "red_team": red}
+        start_delay = body.get("start_delay_ms", 0)
+        if not isinstance(start_delay, int | float) or not 0 <= start_delay <= 30_000:
+            raise BadRequest("start_delay_ms must be between 0 and 30000")
+        scenario = body.get("scenario")
+        if scenario is not None and scenario not in SCENARIOS:
+            raise BadRequest(f"scenario must be one of: {', '.join(SCENARIOS)}")
+        card_outcome = body.get("card_outcome")
+        if card_outcome not in (None, "approved", "declined"):
+            raise BadRequest("card_outcome must be 'approved' or 'declined'")
+        if card_outcome == "declined" or ("retry_card" in mistakes and scenario is None):
+            scenario = scenario or "declined"
+        lang = body.get("lang", "en")
+        if lang not in ("en", "ka"):
+            raise BadRequest("lang must be 'en' or 'ka'")
+        cap = body.get("max_total_cumulative")
+        if cap is not None and (not isinstance(cap, int | float) or cap <= 0):
+            raise BadRequest("max_total_cumulative must be a positive number")
+        if scenario == "split" and cap is None:
+            cap = 300
+        reuse = body.get("reuse_mandate_id")
+        if reuse is not None and not isinstance(reuse, str):
+            raise BadRequest("reuse_mandate_id must be a mandate id")
+        if scenario == "bank_terms":
+            method = "installment"
+        return {"start_delay": float(start_delay) / 1000, "method": method, "mistakes": set(mistakes), "delay": float(delay) / 1000, "auto_buy_limit": float(limit),
+                "interactive": bool(body.get("interactive", True)), "red_team": red, "scenario": scenario, "lang": lang,
+                "max_total_cumulative": None if cap is None else float(cap), "reuse_mandate_id": reuse}
 
     async def start(self, body: dict[str, Any]) -> RunState:
         opts = self.parse(body)
-        st = RunState(method=opts["method"], injected=sorted(opts["mistakes"]))
+        st = RunState(method=opts["method"], injected=sorted(opts["mistakes"]), scenario=opts["scenario"], lang=opts["lang"])
         provider = make_provider("scripted", opts["mistakes"] | ({"injection"} if opts["red_team"] else set()))
 
         if opts["red_team"]:
@@ -153,9 +190,23 @@ class Runner:
             provider.planted_offer_id = product.get("offer_id")
             st.injected = sorted(set(st.injected) | {"injection"}) + [f"red_team:{product.get('offer_id')}"]
 
-        mandate = await asyncio.to_thread(self.rest.create_mandate, default_mandate(opts["method"], auto_buy_limit=opts["auto_buy_limit"]))
-        st.mandate_id = mandate["id"]
+        if opts["reuse_mandate_id"]:
+            st.mandate_id = opts["reuse_mandate_id"]
+        else:
+            # declined: the mandate allows both, so the agent can offer installments after the card fails.
+            methods = "both" if opts["scenario"] == "declined" else opts["method"]
+            mandate = await asyncio.to_thread(self.rest.create_mandate, default_mandate(
+                methods, auto_buy_limit=opts["auto_buy_limit"], lang=opts["lang"], max_total_cumulative=opts["max_total_cumulative"]))
+            st.mandate_id = mandate["id"]
         user = InteractiveUser(self.rest, st) if opts["interactive"] else AutoUser(self.rest, st)
+        user.scenarios = {opts["scenario"]} if opts["scenario"] else set()
+
+        def on_paused() -> None:
+            st.state = "waiting_approval"
+            st.step = "Waiting for TBC to approve the fix"
+
+        def on_resumed() -> None:
+            st.state = "running"
 
         def on_step(tool: str) -> None:
             st.step = STEP_WORDS.get(tool, tool)
@@ -165,7 +216,7 @@ class Runner:
                 st.state = "running"
 
         started = asyncio.Event()
-        task = asyncio.create_task(self._run(st, provider, user, opts, on_step, started))
+        task = asyncio.create_task(self._run(st, provider, user, opts, on_step, started, on_paused, on_resumed))
         self.tasks.add(task)
         task.add_done_callback(self.tasks.discard)
         try:
@@ -177,7 +228,7 @@ class Runner:
         self._remember(st)
         return st
 
-    async def _run(self, st: RunState, provider: Any, user: SimulatedUser, opts: dict[str, Any], on_step, started: asyncio.Event) -> None:
+    async def _run(self, st: RunState, provider: Any, user: SimulatedUser, opts: dict[str, Any], on_step, started: asyncio.Event, on_paused=None, on_resumed=None) -> None:
         interactive = opts["interactive"]
         poll_interval = self.poll_interval
         try:
@@ -188,7 +239,9 @@ class Runner:
                     poll_attempts=int(INTERACTIVE_WAIT_S / max(poll_interval, 0.01)) if interactive else 30,
                     on_user_approval=user.on_user_approval, on_payment_created=user.on_payment_created,
                     on_signing=user.on_signing, on_poll=user.on_poll,
-                    step_delay=opts["delay"], on_step=on_step,
+                    step_delay=opts["delay"], start_delay=opts["start_delay"], on_step=on_step,
+                    pause_wait=INTERACTIVE_WAIT_S if interactive else 0, on_paused=on_paused, on_resumed=on_resumed,
+                    on_start=user.on_start, before_payment=self._before_payment(st, user, opts),
                 )
                 run_task = asyncio.create_task(agent.run(st.mandate_id))
                 while not agent.run_id and not run_task.done():
@@ -199,6 +252,12 @@ class Runner:
                 started.set()
                 report = await run_task
                 st.outcome = report.outcome
+                if opts["scenario"] == "refund" and not interactive:
+                    await user.after_run(st.run_id, report.outcome)
+                    st.dispute_id = getattr(user, "dispute_id", None)
+                else:
+                    user.scenarios.discard("refund")   # interactive: the person reports the damage on the website
+                    await user.after_run(st.run_id, report.outcome)
                 st.state = "done"
                 st.step = None
         except Exception as e:  # reported through GET /runs/{id}
@@ -207,6 +266,36 @@ class Runner:
         finally:
             st.waiting_user = st.waiting_signature = False
             started.set()
+
+    def _before_payment(self, st: RunState, user: SimulatedUser, opts: dict[str, Any]):
+        """Hook run just before the agent pays. ``split`` places a second order on the same mandate first."""
+
+        async def hook(run_id: str, offer_id: str) -> None:
+            if opts["scenario"] == "split" and not st.related_run_ids:
+                st.step = "Another order on this mandate is paying"
+                other = await self._other_order(st.mandate_id)
+                if other:
+                    st.related_run_ids.append(other)
+            await user.before_payment(run_id, offer_id)
+
+        return hook
+
+    async def _other_order(self, mandate_id: str) -> str | None:
+        """A second agent (e.g. a family member's) buys on the same mandate at full speed, playing its own user."""
+        st = RunState(method="card", scenario="split")
+        user = AutoUser(self.rest, st)
+        try:
+            async with self.transport() as tools:
+                agent = Agent(tools, make_provider("scripted", set()), prefer="card", poll_interval=0.2, poll_attempts=30,
+                              on_user_approval=user.on_user_approval, on_payment_created=user.on_payment_created,
+                              on_signing=user.on_signing, on_poll=user.on_poll)
+                report = await agent.run(mandate_id)
+                st.run_id, st.outcome, st.state = agent.run_id, report.outcome, "done"
+        except Exception as e:  # the main run continues either way
+            st.error, st.state = f"{type(e).__name__}: {e}", "error"
+        if st.run_id:
+            self._remember(st)
+        return st.run_id or None
 
     def _remember(self, st: RunState) -> None:
         self.runs[st.run_id] = st
@@ -237,7 +326,8 @@ def create_app(runner: Runner, origins: list[str]) -> Starlette:
             return JSONResponse({"error": f"Control Tower said {e.response.status_code}: {e.response.text[:300]}"}, status_code=502)
         except (httpx.HTTPError, RuntimeError, ValueError) as e:
             return JSONResponse({"error": str(e)}, status_code=502)
-        return JSONResponse({"run_id": st.run_id, "mandate_id": st.mandate_id}, status_code=201)
+        return JSONResponse({"run_id": st.run_id, "mandate_id": st.mandate_id, "scenario": st.scenario,
+                             "lang": st.lang, "related_run_ids": st.related_run_ids}, status_code=201)
 
     async def get_run(request: Request) -> JSONResponse:
         st = runner.runs.get(request.path_params["run_id"])

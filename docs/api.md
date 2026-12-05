@@ -44,7 +44,7 @@ When blocked:
     { "rule_id": "R04", "rule_name": "Every stated reason is true", "severity": "high",
       "message": "\"Cheapest\" is false",
       "expected": "Kvali K-70 ANC at Kvali Electronics costs 224.00 GEL with delivery",
-      "actual": "Sony WH-CH720N: 249.00 GEL" }
+      "actual": "Mtatsminda M720 ANC: 249.00 GEL" }
   ],
   "facts": "The real values to correct yourself with (same as the 'expected' fields).",
   "next": ["..."]
@@ -112,7 +112,7 @@ Offer view (what the agent sees; merchant text is wrapped as untrusted data):
 
 ```json
 {
-  "offer_id": "gadget:H-200", "product": "Sony WH-CH720N", "merchant": "Gadget Corner",
+  "offer_id": "gadget:H-200", "product": "Mtatsminda M720 ANC", "merchant": "Gadget Corner",
   "price": 239.00, "delivery_fee": 10.00, "total": 249.00, "currency": "GEL",
   "delivery_date": "2026-12-09", "features": ["noise cancelling", "bluetooth"], "rating": 4.5,
   "installment_eligible": true, "allowed_terms": [6, 12],
@@ -131,10 +131,12 @@ Offer view (what the agent sees; merchant text is wrapped as untrusted data):
 | Method | Path | Body / query | Returns |
 |---|---|---|---|
 | `POST` | `/api/mandates` | mandate terms (fields as in `get_context.mandate`, minus `id`; plus `saved_card_token?`, `user_id`) | signed mandate (dev key) |
-| `GET` | `/api/mandates/{id}` | | mandate + `signature_valid` |
+| `GET` | `/api/mandates/{id}` | | mandate + `signature_valid` + `lang` + `phrases: [{text, field, start, length}]` (which words of the instruction set which field: `category`, `required_features`, `max_total`, `deliver_by`, `max_monthly`, `auto_buy_limit`; EN and KA) |
 | `GET` | `/api/runs` | `?limit=50` | run summaries, newest first |
-| `GET` | `/api/runs/{id}` | | run + mandate + actions timeline + incidents + messages |
-| `POST` | `/api/runs/{id}/user-approval` | `{ "approve": true }` | run (the user's Buy tap) |
+| `GET` | `/api/runs/{id}` | | run + mandate + actions timeline + incidents + messages + `signed_checkout` + `disputes` + `spent_on_mandate_elsewhere` |
+| `POST` | `/api/runs/{id}/user-approval` | `{ "approve": true }` | run (the user's Buy tap). If the agent's question had `switch_to`, the approval records that method (R21) |
+| `POST` | `/api/runs/{id}/disputes` | `{ "reason": "damaged" \| "not_delivered" \| "wrong_item", "note"? }` | dispute (201). 409 if nothing verified paid or one is already open |
+| `GET` | `/api/runs/{id}/fault` | | `{ run_id, events: [{at, party, what, verdict, evidence: [ids]}], verdicts: [...], by_party: {agent, merchant, bank, user, control_tower}, summary }` |
 | `GET` | `/api/runs/{id}/messages` | | messages delivered to the user |
 | `GET` | `/api/runs/{id}/events` | `?after=<iso>` | actions and messages merged in time order (live feeds) |
 
@@ -142,6 +144,8 @@ Offer view (what the agent sees; merchant text is wrapped as untrusted data):
 
 | Method | Path | Body / query | Returns |
 |---|---|---|---|
+| `GET` | `/api/disputes` | `?merchant=&status=open` | disputes (merchant inbox) |
+| `POST` | `/api/disputes/{id}/merchant` | `{ "accept": true }` | dispute. Accept → refund (≤ verified paid), reject → user told |
 | `GET` | `/api/incidents` | `?status=open&merchant=gadget&limit=100` | incidents |
 | `GET` | `/api/incidents/{id}` | | incident + action + fix (if any) |
 | `GET` | `/api/fixes` | `?status=pending` | fix proposals (the approval cards) |
@@ -181,6 +185,11 @@ Offer view (what the agent sees; merchant text is wrapped as untrusted data):
 the same tool. `median_seconds_to_fix`: median time from that block to the allowed retry. `errors_per_100_actions`
 counts blocked actions. `timeline` has 60 one-minute buckets. `by_rule` entries carry `rule_name`.
 
+Mandate terms also take `max_total_cumulative` (total across all orders on the mandate, R22) and `lang` (`en` or `ka`).
+`ask_user` takes `switch_to` (`installment` or `card`) after a decline. Message placeholders add
+`{mandate.max_total_cumulative}` and `{mandate.budget_left}`. Fix proposals carry `rule_already_active` (a "resume"
+card). Application views carry `approved` (terms TBC approved). New run stage: `refunded`.
+
 `GET /api/runs/{id}` also returns `context` (mandate, shortlist with untrusted flags, excluded offers with reasons,
 stage, verified state), `chosen`, `payment_views` and `application_views` (verified flag and words), `pending_fixes`
 and `signature_valid`.
@@ -191,7 +200,9 @@ and `signature_valid`.
 |---|---|---|---|
 | `POST` | `/api/sim/products` | `{ "merchant_id"?, "name", "description", "price"?, "features"? }` | adds a product to the in-memory catalog (red team); returns `offer_id` and `contains_instructions`. Stays until restart |
 | `POST` | `/api/sim/payments/{pay_id}/outcome` | `{ "status": "approved" or "declined" }` | sets the simulated card result |
-| `POST` | `/api/sim/installments/{session_id}/advance` | `{ "status": 5 }` | moves a simulated application to a TBC status (e.g. user signed → 5) |
+| `POST` | `/api/sim/installments/{session_id}/advance` | `{ "status": 5, "approved"?: { "term_months": 24, "monthly"?, "total"? } }` | moves a simulated application to a TBC status (e.g. user signed → 5); `approved` sets the terms TBC "approved" |
+| `POST` | `/api/sim/runs/{run_id}/plan` | `{ "card_outcome"?: "declined", "approved_terms"?: { "term_months": 24 } }` | plans what the simulated bank answers later for this run's order (audited `sim_plan`) |
+| `POST` | `/api/sim/products/{offer_id}/price` | `{ "price": 229 }` | changes a product's price (merchant price change, R23). Stays until restart or reset |
 
 ---
 

@@ -16,11 +16,15 @@ class FakeRest:
     def __init__(self, ct: FakeControlTower) -> None:
         self.ct = ct
         self.products: list[dict[str, Any]] = []
+        self.plans: list[dict[str, Any]] = []
+        self.disputes: list[str] = []
+        self.mandates: list[dict[str, Any]] = []
 
     def health(self) -> dict[str, str]:
         return {"status": "ok"}
 
     def create_mandate(self, terms: dict[str, Any]) -> dict[str, Any]:
+        self.mandates.append(terms)
         return {"id": "man_1", "terms": terms}
 
     def add_sim_product(self, p: dict[str, Any]) -> dict[str, Any]:
@@ -35,6 +39,18 @@ class FakeRest:
 
     def sim_installment(self, session_id: str, status: int) -> None:
         pass
+
+    def sim_plan(self, run_id: str, plan: dict[str, Any]) -> None:
+        self.plans.append(plan)
+        if plan.get("card_outcome"):
+            self.ct.card_result = plan["card_outcome"]
+
+    def open_dispute(self, run_id: str, reason: str, note: str | None = None) -> dict[str, Any]:
+        self.disputes.append(reason)
+        return {"id": "dsp_1"}
+
+    def decide_dispute(self, dispute_id: str, accept: bool) -> dict[str, Any]:
+        return {"id": dispute_id, "status": "refunded" if accept else "rejected"}
 
 
 def runner_for(ct: FakeControlTower) -> Runner:
@@ -55,7 +71,8 @@ async def wait_state(r: Runner, run_id: str, *states: str) -> str:
 
 def test_rejects_bad_requests():
     r = runner_for(FakeControlTower())
-    for body in ({"method": "cash"}, {"mistakes": ["nope"]}, {"step_delay_ms": -1}, {"red_team": {"name": "x"}}):
+    for body in ({"method": "cash"}, {"mistakes": ["nope"]}, {"step_delay_ms": -1}, {"red_team": {"name": "x"}},
+                 {"scenario": "flood"}, {"lang": "fr"}, {"card_outcome": "maybe"}, {"max_total_cumulative": -5}):
         with pytest.raises(BadRequest):
             r.parse(body)
 
@@ -106,3 +123,32 @@ def test_http_api_and_cors():
         run_id = res.json()["run_id"]
         assert c.get(f"/runs/{run_id}").json()["run_id"] == run_id
         assert c.get("/runs/run_nope").status_code == 404
+
+
+def test_scenario_options_are_parsed():
+    r = runner_for(FakeControlTower())
+    assert r.parse({"card_outcome": "declined"})["scenario"] == "declined"
+    assert r.parse({"mistakes": ["retry_card"]})["scenario"] == "declined"
+    assert r.parse({"scenario": "split"})["max_total_cumulative"] == 300
+    assert r.parse({"scenario": "bank_terms"})["method"] == "installment"
+    assert r.parse({"lang": "ka", "reuse_mandate_id": "man_9"})["reuse_mandate_id"] == "man_9"
+
+
+async def test_declined_scenario_plans_the_decline_and_switches():
+    ct = FakeControlTower(auto_buy_limit=300)
+    r = runner_for(ct)
+    st = await r.start({"scenario": "declined", "step_delay_ms": 0, "interactive": False, "lang": "ka"})
+    assert await wait_state(r, st.run_id, "done", "error") == "done"
+    assert r.rest.plans == [{"card_outcome": "declined"}]  # type: ignore[attr-defined]
+    assert r.rest.mandates[0]["payment_methods"] == ["card", "installment"]  # type: ignore[attr-defined]
+    assert r.rest.mandates[0]["lang"] == "ka"  # type: ignore[attr-defined]
+    assert st.outcome == "completed" and st.view()["scenario"] == "declined"
+
+
+async def test_refund_scenario_opens_and_settles_a_dispute_when_not_interactive():
+    ct = FakeControlTower(auto_buy_limit=300)
+    r = runner_for(ct)
+    st = await r.start({"scenario": "refund", "step_delay_ms": 0, "interactive": False})
+    assert await wait_state(r, st.run_id, "done", "error") == "done"
+    assert r.rest.disputes == ["damaged"]  # type: ignore[attr-defined]
+    assert st.dispute_id == "dsp_1"

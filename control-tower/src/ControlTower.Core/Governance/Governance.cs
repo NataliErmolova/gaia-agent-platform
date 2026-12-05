@@ -19,7 +19,8 @@ public sealed record RunSnapshot(
     List<PaymentRecord> Payments,
     List<InstallmentApplication> Applications,
     Dictionary<string, Observation> Observations,
-    DateTimeOffset At);
+    DateTimeOffset At,
+    SignedCheckout? Checkout = null);
 
 /// <summary>One action the agent attempted, the decision, and (if it ran) the result. The timeline on the dashboard.</summary>
 public sealed record ActionRecord(
@@ -102,7 +103,8 @@ public sealed record FixProposal(
     FixStatus Status,
     DateTimeOffset CreatedAt,
     string? DecidedBy = null,
-    DateTimeOffset? DecidedAt = null);
+    DateTimeOffset? DecidedAt = null,
+    bool RuleAlreadyActive = false);
 
 /// <summary>A caught mistake saved as a regression test: this exact action in this exact state must stay blocked.</summary>
 public sealed record EvalCase(

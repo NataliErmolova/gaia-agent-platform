@@ -94,7 +94,14 @@ public sealed class FlittClient(HttpClient http, FlittOptions options) : IPaymen
         return ToPayment(await PostAsync("/api/status/order_id", req, ct), orderId);
     }
 
-    /// <summary>Full or partial refund. reverse_id makes retries safe. (Refund agent is on the roadmap.)</summary>
+    public async Task<GatewayRefund> RefundAsync(string orderId, decimal amount, string currency, string refundId, CancellationToken ct)
+    {
+        var r = await ReverseAsync(orderId, amount, currency, refundId, ct);
+        var status = FlittSignature.MapStatus(r["reverse_status"]?.ToString() == "approved" ? "reversed" : r["order_status"]?.ToString());
+        return new GatewayRefund(refundId, orderId, amount, status, false, r["response_description"]?.ToString());
+    }
+
+    /// <summary>Full or partial refund. reverse_id makes retries safe.</summary>
     public async Task<JsonObject> ReverseAsync(string orderId, decimal amount, string currency, string reverseId, CancellationToken ct)
     {
         var req = new JsonObject

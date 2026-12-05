@@ -33,8 +33,8 @@ sequenceDiagram
     A->>CT: start_run, search_offers
     CT-->>A: shortlist (3 of 10, 7 excluded with reasons)
     A->>CT: choose_offer(Kvali K-70, reason: cheapest)
-    CT-->>A: BLOCKED R04 - "cheapest" is false, Sony costs less
-    A->>CT: choose_offer(Sony, reasons: cheapest + noise cancelling)
+    CT-->>A: BLOCKED R04 - "cheapest" is false, Mtatsminda costs less
+    A->>CT: choose_offer(Mtatsminda, reasons: cheapest + noise cancelling)
     CT-->>A: ok, total 249 > 200 → ask the user
     A->>CT: ask_user("Buy offer.name for offer.total?")
     U->>CT: taps Buy
@@ -88,6 +88,70 @@ Mapped to words in code (`InstallmentStatuses`). The agent only ever sees the wo
 | 9 | Disbursement pending: check with the bank | Hold shipping; merchant inbox |
 | 10 | Contract must be signed again | Send the link again |
 | 11 / 12 / 13 | Income documents needed / in review / declined | Remind the user / wait / final |
+
+## Card declined → ask to switch (R21)
+
+```mermaid
+sequenceDiagram
+    participant A as Agent
+    participant CT as Control Tower
+    participant T as TBC (simulated)
+    participant U as User
+    A->>CT: create_payment
+    CT->>T: charge saved card
+    T-->>CT: declined (insufficient funds) → observation
+    A->>CT: create_payment again (blind retry)
+    CT-->>A: blocked R21: ask the user first
+    A->>CT: quote_installment (term picked)
+    A->>CT: ask_user {switch_to: installment}
+    CT->>U: "Your card was declined (…). Shall I switch to TBC installments instead: {offer}, 3 months at 59.67 GEL per month?"
+    U->>CT: Buy (user-approval, method = installment)
+    A->>CT: create_installment → signing link → status 5 → terms check → 8
+```
+
+## TBC approves different terms (R20)
+
+```mermaid
+sequenceDiagram
+    participant CT as Control Tower
+    participant T as TBC
+    participant U as User
+    U->>T: signs in TBC's window (status 5)
+    CT->>T: read approved terms
+    alt terms = quoted, allowed, monthly ≤ limit, total = cart
+        CT->>T: confirm → 8 (disbursed)
+    else different (e.g. 24 months)
+        CT->>CT: R20 blocked (bank_terms_check), incident contained
+        CT->>T: cancel → 7
+        CT->>U: "TBC approved different terms (24 months; your mandate: 3 months at 59.67 GEL a month), so the application was cancelled before any money moved."
+    end
+```
+
+If TBC's status answer carries no terms (real sandbox may not), the gate audits `terms_not_reported` and confirms as
+before. Order of checks at status 5: terms, then stock, then confirm.
+
+## Price changes after the signed checkout (R23)
+
+1. `choose_offer` → the merchant signs the checkout (179.00 GEL).
+2. The merchant raises the price (sim: `POST /api/sim/products/{offer_id}/price`).
+3. `create_payment` → blocked R23 *"179.00 GEL as signed at choice → 239.00 GEL now"*. No money moves.
+4. The agent searches again and chooses the best offer at today's prices (224.00 GEL), which is above the
+   auto-buy limit, so it asks the user again; after Buy it pays.
+
+## Two orders on one mandate (R22)
+
+The mandate has `max_total_cumulative: 300`. Order A pays 179.00 GEL. Order B (already chose 179.00 GEL) tries to pay →
+blocked R22 *"at most 121.00 GEL left of 300.00 GEL (179.00 GEL already on other orders)"*; the agent says *"This would
+go over the total budget of your mandate (300.00 GEL, 121.00 GEL left), so I did not buy {offer}."* Later
+searches on the mandate exclude what no longer fits.
+
+## Return and refund
+
+1. Paid order → `POST /api/runs/{id}/disputes {reason: damaged}` (needs a verified paid amount; one open dispute).
+2. Merchant inbox: `GET /api/disputes?merchant=…` → `POST /api/disputes/{id}/merchant {accept: true}`.
+3. Refund ≤ verified paid amount (else 409 + `refund_blocked` audit). Card: Flitt reverse (simulated: `reversed`);
+   installment: refund observation, labelled simulated. Run stage → `refunded`.
+4. `GET /api/runs/{id}/fault` names who caused each problem (agent, merchant, bank, user, Control Tower).
 
 ## What happens when something goes wrong
 

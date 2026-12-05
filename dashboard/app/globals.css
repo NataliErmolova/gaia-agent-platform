@@ -1,10 +1,5 @@
-/* Import dynamic Tailwind classes for LiveRenderer */
 
-/* FontAwesome core CSS must be inlined here, BEFORE @tailwind utilities: its
-   `.svg-inline--fa { height: 1em }` ties Tailwind's `.h-*`/`.w-*` on specificity,
-   so the later rule wins. Importing it via layout.tsx put it in a separate chunk
-   that loaded AFTER the utilities chunk, forcing every sized icon to 1em in prod.
-   Inlining it into this file keeps the utilities last so icon sizing works. */
+
 @import '@fortawesome/fontawesome-svg-core/styles.css';
 
 @tailwind base;
@@ -36,23 +31,11 @@ textarea,
 select {
   touch-action: manipulation;
 }
-/* The 16px (no iOS zoom on focus) is the legacy site's. System parts set their own type: the guard
-   skips a system component's own control and any control carrying a system text style. */
+
 :where(input, textarea, select):where(:not([data-ds-component], [class^='ds-text-'], [class*=' ds-text-'])) {
   font-size: 16px;
 }
 
-/**
- * Staggered entrance that does not wait for hydration.
- *
- * The resting state is visible and the keyframes animate *from* hidden, so content that never gets
- * animated stays on screen. A JS-driven equivalent (framer-motion `initial="hidden"`) is the
- * opposite: it paints opacity 0 into the server HTML and only clears once React has hydrated, which
- * shows the page furniture over an empty region for the whole hydration window even though the data
- * is already in the markup.
- *
- * Stagger comes from --enter-delay so callers set one custom property per item.
- */
 @keyframes enter-rise {
   from {
     opacity: 0;
@@ -69,10 +52,6 @@ select {
   animation-delay: var(--enter-delay, 0ms);
 }
 
-/**
- * Storage rows arriving after a folder change: a short rise that follows the level zoom, each row
- * a beat after the one above (--enter-delay). Nothing on the first paint of a listing.
- */
 @keyframes ds-row-in {
   from {
     opacity: 0;
@@ -89,10 +68,6 @@ select {
   animation-delay: var(--enter-delay, 0ms);
 }
 
-/**
- * A row just made (a new file, folder or upload): it grows into its place from a touch above and
- * carries a brand tint that drains away, so the eye finds it and then nothing is left behind.
- */
 @keyframes ds-row-born {
   0% {
     opacity: 0;
@@ -115,10 +90,6 @@ select {
   animation: ds-row-born 1.4s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/**
- * A row being deleted: it shrinks out of its place and stays gone while the server answers; the
- * rows after it then glide up to close the gap (the listing's own move, not this one).
- */
 @keyframes ds-row-dying {
   to {
     opacity: 0;
@@ -141,7 +112,6 @@ select {
   }
 }
 
-/** Rejection feedback for one-time-code entry. Paired with colour, never carrying meaning alone. */
 @keyframes code-shake {
   0%,
   100% {
@@ -409,25 +379,24 @@ select {
 
 @layer base {
   :root {
-    /* Light theme variables */
+    
     --generic-white: rgba(255, 255, 255, 1);
     --generic-black: rgba(0, 0, 0, 1);
     --bg-solid-base: rgba(242, 242, 247, 1);
     --bg-solid-base-dynamic: #F2F2F7;
 
-    /* Light gray background */
+    
     --bg-solid-primary: rgba(255, 255, 255, 1);
-    /* White */
+    
     --bg-solid-secondary: rgba(242, 242, 247, 1);
 
     --bg-solid-primary-rgb: 255, 255, 255;
     --bg-solid-base-rgb: 242, 242, 247;
 
-
     --white: rgba(255, 255, 255, 1);
     --black: rgba(0, 0, 0, 1);
 
-    /* Background opacity colors */
+    
     --bg-opacity-white-quaternary: rgba(255, 255, 255, 0.32);
     --bg-opacity-white-tertiary: rgba(255, 255, 255, 0.64);
     --bg-opacity-white-secondary: rgba(255, 255, 255, 0.72);
@@ -440,72 +409,69 @@ select {
     --bg-opacity-base-primary: rgba(255, 255, 255, 0.8);
     --progressive-blur-rgb: 255, 255, 255;
 
-    /* Gray opacity backgrounds */
+    
     --bg-opacity-gray-quaternary: rgba(242, 242, 247, 0.32);
     --bg-opacity-gray-tertiary: rgba(242, 242, 247, 0.64);
     --bg-opacity-gray-secondary: rgba(242, 242, 247, 0.72);
     --bg-opacity-gray-primary: rgba(242, 242, 247, 0.8);
 
-    /* Text colors */
+    
     --text-quaternary: rgba(0, 0, 0, 0.32);
     --text-tertiary: rgba(0, 0, 0, 0.6);
     --text-secondary: rgba(0, 0, 0, 0.72);
     --text-primary: rgba(0, 0, 0, 0.88);
 
-    /* Text colors - onDark */
+    
     --text-quaternary-onDark: rgba(255, 255, 255, 0.36);
     --text-tertiary-onDark: rgba(255, 255, 255, 0.64);
     --text-secondary-onDark: rgba(255, 255, 255, 0.76);
     --text-primary-onDark: rgba(255, 255, 255, 0.92);
 
-    /* Strokes */
+    
     --stroke-tertiary: rgba(0, 0, 0, 0.04);
     --stroke-secondary: rgba(0, 0, 0, 0.08);
     --stroke-primary: rgba(0, 0, 0, 0.12);
 
-    /* Layer system (components/layers), from the app UI Figma variables
-       (.design DS-SPEC). Aliases of existing tokens where one exists; the Figma name is
-       given beside each. The four new values (gradient/12, Static 3, the island and Aibar shadows,
-       the avatar drop shadow, the 10px layer blur) are named after their Figma variable or effect. */
-    --layer-tray-fill: var(--bg-opacity-white-quaternary); /* bg/opacity/classic/quaternary */
-    --layer-small-tray-fill: var(--bg-opacity-gray-tertiary); /* bg/opacity/gray/tertiary */
-    --layer-crumb-fill: var(--bg-opacity-white-secondary); /* bg/opacity/classic/secondary */
-    --layer-card-overlay: var(--bg-opacity-white-tertiary); /* bg/opacity/classic/tertiary */
-    --layer-surface-fill: var(--bg-solid-primary); /* bg/solid/primary */
-    --layer-edge-stroke: var(--app-color-stroke-gradient-32); /* stroke/gradient/32 */
-    --layer-surface-stroke: var(--stroke-secondary); /* stroke/classic/secondary */
-    --layer-disc-stroke: var(--stroke-tertiary); /* stroke/classic/tertiary */
-    --bg-opacity-gradient-12: rgba(255, 255, 255, 0.12); /* bg/opacity/gradient/12 */
-    --box-shadow-static-3: 0px 0px 80px 0px rgba(0, 0, 0, 0.24); /* Drop shadow/Static 3 */
+    
+    --layer-tray-fill: var(--bg-opacity-white-quaternary); 
+    --layer-small-tray-fill: var(--bg-opacity-gray-tertiary); 
+    --layer-crumb-fill: var(--bg-opacity-white-secondary); 
+    --layer-card-overlay: var(--bg-opacity-white-tertiary); 
+    --layer-surface-fill: var(--bg-solid-primary); 
+    --layer-edge-stroke: var(--ui-color-stroke-gradient-32); 
+    --layer-surface-stroke: var(--stroke-secondary); 
+    --layer-disc-stroke: var(--stroke-tertiary); 
+    --bg-opacity-gradient-12: rgba(255, 255, 255, 0.12); 
+    --box-shadow-static-3: 0px 0px 80px 0px rgba(0, 0, 0, 0.24); 
     --box-shadow-island: 0px 0px 40px 0px rgba(0, 0, 0, 0.12);
     --box-shadow-aibar: 0px 0px 16px 0px rgba(0, 0, 0, 0.08);
     --drop-shadow-avatar: 0px 2px 1.5px rgba(0, 0, 0, 0.04);
     --blur-layer: 10px;
-    /* Column tray (DS-SPEC section 5): the body of a section panel. */
-    --layer-column-fill: var(--bg-opacity-base-tertiary); /* bg/opacity/base/tertiary */
+    
+    --layer-column-fill: var(--bg-opacity-base-tertiary); 
     --box-shadow-column: 0px 0px 25px 3px rgba(0, 0, 0, 0.12), 0px 60px 90px -30px rgba(0, 0, 0, 0.24);
-    /* Media card and folder tile (Figma 15829:18978, Storage 12987:50531). */
-    --box-shadow-static-1: 0px 0px 24px 0px rgba(0, 0, 0, 0.08); /* Drop shadow/Static 1 */
-    --box-shadow-media-card: 0px 0px 16px 0px rgba(0, 0, 0, 0.12); /* Product Card effect */
-    /* Panel contents (DS-SPEC section 5, Figma 17093:32080). */
+    
+    --box-shadow-static-1: 0px 0px 24px 0px rgba(0, 0, 0, 0.08); 
+    --box-shadow-media-card: 0px 0px 16px 0px rgba(0, 0, 0, 0.12); 
+    
     --box-shadow-section-card: 0px 2px 4px 0px rgba(0, 0, 0, 0.04), 0px 4px 6px 0px rgba(0, 0, 0, 0.08);
     --tag-green-fill: rgba(52, 199, 89, 0.08);
     --tag-green-text: rgba(46, 175, 78, 1);
     --tag-blue-fill: rgba(0, 122, 255, 0.08);
 
-    /* Stroke Gradients */
-    --app-color-stroke-gradient-0: rgba(255, 255, 255, 0.08);
-    --app-color-stroke-gradient-12: rgba(255, 255, 255, 0.32);
-    --app-color-stroke-gradient-32: rgba(255, 255, 255, 0.8);
-    --app-gradient-stroke: linear-gradient(
+    
+    --ui-color-stroke-gradient-0: rgba(255, 255, 255, 0.08);
+    --ui-color-stroke-gradient-12: rgba(255, 255, 255, 0.32);
+    --ui-color-stroke-gradient-32: rgba(255, 255, 255, 0.8);
+    --ui-gradient-stroke: linear-gradient(
       100deg,
-      var(--app-color-stroke-gradient-32) 0%,
-      var(--app-color-stroke-gradient-0) 22.98%,
-      var(--app-color-stroke-gradient-0) 32.18%,
-      var(--app-color-stroke-gradient-12) 57.46%
+      var(--ui-color-stroke-gradient-32) 0%,
+      var(--ui-color-stroke-gradient-0) 22.98%,
+      var(--ui-color-stroke-gradient-0) 32.18%,
+      var(--ui-color-stroke-gradient-12) 57.46%
     );
 
-    /* Gray shades */
+    
     --gray-shades-1: rgba(242, 242, 247, 1);
     --gray-shades-2: rgba(229, 229, 234, 1);
     --gray-shades-3: rgba(209, 209, 214, 1);
@@ -518,13 +484,13 @@ select {
     --gray-shades--2: rgba(44, 44, 46, 1);
     --gray-shades--1: rgb(27, 27, 29);
 
-    /* Gray fills */
+    
     --gray-fill-quaternary: rgba(116, 116, 128, 0.08);
     --gray-fill-tertiary: rgba(118, 118, 128, 0.12);
     --gray-fill-secondary: rgba(120, 120, 128, 0.16);
     --gray-fill-primary: rgba(120, 120, 128, 0.2);
 
-    /* Green colors */
+    
     --green-shades-24: rgba(37, 159, 67, 1);
     --green-shades-12: rgba(42, 184, 77, 1);
     --green-shades-base: rgba(48, 209, 88, 1);
@@ -535,7 +501,7 @@ select {
     --green-fill-secondary: rgba(48, 209, 88, 0.32);
     --green-fill-primary: rgba(48, 209, 88, 0.36);
 
-    /* Primary colors */
+    
     --primary-shades-24: rgba(118, 120, 253, 1);
     --primary-shades-12: rgba(97, 100, 252, 1);
     --primary-shades-base: rgba(75, 78, 252, 1);
@@ -547,7 +513,7 @@ select {
     --primary-fill-primary: rgba(75, 78, 252, 0.2);
     --editor-selection-bg: rgba(75, 78, 252, 0.18);
 
-    /* Orange colors */
+    
     --orange-shades-24: rgba(255, 174, 61, 1);
     --orange-shades-12: rgba(255, 162, 31, 1);
     --orange-shades-base: rgba(255, 149, 0, 1);
@@ -558,7 +524,7 @@ select {
     --orange-fill-secondary: rgba(255, 149, 0, 0.16);
     --orange-fill-primary: rgba(255, 149, 0, 0.2);
 
-    /* Yellow colors */
+    
     --yellow-shades-24: rgba(173, 138, 0, 1);
     --yellow-shades-12: rgba(214, 171, 0, 1);
     --yellow-shades-base: rgba(255, 204, 0, 1);
@@ -569,7 +535,7 @@ select {
     --yellow-fill-secondary: rgba(255, 204, 0, 0.32);
     --yellow-fill-primary: rgba(255, 204, 0, 0.36);
 
-    /* Red colors */
+    
     --red-shades-24: rgba(255, 106, 98, 1);
     --red-shades-12: rgba(255, 83, 73, 1);
     --red-shades-base: rgba(255, 59, 48, 1);
@@ -580,7 +546,7 @@ select {
     --red-fill-secondary: rgba(255, 59, 48, 0.16);
     --red-fill-primary: rgba(255, 59, 48, 0.2);
 
-    /* Purple colors */
+    
     --purple-shades-24: rgba(195, 112, 242, 1);
     --purple-shades-12: rgba(185, 92, 240, 1);
     --purple-shades-base: rgba(175, 82, 222, 1);
@@ -590,14 +556,14 @@ select {
     --purple-fill-tertiary: rgba(175, 82, 222, 0.12);
     --purple-fill-secondary: rgba(175, 82, 222, 0.16);
     --purple-fill-primary: rgba(175, 82, 222, 0.2);
-    /* Indigo (Apple system indigo; the design's bg/surface/indigo). */
+    
     --indigo-shades-base: rgba(88, 86, 214, 1);
     --indigo-fill-quaternary: rgba(88, 86, 214, 0.08);
     --indigo-fill-tertiary: rgba(88, 86, 214, 0.12);
     --indigo-fill-secondary: rgba(88, 86, 214, 0.16);
     --indigo-fill-primary: rgba(88, 86, 214, 0.2);
 
-    /* Pink colors */
+    
     --pink-shades-24: rgba(255, 95, 126, 1);
     --pink-shades-12: rgba(255, 71, 106, 1);
     --pink-shades-base: rgba(255, 45, 85, 1);
@@ -608,7 +574,7 @@ select {
     --pink-fill-secondary: rgba(255, 45, 85, 0.16);
     --pink-fill-primary: rgba(255, 45, 85, 0.2);
 
-    /* Blue colors */
+    
     --blue-shades-base: rgba(0, 122, 255, 1);
     --blue-shades-24: #006be0;
     --blue-shades-12: #006be0;
@@ -617,13 +583,13 @@ select {
     --blue-fill-secondary: rgba(0, 122, 255, 0.08);
     --blue-fill-primary: rgba(0, 122, 255, 0.08);
 
-    /* Gradient Border Colors - Light Theme */
+    
     --gradient-border-1: rgba(0, 0, 0, 0.12);
     --gradient-border-2: rgba(0, 0, 0, 0.02);
     --gradient-border-3: rgba(0, 0, 0, 0.04);
     --gradient-border-4: rgba(0, 0, 0, 0.16);
 
-    /* Border Radius ----------- */
+    
 
     --radius-none: 0px;
     --radius-3xs: 4px;
@@ -639,7 +605,7 @@ select {
     --radius-max: 32px;
     --radius-circle: 100%;
 
-    /* Blur ------------- */
+    
 
     --blur-none: 0px;
     --blur-xs: 2px;
@@ -649,7 +615,7 @@ select {
     --blur-xl: 20px;
     --blur-2xl: 40px;
 
-    /* Box Shadow ------------- */
+    
     --box-shadow-depth--1:
       1px 1px 4px -2px rgba(0, 0, 0, 0.04) inset, 0px 2px 0px 0px rgba(0, 0, 0, 0.04) inset;
 
@@ -673,15 +639,14 @@ select {
     --box-shadow-gray: 0px 0px 0px 4px rgba(0, 0, 0, 0.08);
     --box-shadow-input: 0px 1px 2px 0px rgba(0, 0, 0, 0.03);
 
-    /* Credit chart colors, one per app (validated: dataviz validate_palette.js, light surface) */
+    
     --chart-app-conversations: var(--blue-shades-base);
     --chart-app-assistant: var(--green-shades-24);
     --chart-app-voice: var(--purple-shades-base);
     --chart-app-campaigns: var(--orange-shades-base);
     --chart-app-segments: var(--indigo-shades-base);
 
-    /* Chart series, fixed order (validated: dataviz validate_palette.js, light #fff; orange is below 3:1, so charts
-       always carry a legend, hover values and a table view) */
+    
     --chart-series-1: var(--blue-shades-base);
     --chart-series-2: var(--orange-shades-base);
     --chart-series-3: var(--purple-shades-base);
@@ -690,15 +655,15 @@ select {
   }
 
   .dark {
-    /* Dark theme variables */
+    
     --generic-white: rgba(255, 255, 255, 1);
     --generic-black: rgba(0, 0, 0, 1);
     --bg-solid-base: rgba(12, 12, 14, 1);
     --bg-solid-base-dynamic: rgb(0, 0, 0);
 
-    /* Very dark gray/almost black */
+    
     --bg-solid-primary: rgba(28, 28, 30, 1);
-    /* Dark gray */
+    
     --bg-solid-secondary: rgba(58, 58, 60, 1);
 
     --bg-solid-primary-rgb: 28, 28, 30;
@@ -707,7 +672,7 @@ select {
     --white: rgba(0, 0, 0, 1);
     --black: rgba(255, 255, 255, 1);
 
-    /* Background opacity colors - Dark */
+    
     --bg-opacity-white-quaternary: rgba(28, 28, 30, 0.32);
     --bg-opacity-white-tertiary: rgba(28, 28, 30, 0.64);
     --bg-opacity-white-secondary: rgba(28, 28, 30, 0.72);
@@ -721,36 +686,36 @@ select {
     --progressive-blur-rgb: 0, 0, 0;
     --bg-opacity-base-modal-bg: rgba(0, 0, 0, 0.88);
 
-    /* Gray opacity backgrounds - Dark */
+    
     --bg-opacity-gray-quaternary: rgba(12, 12, 14, 0.32);
     --bg-opacity-gray-tertiary: rgba(12, 12, 14, 0.64);
     --bg-opacity-gray-secondary: rgba(12, 12, 14, 0.72);
     --bg-opacity-gray-primary: rgba(12, 12, 14, 0.8);
 
-    /* Text colors - Dark */
+    
     --text-quaternary: rgba(255, 255, 255, 0.36);
     --text-tertiary: rgba(255, 255, 255, 0.64);
     --text-secondary: rgba(255, 255, 255, 0.76);
     --text-primary: rgba(255, 255, 255, 0.92);
 
-    /* Text colors onDark */
+    
     --text-quaternary-onDark: rgba(0, 0, 0, 0.32);
     --text-tertiary-onDark: rgba(0, 0, 0, 0.6);
     --text-secondary-onDark: rgba(0, 0, 0, 0.72);
     --text-primary-onDark: rgba(0, 0, 0, 0.88);
 
-    /* Strokes - Dark */
+    
     --stroke-tertiary: rgba(255, 255, 255, 0.08);
     --stroke-secondary: rgba(255, 255, 255, 0.12);
     --stroke-primary: rgba(255, 255, 255, 0.16);
 
-    /* Layer system - Dark: the same Figma variables, resolved by the dark theme's own tokens. */
+    
     --layer-tray-fill: var(--bg-opacity-white-quaternary);
     --layer-small-tray-fill: var(--bg-opacity-gray-tertiary);
     --layer-crumb-fill: var(--bg-opacity-white-secondary);
     --layer-card-overlay: var(--bg-opacity-white-tertiary);
     --layer-surface-fill: var(--bg-solid-primary);
-    --layer-edge-stroke: var(--app-color-stroke-gradient-32);
+    --layer-edge-stroke: var(--ui-color-stroke-gradient-32);
     --layer-surface-stroke: var(--stroke-secondary);
     --layer-disc-stroke: var(--stroke-tertiary);
     --bg-opacity-gradient-12: rgba(28, 28, 30, 0.12);
@@ -761,20 +726,20 @@ select {
     --blur-layer: 10px;
     --layer-column-fill: var(--bg-opacity-base-tertiary);
     --box-shadow-column: 0px 0px 25px 3px rgba(0, 0, 0, 0.12), 0px 60px 90px -30px rgba(0, 0, 0, 0.24);
-    /* Media card and folder tile (Figma 15829:18978, Storage 12987:50531). */
-    --box-shadow-static-1: 0px 0px 24px 0px rgba(0, 0, 0, 0.08); /* Drop shadow/Static 1 */
-    --box-shadow-media-card: 0px 0px 16px 0px rgba(0, 0, 0, 0.12); /* Product Card effect */
+    
+    --box-shadow-static-1: 0px 0px 24px 0px rgba(0, 0, 0, 0.08); 
+    --box-shadow-media-card: 0px 0px 16px 0px rgba(0, 0, 0, 0.12); 
     --box-shadow-section-card: 0px 2px 4px 0px rgba(0, 0, 0, 0.04), 0px 4px 6px 0px rgba(0, 0, 0, 0.08);
     --tag-green-fill: rgba(52, 199, 89, 0.16);
     --tag-green-text: rgba(48, 209, 88, 1);
     --tag-blue-fill: rgba(0, 132, 255, 0.16);
 
-    /* Stroke Gradients - Dark */
-    --app-color-stroke-gradient-0: rgba(255, 255, 255, 0);
-    --app-color-stroke-gradient-12: rgba(255, 255, 255, 0.12);
-    --app-color-stroke-gradient-32: rgba(255, 255, 255, 0.32);
+    
+    --ui-color-stroke-gradient-0: rgba(255, 255, 255, 0);
+    --ui-color-stroke-gradient-12: rgba(255, 255, 255, 0.12);
+    --ui-color-stroke-gradient-32: rgba(255, 255, 255, 0.32);
 
-    /* Gray shades - Dark */
+    
     --gray-shades-1: rgba(28, 28, 30, 1);
     --gray-shades-2: rgba(44, 44, 46, 1);
     --gray-shades-3: rgba(58, 58, 60, 1);
@@ -787,13 +752,13 @@ select {
     --gray-shades--2: rgba(229, 229, 234, 1);
     --gray-shades--1: rgba(242, 242, 247, 1);
 
-    /* Gray fills - Dark */
+    
     --gray-fill-quaternary: rgba(116, 116, 128, 0.16);
     --gray-fill-tertiary: rgba(118, 118, 128, 0.24);
     --gray-fill-secondary: rgba(120, 120, 128, 0.32);
     --gray-fill-primary: rgba(120, 120, 128, 0.36);
 
-    /* Primary colors - Dark */
+    
     --primary-shades-24: rgba(57, 73, 194, 1);
     --primary-shades-12: rgba(66, 84, 224, 1);
     --primary-shades-base: rgba(75, 96, 255, 1);
@@ -805,7 +770,7 @@ select {
     --primary-fill-primary: rgba(75, 96, 255, 0.36);
     --editor-selection-bg: rgba(75, 96, 255, 0.15);
 
-    /* Blue colors - Dark */
+    
     --blue-shades-24: rgba(8, 100, 194, 1);
     --blue-shades-12: rgba(9, 116, 224, 1);
     --blue-shades-base: rgba(0, 132, 255, 1);
@@ -816,7 +781,7 @@ select {
     --blue-fill-secondary: rgba(0, 132, 255, 0.32);
     --blue-fill-primary: rgba(0, 132, 255, 0.36);
 
-    /* Green colors - Dark */
+    
     --green-shades-24: rgba(37, 159, 67, 1);
     --green-shades-12: rgba(42, 184, 77, 1);
     --green-shades-base: rgba(48, 209, 88, 1);
@@ -827,7 +792,7 @@ select {
     --green-fill-secondary: rgba(48, 209, 88, 0.32);
     --green-fill-primary: rgba(48, 209, 88, 0.36);
 
-    /* Orange colors - Dark */
+    
     --orange-shades-24: rgba(194, 121, 8, 1);
     --orange-shades-12: rgba(224, 140, 9, 1);
     --orange-shades-base: rgba(255, 159, 10, 1);
@@ -838,7 +803,7 @@ select {
     --orange-fill-secondary: rgba(255, 159, 10, 0.32);
     --orange-fill-primary: rgba(255, 159, 10, 0.36);
 
-    /* Yellow colors - Dark */
+    
     --yellow-shades-24: rgba(173, 145, 7, 1);
     --yellow-shades-12: rgba(214, 180, 8, 1);
     --yellow-shades-base: rgba(255, 214, 10, 1);
@@ -849,7 +814,7 @@ select {
     --yellow-fill-secondary: rgba(255, 214, 10, 0.32);
     --orange-fill-primary: rgba(255, 159, 10, 0.36);
 
-    /* Red colors - Dark */
+    
     --red-shades-24: rgba(194, 52, 44, 1);
     --red-shades-12: rgba(224, 61, 51, 1);
     --red-shades-base: rgba(255, 69, 58, 1);
@@ -860,7 +825,7 @@ select {
     --red-fill-secondary: rgba(255, 69, 58, 0.32);
     --red-fill-primary: rgba(255, 69, 58, 0.36);
 
-    /* Purple colors - Dark */
+    
     --purple-shades-24: rgba(140, 50, 180, 1);
     --purple-shades-12: rgba(162, 68, 210, 1);
     --purple-shades-base: rgba(191, 90, 242, 1);
@@ -876,7 +841,7 @@ select {
     --indigo-fill-secondary: rgba(94, 92, 230, 0.32);
     --indigo-fill-primary: rgba(94, 92, 230, 0.36);
 
-    /* Pink colors - Dark */
+    
     --pink-shades-24: rgba(194, 42, 72, 1);
     --pink-shades-12: rgba(224, 48, 83, 1);
     --pink-shades-base: rgba(255, 55, 95, 1);
@@ -887,64 +852,28 @@ select {
     --pink-fill-secondary: rgba(255, 55, 95, 0.32);
     --pink-fill-primary: rgba(255, 55, 95, 0.36);
 
-    /* Gradient Border Colors - Dark Theme */
+    
     --gradient-border-1: rgba(255, 255, 255, 0.28);
     --gradient-border-2: rgba(255, 255, 255, 0.02);
     --gradient-border-3: rgba(255, 255, 255, 0.04);
     --gradient-border-4: rgba(255, 255, 255, 0.32);
 
-    /* Credit chart colors - Dark (validated against the dark surface: a deeper orange) */
+    
     --chart-app-conversations: var(--blue-shades-base);
     --chart-app-assistant: var(--green-shades-24);
     --chart-app-voice: var(--purple-shades-base);
     --chart-app-campaigns: var(--orange-shades-24);
     --chart-app-segments: var(--indigo-shades-base);
 
-    /* Chart series - Dark (validated against #191919: the deeper orange) */
+    
     --chart-series-1: var(--blue-shades-base);
     --chart-series-2: var(--orange-shades-24);
     --chart-series-3: var(--purple-shades-base);
     --chart-series-4: var(--green-shades-24);
     --chart-series-5: var(--indigo-shades-base);
   }
-
-  /*
-   * legacy brand accents. Scoped to the legacy app only: their magenta is a different hue
-   * from our own `pink-shades-base` rose, so it is kept as app-local variables rather than shifting a
-   * global token every other surface reads.
-   */
-  .legacy-app {
-    --qs-accent: rgb(200, 30, 120);
-    --qs-accent-soft: rgb(232, 71, 127);
-    --qs-accent-strong: rgb(163, 21, 97);
-    --qs-gradient: linear-gradient(118deg, rgb(232, 71, 127) 0%, rgb(200, 30, 120) 100%);
-    --qs-tint: rgba(200, 30, 120, 0.08);
-    --qs-tint-strong: rgba(200, 30, 120, 0.15);
-    /* The selected nav pill needs to hold its own against white; the 0.08 tint that reads fine as a
-       row wash disappears there. Dark mode's tint is already twice as heavy, so it keeps it. */
-    --qs-nav-active: rgba(200, 30, 120, 0.18);
-    --qs-ink: rgb(24, 24, 27);
-    --qs-on-ink: rgb(255, 255, 255);
-  }
-
-  /* Lift the magenta and thicken the tints so they hold up against a near-black panel. */
-  .dark .legacy-app {
-    --qs-accent: rgb(238, 88, 152);
-    --qs-accent-soft: rgb(247, 126, 176);
-    --qs-accent-strong: rgb(214, 62, 130);
-    --qs-gradient: linear-gradient(118deg, rgb(247, 118, 170) 0%, rgb(214, 45, 128) 100%);
-    --qs-tint: rgba(238, 88, 152, 0.16);
-    --qs-tint-strong: rgba(238, 88, 152, 0.26);
-    --qs-nav-active: rgba(238, 88, 152, 0.16);
-    --qs-ink: rgb(244, 244, 246);
-    --qs-on-ink: rgb(18, 18, 20);
-  }
 }
 
-/* Legacy element styles. Scoped out of system components (CONVENTIONS.md section 8): a system
-   component's own element ([data-ds-component]), an element marked [data-ds-text], and (for size,
-   line height and tracking) any element carrying a system text style (ds-text-*), which sets its own.
-   :where() keeps the specificity of the bare element selector, so the legacy site is unchanged. */
 h1:where(:not([data-ds-component], [data-ds-text], [class^='ds-text-'], [class*=' ds-text-'])) {
   font-size: 40px;
   line-height: 1.2;
@@ -1033,7 +962,7 @@ p:where(:not([data-ds-component], [data-ds-text], [class^='ds-text-'], [class*='
 }
 
 @layer components {
-  /* Card Variants */
+  
   .display-large {
     @apply text-[72px] leading-[88px] text-text-primary tracking-[-1.44px];
   }
@@ -1066,7 +995,7 @@ p:where(:not([data-ds-component], [data-ds-text], [class^='ds-text-'], [class*='
     @apply text-[8px] leading-[12px] text-text-primary tracking-[0.4px];
   }
 
-  /*typography */
+  
   .xs-typography {
     @apply text-[11px] leading-[14px] tracking-[0.2px] not-italic font-medium sm-layout:text-[12px] sm-layout:leading-[16px];
   }
@@ -1083,7 +1012,7 @@ p:where(:not([data-ds-component], [data-ds-text], [class^='ds-text-'], [class*='
     @apply text-[16px] leading-[24px] not-italic font-medium sm-layout:text-[18px] sm-layout:leading-[28px];
   }
 
-  /* Skips the system's own checkbox ([data-ds-component]); tokens/semantic.css keeps its press area. */
+  
   input[type='checkbox']:where(:not([data-ds-component])) {
     @apply appearance-none w-[20px] h-[20px] border border-stroke-primary rounded-[5px] checked:bg-primary-shades-base checked:border-primary-shades-base focus:outline-none focus:ring-0 transition-all duration-200 ease-in-out cursor-pointer relative;
   }
@@ -1160,15 +1089,12 @@ p:where(:not([data-ds-component], [data-ds-text], [class^='ds-text-'], [class*='
   display: none;
 }
 
-/* Hide scrollbar for IE, Edge and Firefox */
 .no-scrollbar {
   -ms-overflow-style: none;
-  /* IE and Edge */
+  
   scrollbar-width: none;
-  /* Firefox */
+  
 }
-
-/* Scrollbar — global defaults */
 
 ::-webkit-scrollbar {
   width: 6px;
@@ -1188,12 +1114,10 @@ p:where(:not([data-ds-component], [data-ds-text], [class^='ds-text-'], [class*='
   background-color: var(--stroke-primary);
 }
 
-/* Firefox */
 * {
   scrollbar-color: var(--stroke-secondary) transparent;
 }
 
-/* Custom scrollbar utilities */
 .scrollbar-hide {
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -1255,7 +1179,6 @@ p:where(:not([data-ds-component], [data-ds-text], [class^='ds-text-'], [class*='
   background-color: var(--stroke-primary);
 }
 
-/* Show scrollbar on hover */
 .hover\:scrollbar-show:hover {
   scrollbar-width: thin;
   scrollbar-color: var(--stroke-secondary) transparent;
@@ -1287,8 +1210,6 @@ input[type='date']::-webkit-calendar-picker-indicator {
   -webkit-appearance: none;
 }
 
-/* Grid layout styles */
-
 @keyframes growAndCenter {
   0% {
     position: fixed;
@@ -1309,7 +1230,6 @@ input[type='date']::-webkit-calendar-picker-indicator {
   }
 }
 
-/* Mobile version of growAndCenter animation */
 @media (max-width: 768px) {
   @keyframes growAndCenter {
     0% {
@@ -1359,7 +1279,6 @@ input[type='date']::-webkit-calendar-picker-indicator {
   }
 }
 
-/* Mobile version of shrinkBack animation */
 @media (max-width: 767px) {
   @keyframes shrinkBack {
     0% {
@@ -1387,7 +1306,6 @@ input[type='date']::-webkit-calendar-picker-indicator {
   z-index: 1000;
 }
 
-/* Resize handle styles */
 .react-resizable-handle {
   position: absolute;
   width: 46px;
@@ -1398,7 +1316,6 @@ input[type='date']::-webkit-calendar-picker-indicator {
   cursor: se-resize;
 }
 
-/* Hide resize handle for section widgets */
 [data-widget-name='Section'] .react-resizable-handle {
   display: none;
 }
@@ -1429,12 +1346,10 @@ input[type='date']::-webkit-calendar-picker-indicator {
   opacity: 1;
 }
 
-/* Hide resize handle when widget is being dragged */
 .react-grid-item.react-grid-placeholder .react-resizable-handle {
   display: none;
 }
 
-/* Swiper overrides */
 .swiper-wrapper {
   display: flex;
   align-items: center;
@@ -1453,26 +1368,21 @@ input[type='date']::-webkit-calendar-picker-indicator {
 .widgetOptionSizeSwiper {
   width: 100% !important;
   height: calc(100% - 16px);
-  /* user-select: none; */
+  
 }
 
 .widgetOptionSizeSwiper .swiper-slide {
-  /* width: fit-content;
-  padding: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center; */
+  
 }
 
 .widgetOptionSizeSwiper .swiper-wrapper {
-  /* align-items: center !important; */
+  
 }
 
 .widgetOptionSizeSwiper .swiper-button-disabled {
   display: none;
 }
 
-/* Tip Tap styles */
 .editorContent div {
   height: 100%;
   overflow: hidden;
@@ -1486,10 +1396,10 @@ input[type='date']::-webkit-calendar-picker-indicator {
 }
 
 .description-content p {
-  /* height: 100%; */
+  
   overflow: hidden;
   box-sizing: border-box;
-  /* padding: 2px; */
+  
   padding: 0px;
   line-height: normal;
 }
@@ -1497,7 +1407,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
 .description-content p:focus-visible {
   outline: 1px solid var(--gray-shades--3);
 
-  /* border: 1px solid var(--gray-shades--3); */
+  
 }
 
 .is-editor-empty:first-child::before {
@@ -1520,7 +1430,6 @@ input[type='date']::-webkit-calendar-picker-indicator {
   background: var(--bg-solid-primary);
 }
 
-/* Map Tiler Marker */
 .custom-marker {
   @apply absolute z-[1];
   transform: translate(-50%, -50%);
@@ -1550,24 +1459,21 @@ input[type='date']::-webkit-calendar-picker-indicator {
   border-top-color: var(--primary-shades-base);
 }
 
-/* Prevent text selection */
 .noselect {
   -webkit-touch-callout: none;
-  /* iOS Safari */
+  
   -webkit-user-select: none;
-  /* Safari */
+  
   -khtml-user-select: none;
-  /* Konqueror HTML */
+  
   -moz-user-select: none;
-  /* Old versions of Firefox */
+  
   -ms-user-select: none;
-  /* Internet Explorer/Edge */
+  
   user-select: none;
-  /* Non-prefixed version, currently
-                                  supported by Chrome, Edge, Opera and Firefox */
+  
 }
 
-/* Shimmer animations for widget creation loading */
 @keyframes shimmer {
   0% {
     background-position: -200% 0;
@@ -1605,7 +1511,6 @@ input[type='date']::-webkit-calendar-picker-indicator {
   animation: slide-shimmer 1.5s infinite ease-in-out;
 }
 
-/* Typing indicator animation */
 @keyframes bounce {
   0%,
   80%,
@@ -1702,25 +1607,25 @@ input[type='date']::-webkit-calendar-picker-indicator {
   will-change: transform;
 }
 
-.app-gb-frame {
-  --app-gb-border-width: 1px;
-  --app-gb-radius: 9999px; /* Default for pill shape */
-  --app-gb-gradient: var(--app-gradient-stroke);
+.ui-gb-frame {
+  --ui-gb-border-width: 1px;
+  --ui-gb-radius: 9999px; 
+  --ui-gb-gradient: var(--ui-gradient-stroke);
 
   position: relative;
   display: inline-block;
-  padding: var(--app-gb-border-width);
-  border-radius: var(--app-gb-radius);
+  padding: var(--ui-gb-border-width);
+  border-radius: var(--ui-gb-radius);
 }
 
-.app-gb-frame::before {
+.ui-gb-frame::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: 1;
-  border-radius: var(--app-gb-radius);
-  padding: var(--app-gb-border-width);
-  background: var(--app-gb-gradient);
+  border-radius: var(--ui-gb-radius);
+  padding: var(--ui-gb-border-width);
+  background: var(--ui-gb-gradient);
   -webkit-mask:
     linear-gradient(#fff 0 0) content-box,
     linear-gradient(#fff 0 0);
@@ -1732,9 +1637,9 @@ input[type='date']::-webkit-calendar-picker-indicator {
   pointer-events: none;
 }
 
-.app-gb-inner {
+.ui-gb-inner {
   position: relative;
-  border-radius: calc(var(--app-gb-radius) - var(--app-gb-border-width));
+  border-radius: calc(var(--ui-gb-radius) - var(--ui-gb-border-width));
   overflow: hidden;
 }
 
@@ -1844,14 +1749,10 @@ input[type='date']::-webkit-calendar-picker-indicator {
   z-index: 1;
 }
 
-/* The space's home screen (SpaceHome): the page places every tile itself (layoutHome). */
 .space-home {
   container-type: inline-size;
 }
-/*
- * The space's loading skeleton (SpaceSkeleton) at the home grid's default: large cards four to a row, or
- * two where the grid would have 6 columns (narrower than 12 columns of 60px and their gaps).
- */
+
 .space-home-skeleton {
   container-type: inline-size;
 }
@@ -1864,15 +1765,10 @@ input[type='date']::-webkit-calendar-picker-indicator {
   }
 }
 
-/* A new frame (a resized window, phone to computer): tiles take their places at once (SpaceHome). */
 [data-snap] > * {
   transition: none !important;
 }
 
-/*
- * A home card shorter than its design (180 on a computer, 164 on a phone): one line of description,
- * and below 150 a tighter card (16px padding, a 44px disc), so its name and description always fit.
- */
 @container (max-height: 158px) {
   .home-card-desc {
     -webkit-line-clamp: 1 !important;
@@ -1891,10 +1787,6 @@ input[type='date']::-webkit-calendar-picker-indicator {
   }
 }
 
-/* Add/Edit CRM table modal sizing. Below sm-layout (mobile) it matches the
-   customers app modal (appModal defaults, min(800px, 100dvh - 160px)); from
-   sm-layout up it keeps the two-pane desktop height. The -80px offset in
-   -height accounts for CompactModal's floating title strip. */
 :root {
   --crm-table-modal-max-height: min(880px, calc(100dvh - 80px));
   --crm-table-modal-height: min(800px, calc(100dvh - 160px));
@@ -1918,7 +1810,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
   z-index: 0;
   border-radius: inherit;
   padding: 1.6px;
-  background: var(--app-gradient-stroke);
+  background: var(--ui-gradient-stroke);
   -webkit-mask:
     linear-gradient(#fff 0 0) content-box,
     linear-gradient(#fff 0 0);
@@ -1930,23 +1822,6 @@ input[type='date']::-webkit-calendar-picker-indicator {
   pointer-events: none;
 }
 
-/*
- * Paints `.border-gradient-v2`'s ring ABOVE the element's own contents instead of behind them.
- * Additive: the element keeps `border-gradient-v2`, and this only changes where the ring lands in
- * the paint order.
- *
- * `.border-gradient-v2::before` sits at `z-index: 0`, which is above ordinary in-flow children but
- * BELOW any child that carries a z-index of its own. A panel with floating chrome over a scroll
- * region — the tasks thread, whose header bar is `absolute z-50` with an opaque masked band — has
- * that child paint straight over the 1.6px ring, and the border disappears along the edges the
- * chrome covers. The ring is `pointer-events: none`, so raising it changes nothing else, and the
- * host is expected to carry `isolate` so the value stays inside that panel's stacking context.
- *
- * NOT named `border-gradient-v2-over`. `cn()` runs tailwind-merge, which reads two `border-`
- * prefixed classes as one conflicting group and keeps only the last — which dropped
- * `border-gradient-v2` itself and left the element with no ring at all. The name deliberately
- * avoids the `border-` prefix so the two classes survive together.
- */
 .gradient-ring-over::before {
   z-index: 60;
 }
@@ -1957,10 +1832,8 @@ input[type='date']::-webkit-calendar-picker-indicator {
   }
 }
 
-/* The layer system (components/layers), exact to the app UI spec (DS-SPEC section 1). Every
-   value is a token from the theme blocks above; the px values are the spec's own. */
 @layer components {
-  /* Tray: the back layer (panels, the agent tray, the team). */
+  
   .ds-tray {
     position: relative;
     isolation: isolate;
@@ -1979,8 +1852,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
   .ds-tray-pad {
     padding: 16px;
   }
-  /* Column tray (DS-SPEC section 5): the tray's material for a section panel's body, lighter and
-     with its own shadow; its blocks stand 16px apart. */
+  
   .ds-tray-column {
     background-color: var(--layer-column-fill);
     box-shadow: var(--box-shadow-column);
@@ -1991,7 +1863,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
   .ds-column-shadow {
     box-shadow: var(--box-shadow-column);
   }
-  /* A panel's header floats over its content, which scrolls under it. */
+  
   .ds-panel-header {
     position: absolute;
     inset: 0 0 auto 0;
@@ -2003,7 +1875,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
     padding: 16px 16px 8px 16px;
     background: linear-gradient(to bottom, var(--bg-opacity-gradient-12), transparent);
   }
-  /* A footer (an editor's save bar) stands under the content rather than over it. */
+  
   .ds-panel-footer {
     flex-shrink: 0;
     padding: 0 16px 16px 16px;
@@ -2019,7 +1891,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
     padding: 72px 16px;
   }
 
-  /* Small tray: button groups, the avatar stack, the top bar's groups. */
+  
   .ds-small-tray {
     display: inline-flex;
     align-items: center;
@@ -2031,10 +1903,10 @@ input[type='date']::-webkit-calendar-picker-indicator {
     background-color: var(--layer-small-tray-fill);
     -webkit-backdrop-filter: blur(var(--blur-layer));
     backdrop-filter: blur(var(--blur-layer));
-    /* The system's control shadow: close enough to fit the room a window leaves around it. */
+    
     box-shadow: var(--sys-shadow-control);
   }
-  /* An island whose slot holds nothing (a view with no action yet) shows no halo. */
+  
   [data-layer='action-island']:has([data-island-slot]:empty) {
     display: none;
   }
@@ -2046,7 +1918,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
     box-shadow: var(--box-shadow-aibar);
   }
 
-  /* Breadcrumb tray: the app's identity on the top bar. */
+  
   .ds-crumb-tray {
     display: inline-flex;
     align-items: center;
@@ -2074,7 +1946,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
     font-size: 16px;
   }
 
-  /* Surface buttons: the white controls inside small trays. */
+  
   .ds-surface-button {
     display: inline-flex;
     flex-shrink: 0;
@@ -2108,9 +1980,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
   .ds-surface-button-close {
     padding: 10px;
   }
-  /* Disc button: the surface button at hand size (48px, sm 40px), for controls reached for while
-     doing something else (a call's devices, its hang-up). The same material and stroke; its tones
-     add a switched-off device (the red glyph) and the destructive fill. */
+  
   .ds-disc-button {
     width: 48px;
     height: 48px;
@@ -2174,7 +2044,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
     color: var(--gray-shades--5);
   }
 
-  /* Row: a list item inside a tray, and the surface every panel's content sits on. */
+  
   .ds-row,
   .ds-surface {
     display: flex;
@@ -2210,7 +2080,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
     color: var(--primary-shades-base);
     font-size: 16px;
   }
-  /* A section row's icon disc: a surface button's material at the row's avatar size. */
+  
   .ds-icon-disc {
     display: inline-flex;
     flex-shrink: 0;
@@ -2226,7 +2096,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
     font-size: 16px;
   }
 
-  /* Avatars: a 1.6px ring in the surface colour and the avatar drop shadow; a badge in the corner. */
+  
   .ds-avatar {
     position: relative;
     display: inline-flex;
@@ -2297,7 +2167,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
     margin-left: -12px;
   }
 
-  /* Landing portrait card and its name island. */
+  
   .ds-card {
     position: relative;
     isolation: isolate;
@@ -2308,8 +2178,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
     background-color: var(--layer-card-overlay);
     box-shadow: var(--box-shadow-static-3);
   }
-  /* A loading card's shimmer: a soft band of the classic tertiary overlay crossing the card,
-     transform only; still under reduced motion. */
+  
   .ds-shimmer::after {
     content: '';
     position: absolute;
@@ -2351,7 +2220,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
     padding: 24px;
   }
 
-  /* Panel contents (DS-SPEC section 5). */
+  
   .ds-section-card {
     display: flex;
     flex-direction: column;
@@ -2388,8 +2257,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
     border-radius: var(--radius-3xl);
     background-color: var(--layer-surface-fill);
   }
-  /* The layers kit's field row (hand-built rows in the Products app). Not the system FieldRow, which
-     shares the class name and is laid out by components/system/tokens/semantic.css: it is skipped. */
+  
   .ds-field-row:where(:not([data-ds-component])) {
     display: flex;
     align-items: center;
@@ -2451,7 +2319,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
     background-color: var(--bg-solid-secondary);
   }
 
-  /* Media card (Figma Table Types "Product Card" 15829:18978). */
+  
   .ds-media-card {
     position: relative;
     isolation: isolate;
@@ -2488,7 +2356,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
     background-color: var(--layer-card-overlay);
     box-shadow: var(--box-shadow-island);
   }
-  /* Folder tile (Figma Storage "Space" 12987:50531, "Plus-Files" 12987:50648). */
+  
   .ds-folder-tile {
     position: relative;
     display: flex;
@@ -2500,7 +2368,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
     padding: 16px;
     border-radius: var(--radius-2xl);
   }
-  /* Files from the desktop held over the tile: its block answers before they are dropped. */
+  
   .ds-folder-tile[data-drop-target='true'] .ds-folder-block {
     border-color: var(--primary-shades-base);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-shades-base) 28%, transparent), var(--box-shadow-static-1);
@@ -2533,22 +2401,21 @@ input[type='date']::-webkit-calendar-picker-indicator {
     color: var(--gray-shades--3);
     font-size: 14px;
   }
-  /* The tile's menu: a 32px surface disc 8px inside the block's top-right corner, which itself
-     sits 16px inside the tile. */
+  
   .ds-folder-menu {
     position: absolute;
     top: 24px;
     right: 24px;
     z-index: 2;
   }
-  /* A cover fills the block inside its 16px inset, the nested corner 24 - 16 = 8. */
+  
   .ds-folder-cover {
     position: absolute;
     inset: 16px;
     overflow: clip;
     border-radius: var(--radius-sm);
   }
-  /* The round pick (20px, the folder cell's surface disc): its glyph size, depth, and the unpicked face. */
+  
   .ds-pick {
     font-size: 10px;
     box-shadow: var(--box-shadow-depth-2);
@@ -2557,7 +2424,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
     border-color: var(--layer-surface-stroke);
     background-color: var(--layer-surface-fill);
   }
-  /* The search field's surface, its magnifier and its clear glyph. */
+  
   .ds-search-field {
     border-color: var(--layer-surface-stroke);
     background-color: var(--layer-surface-fill);
@@ -2569,8 +2436,8 @@ input[type='date']::-webkit-calendar-picker-indicator {
     color: var(--gray-shades-6-ld);
   }
 
-  /* Shared from the products app (components/layers ProfileCard, MediaChip). */
-  /* The price chip laid on a media card (Figma 15829:18980). */
+  
+  
   .ds-price-chip {
     position: relative;
     display: inline-flex;
@@ -2589,8 +2456,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
   .ds-price-chip-glyph {
     color: var(--primary-shades-base);
   }
-  /* A fact under the profile card's name (Figma Content profile card): a 24px box with a 16px
-     primary glyph, then P xs Regular tertiary. */
+  
   .ds-fact-glyph {
     display: inline-flex;
     flex-shrink: 0;
@@ -2601,7 +2467,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
     font-size: 16px;
     color: var(--primary-shades-base);
   }
-  /* P xs/SemiBold (the price chip's amount): 12/16, tracking 0.2. */
+  
   .ds-p-xs-semibold {
     font-size: 12px;
     line-height: 16px;
@@ -2609,8 +2475,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
     font-weight: 600;
   }
 
-  /* Counter tiles (the same tiles as Data Connect's monitor, shared as components/layers Counters): a
-     row of surfaces, a number over its label, two across on a phone, four from 768px. */
+  
   .ds-counters {
     display: grid;
     gap: 8px;
@@ -2630,7 +2495,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
     box-shadow: 0 0 0 2px var(--primary-shades-base);
   }
 
-  /* Type: the Figma paragraph styles, at their exact sizes. */
+  
   .ds-p-md-semibold {
     font-size: 16px;
     line-height: 24px;
@@ -2693,7 +2558,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
   z-index: 0;
   border-radius: inherit;
   padding: 1.6px;
-  background: var(--app-gradient-stroke);
+  background: var(--ui-gradient-stroke);
   -webkit-mask:
     linear-gradient(#fff 0 0) content-box,
     linear-gradient(#fff 0 0);
@@ -2715,10 +2580,10 @@ input[type='date']::-webkit-calendar-picker-indicator {
   --gradient-angle: 100deg;
   background: linear-gradient(
     var(--gradient-angle),
-    var(--app-color-stroke-gradient-32) 0%,
-    var(--app-color-stroke-gradient-0) 22.98%,
-    var(--app-color-stroke-gradient-0) 32.18%,
-    var(--app-color-stroke-gradient-12) 57.46%
+    var(--ui-color-stroke-gradient-32) 0%,
+    var(--ui-color-stroke-gradient-0) 22.98%,
+    var(--ui-color-stroke-gradient-0) 32.18%,
+    var(--ui-color-stroke-gradient-12) 57.46%
   );
   opacity: 0.5;
   transition:
@@ -2738,10 +2603,10 @@ input[type='date']::-webkit-calendar-picker-indicator {
 .border-gradient-v2-loading::before {
   background: linear-gradient(
     var(--gradient-angle),
-    var(--app-color-stroke-gradient-32) 0%,
-    var(--app-color-stroke-gradient-0) 22.98%,
-    var(--app-color-stroke-gradient-0) 32.18%,
-    var(--app-color-stroke-gradient-12) 57.46%
+    var(--ui-color-stroke-gradient-32) 0%,
+    var(--ui-color-stroke-gradient-0) 22.98%,
+    var(--ui-color-stroke-gradient-0) 32.18%,
+    var(--ui-color-stroke-gradient-12) 57.46%
   );
   opacity: 1;
   animation: gradient-border-spin 3.5s cubic-bezier(0.16, 1, 0.3, 1) infinite;
@@ -2751,7 +2616,6 @@ input[type='date']::-webkit-calendar-picker-indicator {
   --gradient-angle: 190deg;
   opacity: 1;
 }
-
 
 .cm-editor .cm-line::selection,
 .cm-editor .cm-line *::selection {
@@ -2777,8 +2641,6 @@ select:-webkit-autofill:active {
   caret-color: var(--text-primary);
 }
 
-/* CallWindow ring-countdown — registered custom properties so the conic-gradient progress border
-   (components/agents/chats/CallWindow.tsx, ringing info panel) transitions smoothly over the 1s tick. */
 @property --call-ring-progress {
   syntax: '<percentage>';
   inherits: false;
@@ -2790,17 +2652,6 @@ select:-webkit-autofill:active {
   initial-value: rgba(48, 209, 88, 1);
 }
 
-/*
- * Tasks: the one container query the summary card needs.
- *
- * `.task-cq` makes the summary card a container so `.task-cq-fold` can drop the long created-at
- * timestamp in its header when the card is narrow. The card sits in a 320px rail inside a wide
- * monitor, where every viewport breakpoint answers for the monitor and gets it wrong.
- *
- * The BADGES need none of this. They are measured: `BadgeRow` reads its own width and its
- * children's and drops by priority into a ≡ menu, because a badge's width is its content and no
- * set of thresholds can be right for every task.
- */
 .task-cq {
   container-type: inline-size;
 }
@@ -2814,19 +2665,6 @@ select:-webkit-autofill:active {
   }
 }
 
-/*
- * The click-to-edit surface (components/ui-v2/InlineEditableText): the tasks summary card's name
- * and description, and any other text edited in place.
- *
- * A reading surface and an editing surface with the SAME box, so clicking a paragraph does not
- * move it. The border is transparent at rest and grey on hover or while the field is open, which
- * is where the invitation belongs — a card that outlined both texts permanently would read as a
- * form rather than as a task. The inset makes the open field a shallow recess: text you are
- * typing into sits IN the card, not on it.
- *
- * `[data-editing='true']` rather than `:focus`, because the description keeps its recess while a
- * pointer is elsewhere in the card and only gives it up when the edit is committed or abandoned.
- */
 .inline-edit-surface {
   border: 1px solid transparent;
   border-radius: 10px;
@@ -2843,16 +2681,13 @@ select:-webkit-autofill:active {
 .dark .inline-edit-surface[data-editing='true'] {
   box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.35);
 }
-/* Opt-in: text that edits in place with no field chrome at all (no border, no inset, no hover cue). */
+
 .inline-edit-surface.inline-edit-bare:hover,
 .inline-edit-surface.inline-edit-bare[data-editing='true'] {
   border-color: transparent;
   box-shadow: none;
 }
 
-/* What Assistant is pointing at on the page (lib/ai/bridge/highlightOverlay.ts places these): a ring shaped
-   like the element that pulses in and holds, and an optional glass label beside it. The element itself
-   only carries data-ai-native-highlight, unstyled, for observability. */
 .ai-highlight-layer {
   position: fixed;
   inset: 0;
@@ -2866,7 +2701,7 @@ select:-webkit-autofill:active {
   box-shadow: 0 0 0 2px var(--primary-shades-base), 0 0 0 6px var(--primary-fill-tertiary);
   animation: ai-highlight-pulse 1.1s cubic-bezier(0.22, 1, 0.36, 1) 2;
 }
-/* Pulses out and settles back on the resting halo, so the beat never snaps. */
+
 @keyframes ai-highlight-pulse {
   0% { box-shadow: 0 0 0 2px var(--primary-shades-base), 0 0 0 0 var(--primary-fill-primary); }
   55% { box-shadow: 0 0 0 2px var(--primary-shades-base), 0 0 0 12px transparent; }
@@ -2880,7 +2715,7 @@ select:-webkit-autofill:active {
   max-width: min(320px, calc(100vw - 16px));
   padding: 6px 12px;
   border-radius: 16px;
-  /* The accent rim ties the pill to the ring it names. */
+  
   border: 1px solid var(--primary-fill-primary);
   background: rgba(var(--bg-solid-primary-rgb), 0.86);
   -webkit-backdrop-filter: blur(var(--blur-layer));
@@ -2898,7 +2733,7 @@ select:-webkit-autofill:active {
 .ai-highlight-label[data-side='above'] { --ai-label-from: 4px; }
 .ai-highlight-label[data-side='below'],
 .ai-highlight-label[data-side='inside'] { --ai-label-from: -4px; }
-/* `translate` composes with the inline `transform` the placer writes. */
+
 @keyframes ai-highlight-label-in {
   from { opacity: 0; translate: 0 var(--ai-label-from); }
   to { opacity: 1; translate: 0 0; }
@@ -2908,11 +2743,6 @@ select:-webkit-autofill:active {
   .ai-highlight-label { animation: none; }
 }
 
-/* What Assistant refers to (lib/ai/presence/found.ts): the rows a list answer names, ringed where they are
-   and numbered in the order she lists them. Quieter than the highlight ring (1.5px, no halo, no pulse)
-   because it stays until the member acts. While she asks which one, hovering a candidate lifts its ring
-   to the highlight's stroke and halo, and the prompt above the first one names what a click does.
-   Every change is transform or opacity; the hover halo is its own layer that fades. */
 .ai-found-layer {
   position: fixed;
   inset: 0;
@@ -2959,7 +2789,7 @@ select:-webkit-autofill:active {
   will-change: transform;
   animation: ai-found-badge-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-/* The ask, in the highlight label's material: what a click on a candidate does. */
+
 .ai-found-prompt {
   position: absolute;
   top: 0;
@@ -2994,10 +2824,6 @@ select:-webkit-autofill:active {
   .ai-found-ring::after { transition: none; }
 }
 
-/* Assistant's presence (lib/ai/presence): one cursor that travels and the rings it leaves. All motion is
-   driven from script (transform and opacity on one frame loop, WAAPI for dips and ripples), so nothing
-   here transitions or animates and the reduced-motion path lives in script. The layer's position,
-   click-through and z (always below AI_CONSENT_Z, lib/ai/protocol.ts) are also set inline. */
 .ai-presence-layer {
   position: fixed;
   inset: 0;
@@ -3009,7 +2835,7 @@ select:-webkit-autofill:active {
   position: absolute;
   inset: 0;
 }
-/* The ring keeps the .ai-highlight-ring look: 2px primary stroke, 4px primary-fill-tertiary halo. */
+
 .ai-ring {
   position: absolute;
   top: 0;
@@ -3020,7 +2846,7 @@ select:-webkit-autofill:active {
   box-shadow: 0 0 0 2px var(--primary-shades-base), 0 0 0 6px var(--primary-fill-tertiary);
   will-change: transform, opacity;
 }
-/* One pulse after a press lands (the ai-highlight-pulse colours). */
+
 .ai-ring-pulse {
   position: absolute;
   inset: 0;
@@ -3028,7 +2854,7 @@ select:-webkit-autofill:active {
   opacity: 0;
   box-shadow: 0 0 0 2px var(--primary-shades-base), 0 0 0 8px var(--primary-fill-primary);
 }
-/* The trace the cursor draws while it circles a component: the ring's own 2px primary stroke. */
+
 .ai-trail {
   position: absolute;
   inset: 0;
@@ -3046,7 +2872,7 @@ select:-webkit-autofill:active {
   stroke-dasharray: 1 1;
   stroke-dashoffset: 1;
 }
-/* The cursor's origin is the hotspot's centre, the point acted on. */
+
 .ai-cursor {
   position: absolute;
   top: 0;
@@ -3056,8 +2882,7 @@ select:-webkit-autofill:active {
   opacity: 0;
   will-change: transform, opacity;
 }
-/* Hotspot: 14px primary disc (CURSOR_HOTSPOT_PX) in the avatar's surface ring (.ds-avatar-face) and the
-   ring's halo, on --box-shadow-depth-3. */
+
 .ai-cursor-dot {
   position: absolute;
   left: -7px;
@@ -3069,8 +2894,7 @@ select:-webkit-autofill:active {
   box-shadow: 0 0 0 2px var(--bg-solid-primary), 0 0 0 6px var(--primary-fill-tertiary), var(--box-shadow-depth-3);
   will-change: transform;
 }
-/* Tag: the .ai-highlight-label material as a pill (.ds-crumb-tray layout, 999px) holding the persona's
-   24px avatar with its AI badge, then the label. Closed it is a 34px circle around the avatar. */
+
 .ai-cursor-tag {
   position: absolute;
   top: 0;
@@ -3105,7 +2929,7 @@ select:-webkit-autofill:active {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* The persona's face: AgentFace's rule, a photo else the initial in the shared palette. */
+
 .ai-cursor-initial {
   display: flex;
   width: 100%;
@@ -3121,8 +2945,6 @@ select:-webkit-autofill:active {
   object-fit: cover;
 }
 
-/* A phone's Assistant chat opening: revealed from her tile at the bottom left (12px in, --assistant-tile square,
-   set on the host) up to the full chat area. A clip, not a scale, so the widget inside never resizes. */
 @keyframes assistant-phone-open {
   from {
     clip-path: inset(calc(100% - var(--assistant-tile, 64px)) calc(100% - var(--assistant-tile, 64px) - 12px) 0 12px round 24px);
@@ -3132,9 +2954,6 @@ select:-webkit-autofill:active {
   }
 }
 
-/* Assistant at work, round her phone tile: a purple and blue light travelling its edge
-   (a ring masked like .border-gradient-v2's, turned by the registered --gradient-angle), and a soft
-   blurred copy of it as glow. Under reduced motion the light stays put. */
 .assistant-working-ring {
   padding: 1.5px;
   background: conic-gradient(
@@ -3164,26 +2983,17 @@ select:-webkit-autofill:active {
   }
 }
 
-/* A phone's space (PhoneDockBar sets .phone-space): an open window dims the page with a frosted wash
-   of the theme's own background instead of black. The page runs under the status bar
-   (black-translucent), so a black dim turned the strip above the window black, harsh in light mode;
-   this way the status bar sits on the page's colour. Only overlays that dim (a bg-black class). */
-html.phone-space [data-app-modal-overlay='true'][class*='bg-black'],
-html.phone-space [data-app-nested-modal-overlay='true'] {
+html.phone-space [data-modal-overlay='true'][class*='bg-black'],
+html.phone-space [data-nested-modal-overlay='true'] {
   background-color: rgba(var(--bg-solid-base-rgb), 0.72) !important;
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
 }
 
-/* The space sidebar's cards (members, actions, logo, Assistant's tile): a tighter, stronger shadow than
-   the usual blur container's, so they stand apart from the page. It fades out within the 16px
-   between a card and the sidebar's clipped edge; the usual 25px one was cut there as a faint line. */
 #space-sidebar .shadow-blur-container {
   box-shadow: 0px 1px 3px 0px rgba(0, 0, 0, 0.08), 0px 4px 12px -2px rgba(0, 0, 0, 0.16);
 }
 
-/* A squircle card (app/spaces/components/card.tsx): its gradient ring follows the smoothed outline,
-   drawn as a stroke mask the card measures, instead of the rounded box. */
 .squircle-stroke::before {
   border-radius: 0;
   padding: 0;

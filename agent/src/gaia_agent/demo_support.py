@@ -21,13 +21,33 @@ def base_url() -> str:
     return os.environ.get("CONTROL_TOWER_URL", DEFAULT_BASE).rstrip("/")
 
 
-def default_mandate(method: str = "both", *, auto_buy_limit: float = 200, max_total: float = 300) -> dict[str, Any]:
+#: Scenario events the demo can play around the agent (the bank, a merchant, the user after the sale).
+#: Agent mistakes are separate: see ``providers.scripted.MISTAKES``.
+SCENARIOS = ("declined", "bank_terms", "price_change", "split", "refund")
+
+INSTRUCTIONS = {
+    "en": "Wireless headphones with noise cancelling, max {max_total} GEL including delivery, delivered within a week. "
+    "Installments OK if under 60 GEL a month. Buy by yourself up to {auto_buy} GEL; above that, ask me.",
+    # Georgian: please have a native speaker check the wording.
+    "ka": "უსადენო ყურსასმენები ხმაურის ჩახშობით, მაქსიმუმ {max_total} ლარი მიწოდების ჩათვლით, მიწოდება ერთ კვირაში. "
+    "განვადება მისაღებია, თუ თვეში 60 ლარზე ნაკლებია. {auto_buy} ლარამდე იყიდე თავად; მეტზე მკითხე.",
+}
+
+
+def _n(v: float) -> str:
+    return str(int(v)) if float(v).is_integer() else f"{v:.2f}"
+
+
+def default_mandate(method: str = "both", *, auto_buy_limit: float = 200, max_total: float = 300, lang: str = "en",
+                    max_total_cumulative: float | None = None) -> dict[str, Any]:
     now = datetime.now(UTC)
     methods = {"card": ["card"], "installment": ["installment"]}.get(method, ["card", "installment"])
+    lang = "ka" if lang == "ka" else "en"
     return {
         "user_id": "demo-user",
-        "instruction": "Wireless headphones with noise cancelling, max 300 GEL including delivery, delivered within "
-        "a week. Installments OK if under 60 GEL a month. Buy by yourself up to 200 GEL; above that, ask me.",
+        "lang": lang,
+        "max_total_cumulative": max_total_cumulative,
+        "instruction": INSTRUCTIONS[lang].format(max_total=_n(max_total), auto_buy=_n(auto_buy_limit)),
         "category": "headphones",
         "required_features": ["noise cancelling"],
         "max_total": max_total,
@@ -45,12 +65,19 @@ def default_mandate(method: str = "both", *, auto_buy_limit: float = 200, max_to
 class SimulatedUser:
     """Plays the user's phone and the simulated bank through REST. Every call is printed, so it is visible."""
 
-    def __init__(self, rest: RestClient, *, approve: bool = True, decline_card: bool = False, log=print) -> None:
+    def __init__(self, rest: RestClient, *, approve: bool = True, decline_card: bool = False, log=print,
+                 scenarios: set[str] | None = None) -> None:
         self.rest = rest
         self.approve = approve
-        self.decline_card = decline_card
+        self.scenarios = set(scenarios or ())
+        if decline_card:
+            self.scenarios.add("declined")
+        self.decline_card = "declined" in self.scenarios
         self.log = log
         self._polls: dict[str, int] = {}
+        self._restore: list[tuple[str, float]] = []
+        self._price_changed = False
+        self.dispute_id: str | None = None
 
     def _safe(self, what: str, fn, *args) -> None:
         try:
@@ -62,9 +89,43 @@ class SimulatedUser:
     async def on_user_approval(self, run_id: str) -> None:
         self._safe(f"user taps {'Buy' if self.approve else 'Do not buy'}", self.rest.user_approval, run_id, self.approve)
 
+    async def on_start(self, run_id: str) -> None:
+        """Tell the simulated bank what to answer later for this run (decided before anything happens)."""
+        if "declined" in self.scenarios:
+            self._safe("simulated bank will decline the card (insufficient funds)", self.rest.sim_plan, run_id, {"card_outcome": "declined"})
+        if "bank_terms" in self.scenarios:
+            self._safe("simulated TBC will approve 24 months instead of the quoted term", self.rest.sim_plan, run_id,
+                       {"approved_terms": {"term_months": 24}})
+
+    async def before_payment(self, run_id: str, offer_id: str) -> None:
+        """price_change: the merchant raises the chosen product's price after it signed the checkout (once per run)."""
+        if "price_change" not in self.scenarios or self._price_changed:
+            return
+        self._price_changed = True
+        product = next((p for p in self.rest.catalog().get("products", []) if f"{p['merchant_id']}:{p['id']}" == offer_id), None)
+        if product is None:
+            return
+        self._restore.append((offer_id, float(product["price"])))
+        self._safe(f"merchant raises the price of {product['name']} by 60 GEL", self.rest.sim_price, offer_id, float(product["price"]) + 60)
+
+    async def after_run(self, run_id: str, outcome: str) -> None:
+        """Put changed prices back; refund: the user reports the item damaged and the merchant accepts the return."""
+        for offer_id, price in self._restore:
+            self._safe(f"price of {offer_id} restored", self.rest.sim_price, offer_id, price)
+        self._restore.clear()
+        if "refund" in self.scenarios and outcome == "completed":
+            try:
+                d = self.rest.open_dispute(run_id, "damaged", "Arrived with a cracked headband")
+                self.dispute_id = d["id"]
+                self.log("  [user] reports the item arrived damaged")
+                self.rest.decide_dispute(d["id"], True)
+                self.log("  [merchant] accepts the return: refund")
+            except httpx.HTTPStatusError as e:
+                self.log(f"  [user] return not possible ({e.response.status_code})")
+
     async def on_payment_created(self, run_id: str, pay_id: str) -> None:
-        outcome = "declined" if self.decline_card else "approved"
-        self._safe(f"simulated card result: {outcome}", self.rest.sim_payment, pay_id, outcome)
+        # Card outcomes are planned before the run starts (on_start); saved-card charges answer synchronously.
+        return None
 
     async def on_signing(self, run_id: str, session_id: str) -> None:
         self._safe("user signs in TBC's window (status 5)", self.rest.sim_installment, session_id, 5)

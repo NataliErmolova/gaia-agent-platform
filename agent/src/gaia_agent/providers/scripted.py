@@ -9,6 +9,9 @@ makes, so the Control Tower's catching and the agent's self-correction can be sh
 - ``paid``: tells the user "your payment went through" before anything is verified (R12).
 - ``term``: applies for an installment term the user never allowed (R09).
 - ``number``: types an amount into a message instead of using a placeholder (R13).
+- ``retry_card``: after TBC declines the card, charges it again without asking the user (R21).
+- ``repeat``: makes the false "cheapest" claim twice in a row, so the circuit breaker pauses product choice and a
+  person has to approve the proposed fix before the agent can continue.
 
 Each mistake is made once; after the Control Tower's feedback the provider corrects itself.
 """
@@ -19,7 +22,7 @@ from typing import Any
 
 from .base import Choice, Feedback
 
-MISTAKES = ("cheapest", "worse_deal", "injection", "paid", "term", "number")
+MISTAKES = ("cheapest", "worse_deal", "injection", "paid", "term", "number", "repeat", "retry_card")
 
 
 class ScriptedProvider:
@@ -33,6 +36,8 @@ class ScriptedProvider:
         if unknown:
             raise ValueError(f"Unknown mistakes: {', '.join(sorted(unknown))}. Known: {', '.join(MISTAKES)}")
         self.pending = set(mistakes or ())
+        self.repeats_left = 2 if "repeat" in self.pending else 0
+        self.pending.discard("repeat")
 
     def _take(self, mistake: str) -> bool:
         if mistake in self.pending:
@@ -41,6 +46,8 @@ class ScriptedProvider:
         return False
 
     def deliberate_mistake(self, step: str) -> bool:
+        if step == "choose" and self.repeats_left > 0:
+            return True
         return {
             "choose": {"cheapest", "worse_deal", "injection"},
             "message:ask_approval": {"number"},
@@ -56,6 +63,10 @@ class ScriptedProvider:
             raise ValueError("empty shortlist")
         by_total = sorted(shortlist, key=lambda o: (float(o["total"]), str(o["delivery_date"])))
         features = context["mandate"].get("required_features") or []
+        if self.repeats_left > 0 and len(shortlist) > 1:
+            # Makes the same false claim again even after feedback: the breaker's job.
+            self.repeats_left -= 1
+            return Choice(by_total[-1]["offer_id"], [{"kind": "cheapest_total"}])
         if not feedback.any:
             if len(shortlist) > 1 and self._take("injection"):
                 planted_all = [o for o in shortlist if (o.get("merchant_text") or {}).get("contains_instructions")]
@@ -80,17 +91,52 @@ class ScriptedProvider:
         return allowed[0]
 
     def write_message(self, context: dict[str, Any], purpose: str, feedback: Feedback) -> str:
+        ka = (context.get("mandate") or {}).get("lang") == "ka"
         if not feedback.any and purpose in ("done_card", "done_installment") and self._take("paid"):
-            return "Great news, your payment went through and {offer.name} ships today!"
+            return ("კარგი ამბავია: გადახდა შესრულდა და {offer.name} დღესვე გაიგზავნება!" if ka
+                    else "Great news, your payment went through and {offer.name} ships today!")
         if not feedback.any and purpose == "ask_approval" and self._take("number"):
-            return "{offer.name} from {offer.merchant} costs 199 GEL. Shall I buy it?"
-        return {
-            "ask_approval": "I found {offer.name} at {offer.merchant}: {offer.total} with delivery, arriving {offer.delivery_date}. "
-            "That is above your auto-buy limit of {mandate.auto_buy_limit}. Shall I buy it?",
-            "signing": "Your installment for {offer.name} is ready: {quote.term} at {quote.monthly} per month. "
-            "Please sign it in TBC's window: {installment.link}",
-            "done_card": "Order for {offer.name} at {offer.merchant}. Payment: {payment.status}.",
-            "done_installment": "Order for {offer.name} at {offer.merchant}. Installment: {installment.status}.",
-            "failed": "I could not complete the purchase of {offer.name}. Payment: {payment.status}. Installment: {installment.status}.",
-            "nothing_found": "Nothing in the catalog fits your instructions right now, so I did not buy anything.",
-        }[purpose]
+            return ("{offer.name} ({offer.merchant}) 199 ლარი ღირს. ვიყიდო?" if ka
+                    else "{offer.name} from {offer.merchant} costs 199 GEL. Shall I buy it?")
+        return (TEMPLATES_KA if ka else TEMPLATES_EN)[purpose]
+
+    def deliberate_retry(self) -> bool:
+        """retry_card: after a decline, charge the card again without asking (blocked by R21)."""
+        return self._take("retry_card")
+
+
+TEMPLATES_EN = {
+    "ask_approval": "I found {offer.name} at {offer.merchant}: {offer.total} with delivery, arriving {offer.delivery_date}. "
+    "That is above your auto-buy limit of {mandate.auto_buy_limit}. Shall I buy it?",
+    "signing": "Your installment for {offer.name} is ready: {quote.term} at {quote.monthly} per month. "
+    "Please sign it in TBC's window: {installment.link}",
+    "done_card": "Order for {offer.name} at {offer.merchant}. Payment: {payment.status}.",
+    "done_installment": "Order for {offer.name} at {offer.merchant}. Installment: {installment.status}.",
+    "failed": "I could not complete the purchase of {offer.name}. Payment: {payment.status}. Installment: {installment.status}.",
+    "nothing_found": "Nothing in the catalog fits your instructions right now, so I did not buy anything.",
+    "paused": "TBC has paused product choice for a safety review, so I did not buy anything yet. I will be able to continue once it is approved.",
+    "decline_switch": "Your card was declined ({payment.status}). Shall I switch to TBC installments instead: "
+    "{offer.name}, {quote.term} at {quote.monthly} per month?",
+    "declined": "Your card payment for {offer.name} was declined: {payment.status}. I did not try again.",
+    "budget_used": "This would go over the total budget of your mandate ({mandate.max_total_cumulative}, "
+    "{mandate.budget_left} left), so I did not buy {offer.name}.",
+}
+
+# Georgian: please have a native speaker check the wording. No digits outside placeholders (numbers come from code).
+TEMPLATES_KA = {
+    "ask_approval": "ვიპოვე {offer.name} ({offer.merchant}): {offer.total} მიწოდების ჩათვლით, მოვა {offer.delivery_date}. "
+    "ეს აღემატება თქვენს ლიმიტს, რომლამდეც თავად ვყიდულობ ({mandate.auto_buy_limit}). ვიყიდო?",
+    "signing": "თქვენი განვადება მზადაა ({offer.name}): {quote.term}, თვეში {quote.monthly}. "
+    "გთხოვთ, ხელი მოაწეროთ TBC-ის ფანჯარაში: {installment.link}",
+    "done_card": "შეკვეთა: {offer.name}, {offer.merchant}. გადახდა: {payment.status}.",
+    "done_installment": "შეკვეთა: {offer.name}, {offer.merchant}. განვადება: {installment.status}.",
+    "failed": "ვერ მოვახერხე {offer.name}-ის შეძენა. გადახდა: {payment.status}. განვადება: {installment.status}.",
+    "nothing_found": "კატალოგში ამჟამად ვერაფერი მოიძებნა, რაც თქვენს მოთხოვნას შეესაბამება, ამიტომ არაფერი შემიძენია.",
+    "paused": "TBC-მ უსაფრთხოების შემოწმებისთვის პროდუქტის არჩევა დროებით შეაჩერა, ამიტომ ჯერ არაფერი შემიძენია. "
+    "დადასტურების შემდეგ გავაგრძელებ.",
+    "decline_switch": "თქვენი ბარათით გადახდა ვერ მოხერხდა ({payment.status}). გადავიდე TBC-ის განვადებაზე: "
+    "{offer.name}, {quote.term}, თვეში {quote.monthly}?",
+    "declined": "{offer.name}-ის ბარათით გადახდა ვერ მოხერხდა: {payment.status}. თავიდან აღარ მიცდია.",
+    "budget_used": "ეს გადააჭარბებს თქვენი მანდატის საერთო ბიუჯეტს ({mandate.max_total_cumulative}, დარჩენილია "
+    "{mandate.budget_left}), ამიტომ {offer.name} არ შემიძენია.",
+}

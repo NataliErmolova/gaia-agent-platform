@@ -11,7 +11,7 @@ public class UiSupportTests
     {
         var k = new Kit();
         var run = await k.SearchedRun();
-        Assert.False((await k.Choose(run, Kit.Sony, Kit.Reason("cheapest_total"))).Allowed);
+        Assert.False((await k.Choose(run, Kit.Mtatsminda, Kit.Reason("cheapest_total"))).Allowed);
         k.Time.Advance(TimeSpan.FromSeconds(4));
         Assert.True((await k.Choose(run, Kit.Q30, Kit.Reason("cheapest_total"))).Allowed);
 
@@ -38,7 +38,7 @@ public class UiSupportTests
 
         var d = k.Ct.GetRun(run);
         Assert.True(d.SignatureValid);
-        Assert.Equal("Anker Soundcore Q30", d.Chosen!.Product);
+        Assert.Equal("Rioni Q30", d.Chosen!.Product);
         Assert.NotEmpty(d.Context.Shortlist);
         Assert.NotEmpty(d.Context.Excluded);
         Assert.Contains(d.Context.Shortlist, o => o.MerchantText.ContainsInstructions);

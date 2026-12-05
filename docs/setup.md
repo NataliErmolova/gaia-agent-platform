@@ -16,7 +16,7 @@ store is in memory, and the agent uses a deterministic scripted provider instead
 From the repo root:
 
 ```bash
-scripts/dotnet test               # 40 xUnit tests
+scripts/dotnet test               # 72 xUnit tests
 scripts/run-control-tower         # API + MCP on http://localhost:5080 (reads control-tower/.env if present)
 curl localhost:5080/health        # {"status":"ok","payments":"simulated","installments":"simulated","store":"inmemory"}
 ```
@@ -70,19 +70,24 @@ Flitt callbacks need a public URL (cloudflared or ngrok) pointing at `/callbacks
 ```bash
 cd agent
 uv sync
-uv run pytest                                                # 21 tests, fake Control Tower, no server needed
+uv run pytest                                                # 29 tests, fake Control Tower, no server needed
 
 # with the Control Tower running on :5080
 uv run gaia-agent demo --method card                         # creates a mandate, runs the agent, plays the user's phone
 uv run gaia-agent demo --method installment --mistakes term,paid
 uv run gaia-agent demo --method card --auto-buy-limit 100 --reject
+uv run gaia-agent demo --method both --prefer card --scenario declined --auto-buy-limit 300
+uv run gaia-agent demo --method installment --scenario bank_terms --auto-buy-limit 300
+uv run gaia-agent demo --method card --scenario price_change   # also: refund; --lang ka for Georgian
 uv run gaia-agent run --mandate man_123                      # run on an existing mandate
 
 uv run gaia-evals                                            # saved cases still blocked + error rate vs baseline
 uv run gaia-evals --with-mistakes                            # every injected mistake must be caught and corrected
 ```
 
-Deliberate mistakes (scripted provider, for demos): `cheapest`, `worse_deal`, `injection`, `paid`, `term`, `number`.
+Deliberate mistakes (scripted provider, for demos): `cheapest`, `worse_deal`, `injection`, `paid`, `term`, `number`,
+`repeat`, `retry_card`. Scenarios (events around the agent): `declined`, `bank_terms`, `price_change`, `refund`, and
+`split` (runner only, two agents on one mandate).
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -103,8 +108,8 @@ Lets the website start purchases at a pace people can follow, and waits for the 
 
 | Call | Body / result |
 |---|---|
-| `POST /runs` | `{method: "card" or "installment", mistakes: [...], step_delay_ms: 1200, interactive: true, auto_buy_limit: 200, red_team: {name?, description, price?} or null}` → `{run_id, mandate_id}` |
-| `GET /runs/{id}` | `{state: starting, running, waiting_user, waiting_signature, done or error, outcome, injected, step, error}` |
+| `POST /runs` | `{method: "card" or "installment", mistakes: [...], step_delay_ms: 1200, start_delay_ms, interactive: true, auto_buy_limit: 200, red_team: {name?, description, price?} or null, scenario: "declined" \| "bank_terms" \| "price_change" \| "split" \| "refund" or null, card_outcome: "approved" \| "declined", lang: "en" \| "ka", reuse_mandate_id, max_total_cumulative}` → `{run_id, mandate_id, scenario, lang, related_run_ids}` |
+| `GET /runs/{id}` | `{state: starting, running, waiting_user, waiting_signature, waiting_approval, done or error, outcome, injected, scenario, lang, related_run_ids, dispute_id, step, error}` |
 | `GET /runs`, `GET /health` | |
 
 `RUNNER_CORS_ORIGINS` sets which website origins may call it.
@@ -129,8 +134,8 @@ origin is allowed by `Cors__Origins` and `RUNNER_CORS_ORIGINS`.
 Screens: **Live** (chat, agent steps, Control Tower side by side; start a purchase, inject mistakes, red team),
 **Overview** (numbers and charts), **Approvals** (one-click fixes), **Purchases** (replays), **Rules**, **Audit**.
 
-The UI is built on a copy of the design design system in `dashboard/components/system` (standalone: free Font Awesome
-icons through `components/system/icons.ts`, a no-op stand-in for the website's assistant hints).
+The UI is built on a self-contained design system in `dashboard/components/system` (standalone: a free icon set
+icons through `components/system/icons.ts`, a no-op stand-in for assistant hints).
 
 ## A full walkthrough
 

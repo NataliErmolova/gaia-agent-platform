@@ -30,14 +30,14 @@ Both URLs are baked in at build time.
 
 ## UI library
 
-`components/system` is a **copy** of the design website's design system (never imported across repos), with:
+`components/system` is a **self-contained** design system (no external imports), with:
 
-- `components/system/icons.ts`: the one icon module, mapping the website's Font Awesome Pro icons to Font Awesome Free
+- `components/system/icons.ts`: the one icon module, mapping each icon name to a Font Awesome Free
   equivalents (no private registry needed);
 - `lib/ai`: a no-op stand-in for the website's assistant bridge (the components call it; nothing registers);
 - skipped families: Map, Team, Permit and the space-window modal (`AppWindowModal`);
 - one addition: `Composer/ChatThread.tsx`, a two-sided chat (the website only had one-sided message previews).
 
-Tokens, Tailwind v3 config and the FiraGO font come from the website as well. The copied folders are excluded from
+Tokens, Tailwind v3 config and the FiraGO font live alongside it. The library folders are excluded from
 lint (`eslint.config.mjs`); this site's own code (`app/`, `components/demo/`, `lib/api.ts`, `lib/words.ts`) is linted.
 `lib/words.ts` turns every code the API sends (tools, rules, stages, `*` = "All shops") into plain words.

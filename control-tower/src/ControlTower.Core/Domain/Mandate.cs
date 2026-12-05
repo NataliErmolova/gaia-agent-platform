@@ -19,7 +19,13 @@ public sealed record MandateTerms(
     decimal AutoBuyLimit,
     DateTimeOffset ExpiresAt,
     string? SavedCardToken,
-    string Instruction);
+    string Instruction,
+    decimal? MaxTotalCumulative = null,
+    string Lang = "en")
+{
+    /// <summary>"ka" for Georgian, otherwise English. Decides the language of every text the Control Tower renders.</summary>
+    public bool Georgian => string.Equals(Lang, "ka", StringComparison.OrdinalIgnoreCase);
+}
 
 /// <summary>A mandate plus its signature. <see cref="PublicKeyPem"/> is the user's device key (ES256).</summary>
 public sealed record Mandate(string Id, MandateTerms Terms, string Signature, string PublicKeyPem, DateTimeOffset CreatedAt);
