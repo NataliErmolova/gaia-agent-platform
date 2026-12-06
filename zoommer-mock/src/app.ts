@@ -1,5 +1,6 @@
 // Builds the Fastify app (no listening), so the server and the smoke test share one setup.
 
+import { registerShopFeed } from "./lib/shopFeed.ts";
 import { fileURLToPath } from "node:url";
 import cors from "@fastify/cors";
 import fastifyStatic from "@fastify/static";
@@ -70,6 +71,8 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
       }
     }
   });
+
+  registerShopFeed(app);
 
   // Every state-changing shop/settlement call goes to the admin activity log (reads are skipped: the UIs poll).
   app.addHook("onResponse", async (req, reply) => {

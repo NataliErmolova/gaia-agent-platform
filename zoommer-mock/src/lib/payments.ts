@@ -1,6 +1,7 @@
 // Zoommer's card payments, with Flitt as the gateway (what /v1/Payments/start and /v1/Payments/result do).
 // Rule: the browser redirect is never trusted. Every outcome comes from re-reading status/order_id at Flitt.
 
+import { shopPaymentResult } from "./shopFeed.ts";
 import { db, nextId } from "../data/store.ts";
 import type { Order, Payment } from "../types.ts";
 import { ApiError } from "./errors.ts";
@@ -126,11 +127,17 @@ export async function syncPayment(p: Payment): Promise<Payment> {
       logEvent("payment", `Order ${o.orderNo}: Flitt approved ${r.amount} ${r.currency}, expected ${p.amountTetri} GEL — NOT marked paid`, { ok: false, orderId: o.id });
       return p;
     }
-    if (markPaid(o, p.amountTetri / 100)) logEvent("payment", `Order ${o.orderNo} PAID — Flitt ${p.flittOrderId} approved, card ${p.maskedCard}`, { orderId: o.id, userId: o.userId });
+    if (markPaid(o, p.amountTetri / 100)) {
+      logEvent("payment", `Order ${o.orderNo} PAID — Flitt ${p.flittOrderId} approved, card ${p.maskedCard}`, { orderId: o.id, userId: o.userId });
+      shopPaymentResult(o.orderNo, "paid", { order_id: o.id, amount: p.amountTetri, card: p.maskedCard, flitt_order_id: p.flittOrderId, verified_by: "Flitt status API (signature checked)" });
+    }
   } else if (["declined", "expired"].includes(p.flittStatus) || (p.flittStatus === "processing" && p.responseCode && p.responseCode !== "0")) {
     // Sandbox: a declined card leaves order_status "processing" with a response_code (seen: 1097 "Decline, refer to card issuer").
     const reason = `${p.flittStatus}${p.responseCode ? ` ${p.responseCode}` : ""}${p.responseDescription ? `: ${p.responseDescription}` : ""}`;
-    if (markFailed(o, reason)) logEvent("payment", `Order ${o.orderNo} payment FAILED — Flitt ${reason}`, { ok: false, orderId: o.id, userId: o.userId });
+    if (markFailed(o, reason)) {
+      logEvent("payment", `Order ${o.orderNo} payment FAILED — Flitt ${reason}`, { ok: false, orderId: o.id, userId: o.userId });
+      shopPaymentResult(o.orderNo, "failed", { order_id: o.id, amount: p.amountTetri, reason, flitt_order_id: p.flittOrderId });
+    }
   } else if (prev !== p.flittStatus) {
     logEvent("payment", `Order ${o.orderNo}: Flitt status ${p.flittStatus}`, { orderId: o.id });
   }
