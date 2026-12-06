@@ -120,7 +120,7 @@ await step('uc3', 'UC3 sold-out black case → auto-reserve offer (≤ 50₾, on
   const m = await until(async () => (await state()).mandates.find(x => x.kind === 'watch' && x.policy.pay !== 'installment' && x.status === 'PENDING_OTP'), 120000, 1500, 'watch mandate');
   const code = (await lastSms(/\b\d{6}\b/, n)).text.match(/\b(\d{6})\b/)[1]; await (await otpCard('mandate', m.id)).fill(code); await A.locator('[data-go]').last().click();
   await until(async () => (await state()).mandates.find(x => x.id === m.id && x.status === 'ACTIVE'), 30000, 1000, 'watch active'); await shots('uc3-reserved');
-  await judge.locator('[data-demo=restock]').click();
+  await judge.locator('[data-demo=restock]:not([data-body])').click();
   const p = await pay(x => x.mandate_id === m.id && x.status === 'paid', 'reservation bought'); await phone.waitForTimeout(2000); await shots('uc3-restocked');
   await A.locator('#tabs [data-t=mine]').click(); await shop.waitForTimeout(800); await shots('uc3-mine-tab'); await A.locator('#tabs [data-t=chat]').click();
   return `watch ${m.id} max ${m.policy.max_price_gel}₾ → paid ${p.amount / 100}₾ order #${p.order_id}`;
@@ -176,6 +176,25 @@ await step('uc6', 'UC6 damaged charger → photo via the SMS link on the phone �
   await shots('uc6-upload'); await f.locator('#send').click();
   const c = await until(async () => (await state()).claims.find(x => x.payment_id === p.id && !['analysing', 'refunding'].includes(x.status)), 240000, 2000, 'claim decided');
   await phone.waitForTimeout(2500); await shots('uc6-refund'); return `claim ${c.id}: ${c.status}`;
+});
+if (ONLY.includes('uc7')) await step('uc7', 'UC7 protected pay (Solana devnet tGEL escrow) for the charger in the new UI → explorer link in ③ → plain receipt → damage photo → on-chain refund', async () => {
+  const n0 = (await state()).payments.length;
+  await say('USB დამტენი 18W მინდა');
+  const card = A.locator('.pc[data-pid="900001"]').last(); await card.waitFor({ timeout: 30000 }); await card.locator('[data-buy]').click(); await shop.waitForTimeout(1200);
+  await A.locator('input[type=radio][value=solana]').last().check(); await shots('uc7-option');
+  await A.locator('[data-pay]').last().click();
+  const p = await until(async () => (await state()).payments.slice(n0).find(x => x.rail === 'solana' && !['processing', 'holding', 'settling', 'requires_escalation', 'executing'].includes(x.status)), 240000, 2000, 'solana payment settled');
+  await shop.waitForTimeout(2500); await shots('uc7-paid');
+  const jt = await judge.locator('body').innerText(); const ex = (JSON.stringify(p).match(/https:\/\/explorer\.solana\.com[^"]+/) || [])[0];
+  const x402 = /x402/i.test(jt);
+  if (p.status !== 'paid') return `solana payment ended ${p.status}: ${(p.reasons || [p.reason]).join('; ').slice(0, 160)} (x402 in ③: ${x402})`;
+  await api('/demo/deliver', { payment_id: p.id }); await shop.waitForTimeout(1000);
+  await say(`შეკვეთა #${p.order_id}-ის დამტენი დაზიანებული მოვიდა`);
+  const f = await tapPhoneLink(/zoommer\.ge\/ret\//); await f.locator('#f').setInputFiles(new URL('../demo-assets/damaged-charger.jpg', import.meta.url).pathname); await f.locator('#send').click();
+  const c = await until(async () => (await state()).claims.find(x => x.payment_id === p.id && !['analysing', 'refunding'].includes(x.status)), 240000, 2000, 'claim decided');
+  await phone.waitForTimeout(3000); await shots('uc7-refund');
+  const p2 = (await state()).payments.find(x => x.id === p.id); const rx = (JSON.stringify(p2).match(/https:\/\/explorer\.solana\.com[^"]+/g) || []);
+  return `paid ${p.amount / 100}₾ order #${p.order_id} escrow ${p2.escrow}; explorer ${ex ? 'yes' : 'no'} (${rx.length} links); x402 in ③: ${x402}; claim ${c.status}; refund: ${JSON.stringify(p2.refund || c.refund || {}).slice(0, 160)}`;
 });
 await step('kill', 'Kill switch from 📦 ჩემი → everything stopped + SMS', async () => {
   await A.locator('#tabs [data-t=mine]').click(); await A.locator('#stopAll').click();
