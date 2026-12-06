@@ -2,23 +2,48 @@
 
 GAIA National AI Hackathon 2026 (Agentic Payments & AI E-commerce) + Superteam Solana track.
 
-**The problem.** Georgians shop with a phone number and an SMS code, and pay by card in GEL. An AI assistant that buys
-for them is useful: it can compare phones in Georgian, buy the charger, or reserve a sold-out case. But an LLM must not
-hold money:
-- merchant text can carry prompt injection;
-- a model can overspend, or say "paid" when nothing was paid;
-- Georgian card rails have no capped agent tokens (a saved Flitt card token can charge any amount).
+## Why we built this
+Global agentic-commerce standards (UCP, AP2) are built around Shopify, Stripe and Visa. In Georgia, a separate B2C AI
+shopping app doesn't work commercially. People won't download another app or pay for AI tokens, and Google's and
+ChatGPT's agent payments are far from local rails.
 
-**Our answer.** The assistant may only *ask*. An independent **control plane** does the rest:
-- it holds the card token and the keys;
-- it turns the customer's rules into **AP2 mandates** confirmed by SMS code;
-- it re-reads every checkout from the shop over **UCP**;
-- it blocks, or sends the decision to the customer's phone;
-- it pays and verifies the money itself on **Flitt** (card) or **Solana devnet** (escrow);
-- it writes every step to a hash-chained audit log.
+Georgians still buy on shop websites, in shop chats and by phone. Shops like Zoommer and gateways like Flitt / TBC have
+no infrastructure for agent payments, automatic reservations or safe refunds. That is the gap we closed.
 
-> **DEMO.** "Zoommer" is a realistic mock of a Georgian retailer, not zoommer.ge. Its catalog is real zoommer.ge phone
-> data, plus a few `(DEMO)` products. Payments are real sandbox / devnet calls: Flitt test merchant and Solana devnet.
+## What we built
+A bridge built on **UCP, AP2 and MCP**, placed directly in a Georgian shop's own assistant. The shop is a sandbox built
+from Zoommer's official Swagger API. The guest customer needs no app and no crypto wallet: they talk to the assistant in
+Georgian, by chat or by call, and confirm the important steps with ordinary SMS.
+
+Main scenarios:
+- **Reserve a sold-out product** up to a price the customer sets, using an AP2 open mandate. If the price comes back
+  above the limit, nothing is bought and the customer is asked by SMS.
+- **Safe payment** by Flitt sandbox card, or by Solana devnet escrow for instant refunds.
+- **Damaged order**: a photo check, then an instant automatic refund, or a dispute packet for an operator.
+
+The shop works in its own chat today, and the same endpoints are ready for outside agents later, without rebuilding its
+infrastructure.
+
+> **DEMO.** "Zoommer" here is a sandbox shop, not zoommer.ge. Its API follows Zoommer's Swagger, and its catalog is real
+> zoommer.ge phone data plus a few `(DEMO)` products. Payments are real sandbox / devnet calls (Flitt test merchant,
+> Solana devnet).
+
+## Three separate layers
+1. **Zoommer sandbox backend** (`zoommer-mock/`). It follows Zoommer's official Swagger paths and fields, and adds the
+   agent layer: a UCP business profile at `/.well-known/ucp`, a UCP MCP endpoint, OAuth over the shop's SMS-OTP login,
+   signed order webhooks, and an x402 stock endpoint.
+2. **Control plane and UCP/MCP adapter** (`app/`). It runs fully apart from the LLM and handles:
+   - MCP tools for the assistant;
+   - SMS-OTP account linking;
+   - signed AP2 mandates (closed and open);
+   - the payment firewall, stock watching, refunds and disputes;
+   - the hash-chained audit log.
+3. **Payment layer**: two rails behind the control plane.
+   - **Flitt sandbox**: saved card, preauth → capture / reverse, SHA-1 callback verification, Status API.
+   - **Solana devnet**: x402 paid stock check, a capped escrow, the AP2 hash in the memo, and refunds confirmed in seconds.
+
+On top sit the assistant and the voice call: modern LLMs with tool calling, vision for damage photos, and Gemini Live for
+voice (`voice/`).
 
 ## What you see: three windows
 
@@ -39,29 +64,25 @@ hold money:
    during payment → Flitt reversal; a damage photo → vision → automatic refund (or a dispute for a human); 🔴 stop
    everything (kill switch).
 
-## What the AI does
-- **Understands Georgian requests** in chat (or by voice) and turns them into shop actions: searches and compares the
-  catalog over UCP, builds the cart and the checkout, and asks the control plane to pay.
-- **Turns customer wishes into rules:** "buy accessories up to 200₾ without asking" or "reserve this case when it is back
-  in stock" become AP2 mandate proposals that the customer confirms by SMS code; a watcher then acts on them without the LLM.
-- **Handles after-sales:** reads a damage photo (vision), explains the outcome to the customer and opens a refund or a
-  dispute through the control plane.
-- The LLM decides *what to ask for*; it never decides whether money moves. That is the control plane's job (next section).
+## Security and human control
+- **The AI holds nothing.** The assistant has no access to card data, Flitt keys or the Solana wallet. Every payment goes
+  through the deterministic control plane, separate from the AI. The LLM decides *what to ask for*, never whether money
+  moves.
+- **The customer sets the limits.** Quick-pay rules and automatic reservations are confirmed by SMS OTP. Above the
+  limit, outside the rule, or when a reserved item comes back above its cap, the process stops and asks the human by an
+  SMS link. The AI never sees the code.
+- **Both sides can be attackers.** The firewall blocks prompt injection hidden in merchant text, chat jailbreaks, and
+  visual prompt injection hidden in a return photo. It always re-checks prices on Zoommer's server, matches the item to
+  what the customer asked for in chat, and enforces cumulative caps, idempotency and the kill switch.
+- **Failures cancel or reverse.** A declined card, out of stock during payment, or a Solana RPC error means the payment
+  is cancelled or the hold reversed, and 0₾ is charged. Every step is written to the audit log.
 
-## How the AI is kept safe (where the human decides)
-- **Separation:** the agent (LLM), the shop (UCP merchant), the payment rails and the control plane are separate
-  processes. The control plane works without the agent, and the agent never sees card data or codes.
-- **Mandates, not trust:** a quick-pay rule (for example accessories ≤ 200₾, 3,000₾ budget, 30 days) and "watch and buy"
-  reservations are AP2 open mandates, signed only after the customer's SMS code. Every purchase gets a closed mandate.
-- **Human in the loop at the right moment:** above the limit, outside the rule, or a price above the reservation cap →
-  SMS code + link → confirm on the phone. The AI never sees or enters the code. Installment credit is never approved by
-  the AI.
-- **Payment firewall (outside the LLM):** the shop's signed checkout is re-read, prices are re-checked against the
-  catalog, merchant text is scanned for injection, totals and items are checked against what the customer asked for in
-  chat, cumulative caps and idempotency are enforced, and the kill switch is checked. Customer-side checks cover price,
-  refund caps, photo OCR and social engineering.
-- **Money is verified, not believed:** Flitt Status API + SHA-1 signatures; Solana RPC confirmation; signed (ES256)
-  webhooks from the shop; one hash-chained audit log.
+## What Georgian shops, rails and standards are missing
+`app/GAPS.md` lists the exact gaps we hit:
+- **Georgian shops:** OAuth for agents, and settlement / refund hooks.
+- **Flitt:** a capped, mandate-bound agent token (a saved card token can charge any amount).
+- **Standards:** UCP orders have no buyer refund / dispute operation, and AP2 open mandates have no stock or price
+  watch trigger for automatic reservations.
 
 ## Tech, models, protocols
 | | |
@@ -87,7 +108,7 @@ flowchart LR
   U -- "SMS code / confirm link" --> CP
   CP -.->|every event| J["③ Judges' window<br/>hash-chained audit log"]
 ```
-Details: `app/README.md` → Architecture, and `docs/CONTRACT.md`.
+Details: `app/README.md` → Architecture, and `app/docs/CONTRACT.md`.
 
 ## Error scenarios handled (each one is shown in ③)
 - **Attacks and policy breaks.** Prompt injection in merchant text, a gift card, or a wrong category is blocked before any
