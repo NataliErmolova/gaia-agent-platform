@@ -471,3 +471,17 @@ before the build; everything else was decided during the build, closest to the b
     customer's own limit; the block SMS wording belongs to the firewall area). An approved installment is not yet a
     Zoommer order (GAPS). No per-IP rate limit on short links (6 characters from a 31-character alphabet, a 5-try code
     on `/ok`).
+97. **Price above a watch's cap: the human decides, once per restock.** When a watched product is back in stock but every
+    in-stock variant is above `max_price_gel`, the watcher never buys. It makes one human-present purchase
+    (`requires_escalation`, reason "price above the mandate cap", audit decision `REQUIRE_HITL`) and texts
+    "<title> შემოვიდა, მაგრამ N₾ ღირს (თქვენი ლიმიტი M₾). დაადასტურებთ? zoommer.ge/ok/… · კოდი". It is the same path
+    as an over-limit buy: the AP2 closed mandate is signed only on confirm, and Flitt is verified.
+    - One SMS per restock event, keyed on variant@price. It is not repeated every tick. A new price or a sell-out
+      followed by another restock is a new event.
+    - **Decline:** 0₾ charged, and **the watch stays armed** for its own cap. The customer said "up to 50₾", and a later
+      39₾ restock should still buy it. Window 1 and the 📦 tab say so.
+    - **Confirm:** paid, and the one-time watch is EXECUTED.
+    - If the price comes back within the cap while a confirmation is pending, the pending one is superseded and the
+      watch buys normally. Cancelling the watch also supersedes its pending confirmation.
+    - Installment watches do not get a price-spike SMS (they only ever send a bank link).
+    - An active voice call hears the same 🔔 line: the CP sends the watch id beside the chat text.
