@@ -20,8 +20,8 @@ from urllib.parse import parse_qsl, urlparse
 import aiohttp
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ZOOMMER = os.environ.get("ZOOMMER_URL", "http://100.80.255.1:4300")
-APP = os.environ.get("APP_URL", "http://100.80.255.1:8880")
+ZOOMMER = os.environ.get("ZOOMMER_URL", "http://127.0.0.1:4300")
+APP = os.environ.get("APP_URL", "http://127.0.0.1:8880")
 APP_TOKEN_FILE = os.path.join(HERE, "..", "app", "data", "ui-token")
 DATA = os.path.join(HERE, "data")
 os.makedirs(DATA, exist_ok=True)

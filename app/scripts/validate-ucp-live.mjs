@@ -39,7 +39,7 @@ const PAYLOAD = {
 const RESPONSE = { search_catalog: { schema: S('shopping/catalog_search.json'), def: 'search_response' }, lookup_catalog: { schema: S('shopping/catalog_lookup.json'), def: 'lookup_response' }, get_product: { schema: S('shopping/catalog_lookup.json'), def: 'get_product_response' } };
 
 // 1 platform profile
-const prof = await (await fetch(`${process.env.BASE || 'http://100.80.255.1:8880'}/.well-known/ucp`)).json();
+const prof = await (await fetch(`${process.env.BASE || 'http://127.0.0.1:8880'}/.well-known/ucp`)).json();
 check('platform profile', 'GET /.well-known/ucp (profile.json#platform_schema)', prof, { schema: S('profile.json'), def: 'platform_schema' });
 // 2 captured traffic
 const lines = fs.readFileSync(new URL('../data/ucp-capture.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l));

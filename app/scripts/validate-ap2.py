@@ -33,7 +33,7 @@ from jwcrypto import jws as _jws  # noqa: E402
 from jwcrypto.jwk import JWK  # noqa: E402
 
 APP = Path(__file__).resolve().parents[1]
-C, Z = os.environ.get('BASE', 'http://100.80.255.1:8880'), os.environ.get('ZOOMMER', 'http://100.80.255.1:4300')
+C, Z = os.environ.get('BASE', 'http://127.0.0.1:8880'), os.environ.get('ZOOMMER', 'http://127.0.0.1:4300')
 TOKEN = (APP / 'data/ui-token').read_text().strip()
 get = lambda u, h=None: json.loads(urllib.request.urlopen(urllib.request.Request(u, headers=h or {})).read())  # noqa: E731
 b64u = lambda b: base64.urlsafe_b64encode(b).rstrip(b'=').decode()  # noqa: E731

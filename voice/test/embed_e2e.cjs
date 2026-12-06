@@ -2,13 +2,13 @@
 // origin, like the control plane's /w/assistant), which frames https://<voice>/embed with allow="microphone".
 // Headless Chrome, fake mic = a WAV, real Gemini Live, real control plane.
 // usage: PHASE=buy|callback|nosecure node test/embed_e2e.cjs <wav>
-// env: VOICE=https://100.80.255.1:3240  APP=http://100.80.255.1:8895  OUT=test/out/<name>  MAX_S  TAIL_S
+// env: VOICE=https://127.0.0.1:3240  APP=http://127.0.0.1:8895  OUT=test/out/<name>  MAX_S  TAIL_S
 const path = require('path'), http = require('http'), https = require('https'), fs = require('fs');
 const { chromium } = require(path.join(__dirname, '../../app/node_modules/playwright'));
 const wav = path.resolve(process.argv[2] || path.join(__dirname, 'ka_pixel.wav'));
-const PHASE = process.env.PHASE || 'buy', VOICE = process.env.VOICE || 'https://100.80.255.1:3240', APP = process.env.APP || 'http://100.80.255.1:8895';
+const PHASE = process.env.PHASE || 'buy', VOICE = process.env.VOICE || 'https://127.0.0.1:3240', APP = process.env.APP || 'http://127.0.0.1:8895';
 const OUT = process.env.OUT || path.join(__dirname, 'out', 'embed-' + PHASE), MAX_S = +process.env.MAX_S || 120, TAIL_S = +process.env.TAIL_S || 14;
-const HOST = '100.80.255.1', SHOP = 3245, CP = 3246;
+const HOST = '127.0.0.1', SHOP = 3245, CP = 3246;
 const APPKEY = fs.readFileSync(path.join(__dirname, '../../app/data/ui-token'), 'utf8').trim();
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 

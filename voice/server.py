@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(HERE, ".env"))
 import adapters as A  # noqa: E402
 
-HOST = os.environ.get("DEMO_HOST", "100.80.255.1")
+HOST = os.environ.get("DEMO_HOST", "127.0.0.1")
 PORT = int(os.environ.get("DEMO_PORT", "3230"))
 MODEL = os.environ.get("LIVE_MODEL", "gemini-4-live")
 VOICES = {"Charon", "Puck", "Aoede", "Kore", "Fenrir", "Leda", "Orus", "Zephyr", "Achernar", "Callirrhoe", "Despina", "Erinome", "Gacrux",

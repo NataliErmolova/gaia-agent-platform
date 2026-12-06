@@ -5,8 +5,8 @@ import "./_admin-token.mjs";
 import { createRequire } from "node:module";
 const require = createRequire(new URL("../../app/package.json", import.meta.url));
 const { chromium } = require("playwright");
-const BASE = process.argv[2] || "http://100.80.255.1:4300";
-const CHROME = process.env.CHROME || "/home/widger/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell";
+const BASE = process.argv[2] || "http://127.0.0.1:4300";
+const CHROME = process.env.CHROME || undefined;
 const results = [];
 const check = (name, ok, detail = "") => { results.push({ name, ok }); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  — " + detail : ""}`); };
 

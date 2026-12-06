@@ -179,4 +179,4 @@ app = web.Application()
 app.add_routes([web.post("/mcp/zoommer", mcp), web.post("/mcp/pay", mcp), web.get("/api/state", state), web.get("/api/events", events),
                 web.post("/api/otp", otp), web.post("/api/approve", approve), web.post("/api/identity/start", ok), web.get("/api/audit", lambda _: web.json_response([]))])
 if __name__ == "__main__":
-    web.run_app(app, host="100.80.255.1", port=int(sys.argv[1]) if len(sys.argv) > 1 else 3247)
+    web.run_app(app, host="127.0.0.1", port=int(sys.argv[1]) if len(sys.argv) > 1 else 3247)

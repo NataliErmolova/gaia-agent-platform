@@ -45,7 +45,7 @@ Newest last. Each line: what, why.
     switches to `sendRealtimeInput({text})` if needed. The call opens with one such event so the agent greets first.
 13. **Page auth.** The voice server holds app's ui-token, so the page uses the same model as app's UI: a token in the URL fragment
     (`#k=`, file `data/ui-token`), sent as `x-voice-token` (or `?k=` for EventSource); Origin checked on POST.
-14. **HTTPS** self-signed cert for IP SAN 100.80.255.1 (`cert.pem`/`key.pem`, gitignored), served on 100.80.255.1:3230.
+14. **HTTPS** self-signed cert for IP SAN 127.0.0.1 (`cert.pem`/`key.pem`, gitignored), served on 127.0.0.1:3230.
 15. **Test audio** is generated with Gemini TTS (`test/make_wavs.py`, `gemini-3.8-flash-tts`, voice Kore) as 48 kHz WAV with long
     trailing silence (Chrome loops the fake-mic file). Generated WAVs are not committed (≈10 MB each); regenerate with the script.
 16. **Prompt fix after a failed run.** One run said "added to cart" without calling `cart_add`. Added: "Actions happen only through

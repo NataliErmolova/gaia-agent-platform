@@ -3,7 +3,7 @@
 // Also rebuilds each spending mandate's spend from the rails and compares it with the control plane's ledger.
 // Read-only (GET /api/state + /api/audit, Flitt Status, devnet RPC). Writes RECONCILE-RAILS.md.
 import fs from 'fs'; import * as flitt from '../src/flitt.js'; import * as sol from '../src/solana.js';
-const B = process.env.BASE || 'http://100.80.255.1:8880', T = fs.readFileSync(new URL('../data/ui-token', import.meta.url), 'utf8').trim();
+const B = process.env.BASE || 'http://127.0.0.1:8880', T = fs.readFileSync(new URL('../data/ui-token', import.meta.url), 'utf8').trim();
 const get = p => fetch(B + p, { headers: { 'x-ui-token': T } }).then(r => r.json());
 const st = await get('/api/state'); const audit = await get('/api/audit?n=20000');
 const since = audit.filter(e => e.type === 'demo.reset').at(-1)?.at || '';

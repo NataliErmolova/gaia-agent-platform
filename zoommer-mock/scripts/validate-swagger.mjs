@@ -4,7 +4,7 @@
 // and response fields the mock declares must exist in the real response schema. Non-/v1 routes must be tagged as
 // extension / demo admin / system. Writes VALIDATION-SWAGGER.md.  Usage: node scripts/validate-swagger.mjs [base]
 import fs from 'node:fs';
-const BASE = process.argv[2] || 'http://100.80.255.1:4300';
+const BASE = process.argv[2] || 'http://127.0.0.1:4300';
 const real = JSON.parse(fs.readFileSync(new URL('../zoommer-swagger.json', import.meta.url), 'utf8'));
 const mock = await (await fetch(`${BASE}/docs/json`)).json();
 const norm = p => p.replace(/\{[^}]+\}/g, '{}').toLowerCase();

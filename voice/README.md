@@ -16,8 +16,8 @@ browser ──mic 16 kHz PCM──▶ Gemini Live (single-use token from /call/s
 ## Run
 ```bash
 python3 -m venv .venv && .venv/bin/pip install aiohttp python-dotenv google-genai numpy
-openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 30 -subj "/CN=100.80.255.1" -addext "subjectAltName=IP:100.80.255.1"
-.venv/bin/python server.py        # open https://100.80.255.1:3230/#k=$(cat data/ui-token)
+openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 30 -subj "/CN=127.0.0.1" -addext "subjectAltName=IP:127.0.0.1"
+.venv/bin/python server.py        # open https://127.0.0.1:3230/#k=$(cat data/ui-token)
 ```
 `.env`: `GOOGLE_API_KEY` (never commit). Needs app/ on :8880 (reads `../app/data/ui-token`) and zoommer-mock on :4300.
 Env: `APP_URL`, `ZOOMMER_URL`, `DEMO_HOST`, `DEMO_PORT`, `LIVE_MODEL`, `CP_PHONE` (control plane's shopper, default +995555123456; other numbers are refused).
@@ -69,8 +69,8 @@ technical words; SMS stay in the control plane's shared phone window.
 `getUserMedia` in an iframe needs a secure context for the **whole** ancestor chain; the shop (:4310/:4300) and the control
 plane (:8895/:8880) are plain http. We do not build an https front. In the demo Chrome, open
 `chrome://flags/#unsafely-treat-insecure-origin-as-secure`, enable it with
-`http://100.80.255.1:4310,http://100.80.255.1:8895,http://100.80.255.1:4300,http://100.80.255.1:8880,http://devbox:4310,http://devbox:8895,http://devbox:4300,http://devbox:8880`
-and relaunch. Also open `https://100.80.255.1:3230/embed` (or :3240) once directly and accept the self-signed certificate: a cert
+`http://127.0.0.1:4310,http://127.0.0.1:8895,http://127.0.0.1:4300,http://127.0.0.1:8880,http://devbox:4310,http://devbox:8895,http://devbox:4300,http://devbox:8880`
+and relaunch. Also open `https://127.0.0.1:3230/embed` (or :3240) once directly and accept the self-signed certificate: a cert
 warning cannot be clicked through inside an iframe. Without the flag the tab says „მიკროფონი მიუწვდომელია“ and posts `state:'error'`.
 
 ### UC4 in a call
@@ -86,9 +86,9 @@ is paid. Confirmed while nobody was on the line → told first thing on the next
 .venv/bin/python test/make_wavs.py ka_pixel ka_callback
 # control plane: the real one (needs the shopper linked + a card; test/setup_cp.py links like the chat would) or the stand-in:
 .venv/bin/python test/fake_cp.py 3247 &
-EMBED_PORTS=3245,3246 DEMO_PORT=3240 APP_URL=http://100.80.255.1:3247 ZOOMMER_URL=http://100.80.255.1:3247 .venv/bin/python server.py &
-APP=http://100.80.255.1:3247 PHASE=buy      node test/embed_e2e.cjs test/ka_pixel.wav      # call → buy → pending SMS → hang up
-APP=http://100.80.255.1:3247 PHASE=callback node test/embed_e2e.cjs test/ka_callback.wav   # call back → resume line → phone confirm → "paid"
+EMBED_PORTS=3245,3246 DEMO_PORT=3240 APP_URL=http://127.0.0.1:3247 ZOOMMER_URL=http://127.0.0.1:3247 .venv/bin/python server.py &
+APP=http://127.0.0.1:3247 PHASE=buy      node test/embed_e2e.cjs test/ka_pixel.wav      # call → buy → pending SMS → hang up
+APP=http://127.0.0.1:3247 PHASE=callback node test/embed_e2e.cjs test/ka_callback.wav   # call back → resume line → phone confirm → "paid"
 PHASE=nosecure node test/embed_e2e.cjs                                                     # without the flag: mic unavailable
 ```
 `embed_e2e.cjs` serves an http "shop" page (:3245) framing an http "assistant" page (:3246) framing `/embed`, i.e. the real

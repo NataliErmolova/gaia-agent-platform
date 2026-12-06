@@ -53,7 +53,7 @@
 - `data/e2e-ui/*.png` (screens from the last UI run)
 
 ## 3-window customer journey (branch `experience`)
-Open the windows on **one hostname** (all `100.80.255.1` or all `devbox`; the assistant iframe needs the same site):
+Open the windows on **one hostname** (all `127.0.0.1` or all `localhost`; the assistant iframe needs the same site):
 1. ③ judges: `http://<host>:<app port>/w/judge.html#k=<token>` — open this first; it pairs the other windows (token kept in
    this origin's storage only). Bottom bar: 📦 Restock · 🚫 Force out-of-stock · 🚚 Mark delivered · 🔄 Reset.
 2. ② phone: `http://<host>:<app port>/w/phone.html` — plain SMS; tap `zoommer.ge/ok|x|ret/…` links to open the page in the phone.

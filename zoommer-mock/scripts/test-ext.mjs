@@ -8,7 +8,7 @@ import { startStub, startZoommer, makeKey, mcpCall, meta, uuid, jcs } from "./li
 import { linkAccount } from "./lib/oauth-client.mjs";
 
 const require = createRequire(new URL("../../app/package.json", import.meta.url));
-const CHROME = process.env.CHROME || "/home/widger/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell";
+const CHROME = process.env.CHROME || undefined;
 const FLITT = "https://pay.flitt.com/api";
 
 // Real devnet txs from app/SOLANA-PROOF.md (inspected with getTransaction):

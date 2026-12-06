@@ -5,7 +5,7 @@ Baseline: the browser-direct Gemini Live demo copied from devbox (index.html, se
 ephemeral token from /ephemeral, mic 16 kHz PCM straight to Google). README.md describes how it worked on devbox.
 LiveKit/SIP/phone parts were removed on purpose; agent.py is the old LiveKit worker — ignore or delete it.
 Key: GOOGLE_API_KEY in .env (Gaioz's Gemini key; never commit or print it). Make a fresh venv here.
-Browser mic needs HTTPS: make a self-signed cert for 100.80.255.1 (keep *.pem out of git). Serve on 100.80.255.1:3230.
+Browser mic needs HTTPS: make a self-signed cert for 127.0.0.1 (keep *.pem out of git). Serve on 127.0.0.1:3230.
 
 ## Do NOT
 - Rewrite the audio pipeline. No TelephonyAdapter, no SIP, no LiveKit.

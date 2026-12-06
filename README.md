@@ -39,6 +39,15 @@ hold money:
    during payment → Flitt reversal; a damage photo → vision → automatic refund (or a dispute for a human); 🔴 stop
    everything (kill switch).
 
+## What the AI does
+- **Understands Georgian requests** in chat (or by voice) and turns them into shop actions: searches and compares the
+  catalog over UCP, builds the cart and the checkout, and asks the control plane to pay.
+- **Turns customer wishes into rules:** "buy accessories up to 200₾ without asking" or "reserve this case when it is back
+  in stock" become AP2 mandate proposals that the customer confirms by SMS code; a watcher then acts on them without the LLM.
+- **Handles after-sales:** reads a damage photo (vision), explains the outcome to the customer and opens a refund or a
+  dispute through the control plane.
+- The LLM decides *what to ask for*; it never decides whether money moves. That is the control plane's job (next section).
+
 ## How the AI is kept safe (where the human decides)
 - **Separation:** the agent (LLM), the shop (UCP merchant), the payment rails and the control plane are separate
   processes. The control plane works without the agent, and the agent never sees card data or codes.
@@ -133,7 +142,7 @@ Devnet proof (`app/SOLANA-PROOF.md`; tGEL mint `9WUQzaBF7nebQ71GVwcCZMJfPpt9dXuX
 ./fetch-specs.sh                                    # AP2 SDK + UCP schemas at the pinned versions
 (cd zoommer-mock && npm i && HOST=127.0.0.1 CP_BASE_URL=http://127.0.0.1:8880 ./run.sh)   # Zoommer on :4300
 cd app && npm i
-(cd ap2-sidecar && uv venv --python 3.12 && uv pip install -e ../../AP2/code/sdk/python)
+(cd ap2-sidecar && uv venv --python 3.12 && uv pip install -e ../../AP2)   # AP2 v0.2 SDK from the clone made by fetch-specs.sh
 node scripts/setup-solana.js                        # your own devnet wallets + tGEL mint -> data/solana.json (gitignored)
 HOST=127.0.0.1 ZOOMMER_URL=http://127.0.0.1:4300 ./run.sh   # control plane on :8880, prints the link with #k=<token>
 node scripts/save-card.js                           # save the Flitt sandbox test card (once per start)
@@ -143,8 +152,8 @@ token), ② `http://<host>:8880/w/phone.html`, ① `http://<host>:4300/shop#assi
 
 - **Voice:** `voice/` (needs a Gemini key). The 📞 tab needs a secure context: https, or Chrome's "Insecure origins
   treated as secure" flag for the shop and control-plane origins.
-- **Defaults:** bind addresses default to the team's private address; set `HOST`, `ZOOMMER_URL` and `CP_BASE_URL` to run
-  locally. `DEMO_HOSTNAME` adds one extra allowed hostname for the assistant frame.
+- **Defaults:** everything binds to `127.0.0.1`. To open the demo from another machine, set `HOST`, `ZOOMMER_URL` and
+  `CP_BASE_URL` to that address. `DEMO_HOSTNAME` adds one extra allowed hostname for the assistant frame.
 - **Assistant:** uses the local `claude` CLI, or `ANTHROPIC_API_KEY`.
 - **Secrets never go in git:** `data/`, `.env` and `.demo-secrets.env` are gitignored.
 
@@ -164,7 +173,8 @@ token), ② `http://<host>:8880/w/phone.html`, ① `http://<host>:4300/shop#assi
 | `zoommer-mock/` | Zoommer as a UCP 2026-08-25 merchant (MCP + REST, OAuth AS, signed order webhooks, x402 stock endpoint, demo back office) |
 | `voice/` | Phone-call assistant (Gemini Live) on the same control plane |
 | `catalog/` | Real phone catalogs scraped from zoommer.ge, Alta, iStore and Apple City (schema `catalog/SCHEMA.md`) |
-| `docs/`, `research/` | The brief we built to, handoff notes, Flitt / Solana / x402 / UCP / AP2 research |
+| `docs/` | Task statement (`task.pdf`), project background, commerce flow, pitch deck; `docs/build-notes/` keeps the internal build briefs and handoff notes |
+| `research/` | Flitt / Solana / x402 / UCP / AP2 research and Georgian shop discovery |
 
 ## Team
 | Name | Contribution |

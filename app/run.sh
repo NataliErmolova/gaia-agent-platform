@@ -6,4 +6,4 @@ cd "$(dirname "$0")"; [ -f data/server.pid ] && { P=$(cat data/server.pid); kill
 S=../.demo-secrets.env; [ -f "$S" ] || { umask 077; printf 'DEMO_ADMIN_TOKEN=%s\nSMS_GATEWAY_KEY=%s\n' "$(openssl rand -hex 16)" "$(openssl rand -hex 16)" > "$S"; }
 set -a; . "$S"; set +a
 chmod 700 data 2>/dev/null; umask 077   # server.log carries the UI link (token): owner only
-rm -f data/server.log; HOST=${HOST:-100.80.255.1} PORT=${PORT:-8880} setsid nohup node src/server.js > data/server.log 2>&1 < /dev/null & echo $! > data/server.pid; sleep 3; head -3 data/server.log
+rm -f data/server.log; HOST=${HOST:-127.0.0.1} PORT=${PORT:-8880} setsid nohup node src/server.js > data/server.log 2>&1 < /dev/null & echo $! > data/server.pid; sleep 3; head -3 data/server.log

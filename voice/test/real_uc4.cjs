@@ -5,8 +5,8 @@
 const path = require('path'), https = require('https'), fs = require('fs');
 const { chromium } = require(path.join(__dirname, '../../app/node_modules/playwright'));
 const wav = path.resolve(process.argv[2]), PHASE = process.env.PHASE || 'buy';
-const HOST = '100.80.255.1', SHOP = `http://${HOST}:4310`, CP = `http://${HOST}:8895`, VOICE = `https://${HOST}:3240`;
-const SHOTS = process.env.SHOTS || '/home/widger/worktrees/gaia-exp-app/data/experience/voice', OUT = path.join(__dirname, 'out', 'real-' + PHASE);
+const HOST = '127.0.0.1', SHOP = `http://${HOST}:4310`, CP = `http://${HOST}:8895`, VOICE = `https://${HOST}:3240`;
+const SHOTS = process.env.SHOTS || path.join(__dirname, '../../app/data/experience/voice'), OUT = path.join(__dirname, 'out', 'real-' + PHASE);
 const AK = fs.readFileSync(path.join(__dirname, '../../app/data/ui-token'), 'utf8').trim();
 const MAX_S = +process.env.MAX_S || 120, TAIL_S = +process.env.TAIL_S || 18;
 fs.mkdirSync(SHOTS, { recursive: true }); fs.mkdirSync(path.dirname(OUT), { recursive: true });

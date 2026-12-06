@@ -8,9 +8,9 @@ Where the contract and the spec disagreed, the closest workable version is imple
 1. **Plain HTTP on the tailnet** (contract preamble). UCP requires HTTPS; demo-only.
 2. **`ge.zoommer.*` schema and spec URLs are `https://zoommer.ge/ucp/schemas/<name>.json` / `https://zoommer.ge/ucp/specs/<name>`.**
    UCP's namespace authority binding (overview "Authority Binding", enforced by `ucp-schema`: https, registered domain,
-   reversed host = namespace) makes any URL on `100.80.255.1:4300` invalid, and every checkout response that carries our
+   reversed host = namespace) makes any URL on `127.0.0.1:4300` invalid, and every checkout response that carries our
    payment handlers failed validation with it. The mock serves byte-identical copies at the same path on its own origin
-   (`http://100.80.255.1:4300/ucp/schemas/…`, `$id` = the zoommer.ge URL). Override with `ZOOMMER_SCHEMA_AUTHORITY`.
+   (`http://127.0.0.1:4300/ucp/schemas/…`, `$id` = the zoommer.ge URL). Override with `ZOOMMER_SCHEMA_AUTHORITY`.
 3. **Tool schemas** are the official ones, resolved per operation and bundled by `ucp-schema resolve --bundle`
    (`scripts/gen-tool-schemas.mjs` → `src/ucp/tool-schemas.json`; checkout = checkout + fulfillment + ap2_mandate composed by
    `ucp-schema compose`). Cleaned so any JSON Schema validator compiles them (MCP SDK clients compile `outputSchema` with

@@ -22,8 +22,8 @@ const mac = s => crypto.createHmac('sha256', AKEY).update(s).digest('hex');
 export const sha256 = s => crypto.createHash('sha256').update(s).digest('hex');
 export const rid = (p, n = 5) => p + crypto.randomBytes(n).toString('hex');
 export const PHONE_DEFAULT = process.env.DEMO_PHONE || '+995555123456';
-export const C_BASE = process.env.PUBLIC_BASE || `http://${process.env.HOST || '100.80.255.1'}:${process.env.PORT || 8880}`;
-export const Z_BASE = process.env.ZOOMMER_URL || 'http://100.80.255.1:4300';
+export const C_BASE = process.env.PUBLIC_BASE || `http://${process.env.HOST || '127.0.0.1'}:${process.env.PORT || 8880}`;
+export const Z_BASE = process.env.ZOOMMER_URL || 'http://127.0.0.1:4300';
 
 let count = 0, prev = '0'.repeat(64);
 try { const h = JSON.parse(fs.readFileSync(HEAD, 'utf8')); prev = h.hash; count = h.count; } catch {}

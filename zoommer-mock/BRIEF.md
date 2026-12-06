@@ -3,7 +3,7 @@
 Owner: Gaioz. Hackathon: GAIA Agentic Payments (deadline 6 Dec). Work only in this folder; commit on a branch, stage files by name.
 
 ## Goal
-A person opens http://100.80.255.1:4300/shop and buys exactly like on zoommer.ge: browse → product → add to cart →
+A person opens http://127.0.0.1:4300/shop and buys exactly like on zoommer.ge: browse → product → add to cart →
 checkout (შეკვეთის დეტალები) → შემდეგი → pay on the **real Flitt sandbox page** with a test card → back to the shop →
 order shows paid. Then cancel/return → refund through Flitt. Declined card shows a failed payment.
 
@@ -46,4 +46,4 @@ Mark every page with a thin "DEMO — not zoommer.ge" bar. Never collect real cr
 Drive it with Playwright (headless chromium at ~/.cache/ms-playwright/chromium_headless_shell-1255; see
 `../app/scripts/flitt-pay.js` for filling Flitt's page): approve purchase → paid; decline → failed; return → refunded
 (Flitt status `reversed`). Screenshot shop vs reference images and compare. Report what you did NOT observe.
-Server runs in Herdr terminal t58 (`npm start`, HOST=100.80.255.1 PORT=4300); restart it there after changes.
+Server runs in Herdr terminal t58 (`npm start`, HOST=127.0.0.1 PORT=4300); restart it there after changes.

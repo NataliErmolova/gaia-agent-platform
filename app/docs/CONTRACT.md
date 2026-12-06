@@ -2,8 +2,8 @@
 
 Written 2026-12-06 03:55 Tbilisi. Both sides build against this. Change it only by editing this file and saying so.
 
-- `Z` = Zoommer mock, `http://100.80.255.1:4300` (repo `zoommer-mock`, branch `gaia-final`).
-- `C` = control plane + assistant + demo UI, `http://100.80.255.1:8880` (repo `app`, branch `gaia-final`).
+- `Z` = Zoommer mock, `http://127.0.0.1:4300` (repo `zoommer-mock`, branch `gaia-final`).
+- `C` = control plane + assistant + demo UI, `http://127.0.0.1:8880` (repo `app`, branch `gaia-final`).
 - UCP version pinned: **`2026-08-25`**. Schemas: `research/specs/ucp-2026-08-25/source/` (git worktree of tag v2026-08-25).
   Validator: `~/.cargo/bin/ucp-schema validate --schema-base … --op …` (see UCP-INVENTORY.md §3 bottom).
 - AP2: v0.2, official Python SDK in `research/specs/AP2/code/sdk/python` (installed in `app/ap2-sidecar/.venv`).

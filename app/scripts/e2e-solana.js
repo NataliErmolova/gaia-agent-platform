@@ -2,7 +2,7 @@
 // verified over RPC, escrow hold → capture / release, and the x402 handshake against Zoommer (402 → pay → 200, replay
 // refused). Writes SOLANA-PROOF.md with every Explorer link. Usage: node scripts/e2e-solana.js
 import fs from 'fs'; import * as sol from '../src/solana.js'; import { solMove } from '../src/rails.js';
-const Z = process.env.ZOOMMER || 'http://100.80.255.1:4300';
+const Z = process.env.ZOOMMER || 'http://127.0.0.1:4300';
 let pass = 0, fail = 0; const links = [];
 const ok = (c, m, x) => { c ? pass++ : fail++; console.log(c ? 'PASS' : 'FAIL', m, JSON.stringify(x ?? '')?.slice(0, 220)); };
 const bal = async n => Math.round(Number(await sol.balance(n)) * 100); // minor units (sol.balance returns whole tGEL)

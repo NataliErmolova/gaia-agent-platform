@@ -4,7 +4,7 @@
 // Usage: node scripts/e2e-ui.js [--only uc1,uc2a,...] [--headed]
 import { chromium } from 'playwright'; import fs from 'fs';
 const T = fs.readFileSync(new URL('../data/ui-token', import.meta.url), 'utf8').trim();
-const BASE = process.env.BASE || 'http://100.80.255.1:8880';
+const BASE = process.env.BASE || 'http://127.0.0.1:8880';
 const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
 const OUT = new URL('../data/e2e-ui/', import.meta.url).pathname; fs.mkdirSync(OUT, { recursive: true });
 const results = []; let shotN = 0;
@@ -12,7 +12,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const api = (p, b) => fetch(BASE + '/api' + p, b ? { method: 'POST', headers: { 'content-type': 'application/json', 'x-ui-token': T }, body: JSON.stringify(b) } : { headers: { 'x-ui-token': T } }).then(r => r.json());
 const state = () => api('/state');
 async function until(fn, ms = 120000, every = 1500, what = 'condition') { const t0 = Date.now(); for (;;) { const v = await fn().catch(() => null); if (v) return v; if (Date.now() - t0 > ms) throw new Error('timeout waiting for ' + what); await new Promise(r => setTimeout(r, every)); } }
-const b = await chromium.launch({ headless: !process.argv.includes('--headed'), executablePath: process.env.CHROME || '/home/widger/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell' });
+const b = await chromium.launch({ headless: !process.argv.includes('--headed'), executablePath: process.env.CHROME || undefined });
 const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 } }); const page = await ctx.newPage();
 page.on('pageerror', e => log('pageerror', e.message));
 await page.goto(`${BASE}/#k=${T}`, { waitUntil: 'load' });

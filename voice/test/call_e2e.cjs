@@ -5,7 +5,7 @@
 const path = require('path');
 const { chromium } = require(path.join(__dirname, '../../app/node_modules/playwright'));
 const wav = path.resolve(process.argv[2]), phone = process.argv[3] || '+995555123456';
-const URL = process.env.URL || 'https://100.80.255.1:3230/';
+const URL = process.env.URL || 'https://127.0.0.1:3230/';
 const UNTIL = process.env.UNTIL || 'cart_add', CLICK = process.env.CLICK || '', MAX_S = +process.env.MAX_S || 75, TAIL_S = +process.env.TAIL_S || 12;
 (async () => {
   const browser = await chromium.launch({ executablePath: `${process.env.HOME}/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome`,

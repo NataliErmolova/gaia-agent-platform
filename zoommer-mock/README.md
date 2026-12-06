@@ -22,7 +22,7 @@ Flitt's own page.
 
 ```bash
 npm install
-./run.sh                                   # (re)starts detached on 100.80.255.1:4300, log data/server.log, pid data/server.pid
+./run.sh                                   # (re)starts detached on 127.0.0.1:4300, log data/server.log, pid data/server.pid
 HOST=127.0.0.1 PORT=4300 npm start         # or in the foreground · shop /shop · admin /admin · Swagger UI /docs
 node scripts/e2e.mjs                       # headless customer run against the Flitt sandbox (needs ../app's playwright)
 node scripts/validate-ucp.mjs              # every UCP tool over MCP, validated with ucp-schema → VALIDATION-UCP.md
@@ -45,7 +45,7 @@ webhook sink: `scripts/lib/harness.mjs`); they never touch :4300.
 | Demo scenarios | `GET /demo-admin/scenario`, `POST /demo-admin/scenario/restock` (no `productId`: iPhone 16 and black case 900005), `POST /demo-admin/scenario/out-of-stock`, `POST /demo-admin/orders/:id/deliver`, `POST /demo-admin/reset` |
 
 Env: `PUBLIC_UCP_BASE` (public origin = OAuth issuer, default `http://HOST:PORT`), `CP_BASE_URL` (control plane, default
-`http://100.80.255.1:8880`; its port is also the shop's assistant iframe port), `CP_PUBLIC_URL` (assistant iframe URL for an https shop), `PLATFORM_PROFILE_OVERRIDE_URL`, `SMS_GATEWAY_URL` / `SMS_GATEWAY_KEY`, `ORDER_WEBHOOK_URL`,
+`http://127.0.0.1:8880`; its port is also the shop's assistant iframe port), `CP_PUBLIC_URL` (assistant iframe URL for an https shop), `PLATFORM_PROFILE_OVERRIDE_URL`, `SMS_GATEWAY_URL` / `SMS_GATEWAY_KEY`, `ORDER_WEBHOOK_URL`,
 `SOLANA_RPC_URL`, `UCP_ALLOWED_PROFILE_ORIGINS`, `ZOOMMER_SCHEMA_AUTHORITY`. Choices: `DECISIONS-zoommer.md`; what Zoommer
 would have to add: `GAPS-zoommer.md`; validation run: `VALIDATION-UCP.md`.
 

@@ -2,17 +2,17 @@
 // modal (control-plane page in an iframe), ② the customer's phone (plain SMS, links open pages inside the phone),
 // ③ the judges' window. Real LLM, real Flitt sandbox, real devnet. Screenshots of all three windows at each key moment
 // go to data/experience/. Results are checked against control-plane state, not LLM wording.
-// Usage: BASE=http://100.80.255.1:8895 SHOP=http://100.80.255.1:4310 node scripts/e2e-experience.js [--only=uc1,uc2,...]
+// Usage: BASE=http://127.0.0.1:8895 SHOP=http://127.0.0.1:4310 node scripts/e2e-experience.js [--only=uc1,uc2,...]
 import { chromium } from 'playwright'; import fs from 'fs';
 const T = fs.readFileSync(new URL('../data/ui-token', import.meta.url), 'utf8').trim();
-const BASE = process.env.BASE || 'http://100.80.255.1:8895', SHOP = process.env.SHOP || '';
+const BASE = process.env.BASE || 'http://127.0.0.1:8895', SHOP = process.env.SHOP || '';
 const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
 const OUT = new URL('../data/experience/', import.meta.url).pathname; fs.mkdirSync(OUT, { recursive: true });
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const api = (p, b) => fetch(BASE + '/api' + p, b ? { method: 'POST', headers: { 'content-type': 'application/json', 'x-ui-token': T }, body: JSON.stringify(b) } : { headers: { 'x-ui-token': T } }).then(r => r.json());
 const state = () => api('/state');
 async function until(fn, ms = 120000, every = 1500, what = 'condition') { const t0 = Date.now(); for (;;) { const v = await fn().catch(() => null); if (v) return v; if (Date.now() - t0 > ms) throw new Error('timeout waiting for ' + what); await new Promise(r => setTimeout(r, every)); } }
-const b = await chromium.launch({ headless: !process.argv.includes('--headed'), executablePath: process.env.CHROME || '/home/widger/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell', args: ['--autoplay-policy=no-user-gesture-required'] });
+const b = await chromium.launch({ headless: !process.argv.includes('--headed'), executablePath: process.env.CHROME || undefined, args: ['--autoplay-policy=no-user-gesture-required'] });
 const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
 // ③ judges first: pairs this origin's storage with the UI token (the shop never sees it)
 const judge = await ctx.newPage(); await judge.goto(`${BASE}/w/judge.html#k=${T}`, { waitUntil: 'load' });

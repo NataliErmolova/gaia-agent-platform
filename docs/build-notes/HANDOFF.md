@@ -3,7 +3,7 @@
 Read in this order: FINAL-BRIEF.md (the approved brief — paste from Gaioz), goal.html, this file.
 
 ## What exists and is proven (re-run to confirm)
-- app/ — payment control plane + agent (Node). Restart: app/run.sh → http://100.80.255.1:8880/#k=<data/ui-token>
+- app/ — payment control plane + agent (Node). Restart: app/run.sh → http://127.0.0.1:8880/#k=<data/ui-token>
   - Tests: scripts/e2e.js (28/28, deterministic, MCP), e2e-money.js (10/10 real Flitt sandbox),
     test-handlers.js (11/11 Flitt contract), e2e-solana.js (12/12 real devnet). Run each on a freshly restarted server.
   - Flitt facts: app/GATES.md. Solana proof links: app/SOLANA-PROOF.md. Wallets/mint: app/data/solana.json (secret, gitignored).

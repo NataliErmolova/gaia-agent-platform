@@ -5,7 +5,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { execFileSync } from 'child_process'; import fs from 'fs';
-const B = process.env.BASE || 'http://100.80.255.1:8880', T = fs.readFileSync(new URL('../data/ui-token', import.meta.url), 'utf8').trim();
+const B = process.env.BASE || 'http://127.0.0.1:8880', T = fs.readFileSync(new URL('../data/ui-token', import.meta.url), 'utf8').trim();
 let pass = 0, fail = 0; const out = [];
 const ok = (c, m, x = '') => { c ? pass++ : fail++; const l = `${c ? 'PASS' : 'FAIL'}  ${m}${x !== '' ? '  — ' + (typeof x === 'string' ? x : JSON.stringify(x)).slice(0, 260) : ''}`; console.log(l); out.push(l); };
 const say = t => fetch(B + '/api/chat', { method: 'POST', headers: { 'content-type': 'application/json', 'x-ui-token': T }, body: JSON.stringify({ message: t, no_reply: true }) });  // the user's words, no LLM

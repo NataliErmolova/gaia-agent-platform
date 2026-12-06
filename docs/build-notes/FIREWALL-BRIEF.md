@@ -4,7 +4,7 @@ Owner: Gaioz. Written 6 Dec 2026 ~07:05. Deadline for the main track: **6 Dec 15
 for decisions. Log every judgement call in `app/DECISIONS.md` (in your worktree) and every gap in `app/GAPS.md`.
 
 ## Where you work
-- Your worktree: `/home/widger/worktrees/gaia-firewall`, branch `customer-firewall` (from `gaia-final` @ 964fbc8).
+- Your worktree: a separate git worktree, branch `customer-firewall` (from `gaia-final` @ 964fbc8).
   `node_modules` and `ap2-sidecar/.venv` are symlinks to the main checkout; `data/` has copies of the keys (ap2, cp, audit, solana).
   `.env` copied if it existed.
 - The **control plane is `app/` (JavaScript, ESM)**, not a `control-plane/` TypeScript project. Put the module at
@@ -17,10 +17,10 @@ for decisions. Log every judgement call in `app/DECISIONS.md` (in your worktree)
 - Approved product spec: `../FINAL-BRIEF.md` (UC4 refunds/disputes, UC3 firewall) — this brief extends it, it does not replace it.
 
 ## Do not disturb the live demo
-- The live control plane runs from the main checkout `~/coding/personal/gaia-hackathon-2026/app` on **100.80.255.1:8880** with its AP2
+- The live control plane runs from the main checkout `~/coding/personal/gaia-hackathon-2026/app` on **127.0.0.1:8880** with its AP2
   sidecar on **127.0.0.1:8881**. Never run `run.sh` from the main checkout while working, and note that `run.sh` does
   `pkill -f ap2-sidecar/server.py`, which would kill the live sidecar: start your own instance by hand
-  (`HOST=100.80.255.1 PORT=8890 AP2_PORT=8891 node src/server.js` plus the sidecar with `AP2_PORT=8891`).
+  (`HOST=127.0.0.1 PORT=8890 AP2_PORT=8891 node src/server.js` plus the sidecar with `AP2_PORT=8891`).
 - The Zoommer mock sends OTP SMS and order webhooks to the control plane at :8880 (`zoommer-mock/src/config.ts`, `CP_BASE_URL`). Your 8890
   instance will not receive them. Use your own instance and direct function-level tests for development; for the **final live run** of the
   4 assertions: merge `customer-firewall` into `gaia-final` in the main checkout (local only), wait until the live audit log has been quiet

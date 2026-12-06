@@ -54,7 +54,7 @@ Zoommer-side details, with code pointers, are in `zoommer-mock/GAPS-zoommer.md` 
     "Insecure origins treated as secure" for the shop and control-plane origins (or TLS everywhere, as production must).
   - The `zoommer.ge/ok|x|ret/…` SMS links are display text; in the demo they open the control plane's pages inside the
     phone window. A real deployment needs a Zoommer short-link domain (or the control plane's own) and a real SMS gateway.
-  - Shop and control plane must be opened on the same hostname (both `100.80.255.1` or both `devbox`), or the
+  - Shop and control plane must be opened on the same hostname (both `127.0.0.1` or both `localhost`), or the
     assistant iframe gets partitioned storage and asks for pairing.
 
 - One demo shopper; all platform state is in memory and lost on restart. The audit log is persisted and hash-chained.

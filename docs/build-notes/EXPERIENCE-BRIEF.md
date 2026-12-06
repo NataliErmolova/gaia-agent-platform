@@ -22,9 +22,9 @@ link to the real ones; `~/worktrees/app` → `gaia-exp-app` (voice reads `../app
 
 **Run your own stack, never the live one.** Live (Gaioz may be demoing): app :8880 + AP2 sidecar 127.0.0.1:8881, mock :4300, voice :3230.
 Never run `run.sh` from the main checkouts; note `app/run.sh` does `pkill -f ap2-sidecar/server.py` (kills the live sidecar) — start
-yours by hand. Suggested ports: app `PORT=8895 AP2_PORT=8896 ZOOMMER_URL=http://100.80.255.1:4310`; mock `PORT=4310
-CP_BASE_URL=http://100.80.255.1:8895` (the mock sends OTP SMS and order webhooks to `CP_BASE_URL`); voice `DEMO_PORT=3240
-APP_URL=… ZOOMMER_URL=…`. Bind 100.80.255.1 so Gaioz can open it over Tailscale.
+yours by hand. Suggested ports: app `PORT=8895 AP2_PORT=8896 ZOOMMER_URL=http://127.0.0.1:4310`; mock `PORT=4310
+CP_BASE_URL=http://127.0.0.1:8895` (the mock sends OTP SMS and order webhooks to `CP_BASE_URL`); voice `DEMO_PORT=3240
+APP_URL=… ZOOMMER_URL=…`. Bind 127.0.0.1 so Gaioz can open it over Tailscale.
 
 **Parallel session:** tab `firewall` (t5h, `../FIREWALL-BRIEF.md`) is adding a customer-side firewall in `app` on branch
 `customer-firewall`: `src/firewall/customerGuard.js`, refund/claim paths in `src/payments.js` and `src/vision.js`, and a red block card in

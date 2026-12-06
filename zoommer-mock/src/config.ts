@@ -8,7 +8,7 @@ const host = process.env.HOST ?? "127.0.0.1";
 const shownHost = host === "0.0.0.0" ? "127.0.0.1" : host;
 
 /** Control plane + assistant (the UCP platform, "C" in app/docs/CONTRACT.md). */
-const cpBase = (process.env.CP_BASE_URL ?? "http://100.80.255.1:8880").replace(/\/$/, "");
+const cpBase = (process.env.CP_BASE_URL ?? "http://127.0.0.1:8880").replace(/\/$/, "");
 /** Port of the control plane, for the shop's assistant iframe (same hostname as the shop page, this port). */
 function portOf(u: string): number {
   try {

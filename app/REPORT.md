@@ -214,8 +214,8 @@ then caught by the reconciliation.
 | 5 | low | Reconciliation could stop at an escrow tx with no blockTime and pass falsely | Fixed |
 | 6 | low | Wallet panel: stale after a move during a refresh, nulls under 429, unhandled rejection | Fixed |
 
-**Live incident (06:05–06:15 UTC):** an e2e run reset the demo while you were rehearsing on :8880 (your Mac at
-100.100.77.53). Devnet then rate-limited this IP, and a Solana purchase failed cleanly: no blockhash, nothing signed,
+**Live incident (06:05–06:15 UTC):** an e2e run reset the demo while you were rehearsing on :8880 (from a
+laptop). Devnet then rate-limited this IP, and a Solana purchase failed cleanly: no blockhash, nothing signed,
 nothing moved. `/api/state` froze for minutes on balance retries. Fixed in 6b431ec (#71), but it only takes effect after
 `app/run.sh` restarts the live server, which I did not do, so your session is untouched. The final runs below use an
 isolated stack (#72).
