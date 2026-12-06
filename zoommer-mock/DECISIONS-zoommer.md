@@ -167,3 +167,32 @@ Where the contract and the spec disagreed, the closest workable version is imple
     process uses a random value nobody knows, so `/demo-admin/*` stays locked and no OTP SMS is accepted. The old
     behaviour (open admin, `demo-sms-key` default) applied whenever the env var was missing. `run.sh` always sets both
     from `../.demo-secrets.env`.
+52. **Demo product 900005 "შავი ქეისი (DEMO)" / "Black phone case (DEMO)", 39 ₾, cases category** (ours, like 900001–900004;
+    "(DEMO)" in the title as asked for the experience build). UC3's sold-out case: stock 0 at reset. Clean description, no
+    injection text (the injection stays on 900002 only). Image `/ui/demo/black-case.svg` (drawn by us, marked "DEMO image").
+    Exposed as `blackCase` in `GET /demo-admin/scenario`. Searchable: "ქეისი", "case", "შავი ქეისი" (name + category
+    "ქეისები"/"Phone cases"); the control plane's accessory regex matches both the title (ქეის) and the category (case).
+53. **Restock without `productId` brings back both UC3 items**: iPhone 16 43991 → stock 5 at 2,250 ₾ (as before) and the
+    black case 900005 → stock 5 at its unchanged 39 ₾. `price`/`quantity` given without `productId` still apply to the
+    iPhone only. With `productId` only that product is restocked (unchanged behaviour). The response keeps `product`/`before`
+    (iPhone 16 for the body-less call) and adds `products` (every product restocked) and `blackCase`. A bare POST with no
+    body and no content-type now works too (it used to be a 400 "body must be object"; the platform always sends `{}`).
+54. **Shop assistant modal = control plane page in an iframe**, so the shop never holds a control-plane token. The shop only
+    learns a port: `GET /shop/assistant-config.json` → `{cpPort, cpPublicUrl, path}`, `cpPort` = port of `CP_BASE_URL`
+    (8880 by default). iframe src = `${location.protocol}//${location.hostname}:${cpPort}/w/assistant` (same hostname the
+    visitor used for the shop, so Tailscale name or IP both work); on an https shop with `CP_PUBLIC_URL` set, that full URL is
+    used instead (a bare origin gets `/w/assistant` appended). postMessage is accepted only when `event.origin` equals the
+    iframe's origin AND `event.source` is the iframe's window; messages `cart` (count → badge, otherwise +1, with a "+1"
+    pulse), `close`, `unread` (red dot on the launcher, ignored while the modal is open).
+    Judgement calls: the iframe loads on first open (not with every shop page), then stays alive while the modal is closed so
+    `unread` can still arrive and the chat survives shop navigation; the badge shows shop cart + assistant count, because the
+    assistant's UCP cart is adapter state and not the website cart (the count lives in page memory only, a reload clears it);
+    Esc works while focus is on the shop page; with focus inside the iframe the iframe must send `close` itself. The old
+    decorative 👩‍🦰 chat bubble is replaced by the launcher.
+    After review: `#assistant` opens the modal over the current page (the router does not redraw, closing restores the
+    previous hash); one iframe even on a fast open/close/open; the page behind is `inert` while the modal is open; the
+    "+1" pulse only when the count goes up; `CP_PUBLIC_URL` must be http(s) (checked on the server and in the page).
+    Known: with `CP_PUBLIC_URL` on another site the browser partitions the iframe's storage (third-party context), so the
+    assistant page may not see a token stored from a top-level visit; it then has to obtain its own. The control plane must
+    serve `/w/assistant` (that route is the app session's job; not present at 964fbc8) and should send
+    `Content-Security-Policy: frame-ancestors <shop origin>`.

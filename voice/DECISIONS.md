@@ -64,3 +64,49 @@ Newest last. Each line: what, why.
 20. **Shared-session etiquette (request from the app/ session).** MCP calls carry `x-mcp-caller: voice`, so app's audit log shows
     them as the voice assistant. Voice never calls `/api/demo/reset` or `/api/identity/unlink`. Test runs wait until app's audit
     log has been quiet for 3 minutes, because the one in-memory shopper is shared with the web chat demo.
+21. **Call tab = `/embed`, a second page on the same server.** Same audio pipeline and tool path as the full page, none of its
+    inspector or phone inbox (the control plane runs the one shared phone window). Customer copy is Georgian and has no protocol
+    words; `[სისტემა]` lines and tool calls are not shown. The prompt now also says "no technical words with the caller".
+22. **`/embed` accepts the control plane's ui-token** (the assistant modal holds it), as well as this server's own. A call started
+    with the control plane's token is an **in-app call**: it is the same signed-in session as the chat in that modal, so it does
+    not do a second SMS login (`stepped_up=True`). Caller ID still restores memory only, never login: a call with only the voice
+    page's token still steps up (checked: `start_checkout` → `identity_required`).
+23. **Framing:** CSP `frame-ancestors` lists every ancestor origin (shop and control plane, test and live ports, IP and
+    `nairos-devbox`), because the check applies to the whole chain. No https front for the http parents: the demo browser uses
+    Chrome's "Insecure origins treated as secure" flag (README). Verified in headless Chrome with the equivalent command-line
+    flag through a two-level http → http → https nesting; without the flag the page reports the mic as unavailable.
+24. **UC4 pending payment lives in caller memory** (`pendingPayment {id, amount, title, product_ids, link, expires_at, status,
+    told}`), set when `request_payment` returns `requires_escalation`. The voice gets a `tell_caller_ka` line; `verify_code`
+    refuses payment confirmation codes (the caller confirms on the phone, never in the call) and `otp_kind` recognises the new
+    `zoommer.ge/ok/` SMS. On call start a pending payment is re-read at the control plane (`/api/state`; unknown there → treated as
+    lost, e.g. after a control-plane restart) and its items' live price/stock via UCP `get_product`; the checkout is kept (it is
+    tied to the payment). The first utterance is driven by a server-made `[სისტემა]` line (`greet_ka`), because the model must
+    speak before the caller does.
+25. **Live "paid" push:** the existing control-plane event fan-out already speaks a receipt for an owned `payment_id`; for the
+    pending payment the line is made specific ("confirmed on the phone via the SMS link: Google Pixel 10A (1,449₾) is paid, order
+    #…"). Settled while nobody was on the line → `told=false` → said first thing on the next call.
+26. **`/caller-state`** (read-only, token-gated, phone masked `+995…3456`) for the judges' window; `last_tool_calls` (last 10:
+    name, backend, ok, status, ms) are now kept in caller memory. CORS only for the frame-ancestor origins.
+27. **Tests ran against a stand-in control plane** (`test/fake_cp.py`): the real one has a single demo shopper shared with the
+    experience session's UI e2e, and our call tests collided with it (our login landed in the middle of its run), so we were asked
+    to stop driving it. The stand-in copies the wire shapes voice uses and the new UC4 behaviour (response shape and SMS text read
+    from `app/src/payments.js` `requestPayment`). Two earlier buy runs did reach the real control plane on :8895 and got
+    `requires_escalation` with `confirm.link` `zoommer.ge/ok/8874` (second run). `test/setup_cp.py` links the shopper the way the
+    voice login does, for runs against the real one.
+28. **Test audio:** "Google Pixel 10A" alone was heard as "Pixel 10 ა" and the model bought the 1,999₾ Pixel 10; the utterance now
+    also says the price (ათას ოთხას ორმოცდაცხრა ლარიანი), which made the choice unambiguous in the next runs.
+29. **Independent review fixes (before freeze):** the control plane's token opens only the call tab's routes (`/call/start`,
+    `/call/end`, `/tool`, `/transcript`, `/events`, `/caller-state`; inbox taps, demo triggers and CP proxies → 401), and its
+    `/events` stream is lean (no SMS inbox, no codes, no control-plane feed); the in-app login skip also requires the control plane
+    to report the Zoommer account linked; a tool finishing after a receipt can no longer roll the payment back to pending; a
+    control-plane error keeps the payment pending instead of announcing a failure; in-flight settlement states are announced as
+    "being processed", `refunded` is not "paid", an expired confirmation (5 min) is announced as expired; the price re-check
+    skips UCP error bodies and matches the cart's variant; no raw status codes in the model's note; `#k=` is removed from the
+    address bar; the e2e regexes no longer accept "already paid" as "still waiting" or "failed" as "paid", and the test fails if
+    the voice called `verify_code` or a postMessage carried the token. Not changed: postMessage target stays `'*'` (payloads hold
+    no secrets; the parent origin differs between test and live), and 4300/8880 stay in frame-ancestors (the live stack after
+    the merge). Open: mic needs the Chrome flag on the http chain (an https front or a top-level popup would remove it).
+30. **Real-stack UC4 run (voice slot on :8895, 07:37–07:41 UTC):** shop :4310/shop#assistant → /w/assistant → 📞 tab →
+    https :3240/embed, paired via /w/judge.html, confirm tapped on /w/phone.html (zoommer.ge/ok/8889 → დადასტურება). Both phases
+    passed (`test/real_uc4.cjs`, screenshots in `app/data/experience/voice/`). The real catalogue has three Pixel 10A colours, so
+    the test utterance names the colour (Obsidian). Inside the modal the embed hides its own name/avatar (the modal header has it).

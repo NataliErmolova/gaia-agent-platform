@@ -42,3 +42,54 @@ OUT=test/out/3.json UNTIL=start_checkout CLICK=verify  node test/call_e2e.cjs te
 ```
 Each prints transcript, tool calls (with backend), inbox, and caller state after hang-up, and saves a screenshot next to OUT.
 `fake_ka.wav` / `fake_en.wav` / `q_*.pcm` are the original demo's clips (weather/time questions).
+
+## 📞 Call tab inside the customer's assistant (`/embed`)
+`GET /embed` is the compact call window for the **📞 დარეკვა** tab of the assistant modal: Call / Hang-up, a level/waveform,
+live Georgian subtitles of both sides, one status line, and a payment chip (waiting / paid). No phone inbox, no inspector, no
+technical words; SMS stay in the control plane's shared phone window.
+
+- **URL:** `https://<host>:<DEMO_PORT>/embed#k=<ui-token>` (optional `?phone=` default `+995555123456`, `?voice=` default Charon).
+  The token may be the control plane's ui-token (`../app/data/ui-token`, what the modal holds as `cpk`) or this server's own.
+  Frame it with `<iframe src="…/embed#k=…" allow="microphone">`. **Every ancestor iframe needs `allow="microphone"` too**
+  (the shop's iframe of the assistant page as well), or Chrome denies the mic in the nested frame.
+- **Framing:** `/embed` sends `Content-Security-Policy: frame-ancestors 'self'` + http/https of `DEMO_HOST`, `nairos-devbox`,
+  `localhost` on ports 8895, 4310, 8880, 4300 (add more with `EMBED_HOSTS=`, `EMBED_PORTS=`). No X-Frame-Options.
+- **postMessage to the parent** (`'*'`, no tokens/ids/transcript):
+  `{zoommerCall:'state', state:'idle'|'connecting'|'connected'|'reconnecting'|'ended'|'error', text:<Georgian status line>}` and
+  `{zoommerCall:'payment', status:'pending'|'paid'|'rejected'|'failed', amount_gel, title}`.
+- **Token scope:** the control plane's token opens only `/call/start`, `/call/end`, `/tool`, `/transcript`, `/events` (lean: call
+  events only, no SMS) and `/caller-state`; everything else needs this server's own token.
+- **Judges' window:** `GET /caller-state` with header `x-ui-token: <ui-token>` (or `x-voice-token`, or `?k=`) →
+  `{phone:'+995…3456', stage, stage_ka, in_call, call_id, calls, in_app_call, pending_payment:{id,title,status,link,expires_at,since,amount_gel}|null,
+  cart:[{product_id,title,price_gel,quantity}], active_cart_id, active_checkout_id, last_payment_id, last_summary_ka,
+  last_tool_calls:[{at,name,backend,ok,status,ms}] (last 10), rule}`. CORS is allowed for the frame-ancestor origins; a server-side
+  proxy (the control plane's `VOICE_STATE_URL`) must accept the self-signed cert.
+
+### Microphone through plain-http parents (demo browser setup)
+`getUserMedia` in an iframe needs a secure context for the **whole** ancestor chain; the shop (:4310/:4300) and the control
+plane (:8895/:8880) are plain http. We do not build an https front. In the demo Chrome, open
+`chrome://flags/#unsafely-treat-insecure-origin-as-secure`, enable it with
+`http://100.80.255.1:4310,http://100.80.255.1:8895,http://100.80.255.1:4300,http://100.80.255.1:8880,http://nairos-devbox:4310,http://nairos-devbox:8895,http://nairos-devbox:4300,http://nairos-devbox:8880`
+and relaunch. Also open `https://100.80.255.1:3230/embed` (or :3240) once directly and accept the self-signed certificate: a cert
+warning cannot be clicked through inside an iframe. Without the flag the tab says „მიკროფონი მიუწვდომელია“ and posts `state:'error'`.
+
+### UC4 in a call
+Caller asks to buy (e.g. Google Pixel 10A, 1,449₾) → `request_payment` → over 200₾ the control plane texts a confirmation link +
+code → the voice says „დიდი თანხაა — SMS-ით დასტურის ბმული გამოგიგზავნეთ“ (never asks the code; `verify_code` refuses payment
+codes) → hang up → call back: the first line is „გაგვიწყდა ზარი — 1,449₾-იანი Google Pixel 10A ჯერ კიდევ SMS დასტურს ელოდება“
+after re-reading the payment at the control plane and the live price/stock (UCP `get_product`) → the moment the phone confirm
+lands (`card:'receipt'` with that `payment_id` on `/api/events`) a `[სისტემა]` line goes into the live call and the voice says it
+is paid. Confirmed while nobody was on the line → told first thing on the next call.
+
+### Tests (call tab)
+```bash
+.venv/bin/python test/make_wavs.py ka_pixel ka_callback
+# control plane: the real one (needs the shopper linked + a card; test/setup_cp.py links like the chat would) or the stand-in:
+.venv/bin/python test/fake_cp.py 3247 &
+EMBED_PORTS=3245,3246 DEMO_PORT=3240 APP_URL=http://100.80.255.1:3247 ZOOMMER_URL=http://100.80.255.1:3247 .venv/bin/python server.py &
+APP=http://100.80.255.1:3247 PHASE=buy      node test/embed_e2e.cjs test/ka_pixel.wav      # call → buy → pending SMS → hang up
+APP=http://100.80.255.1:3247 PHASE=callback node test/embed_e2e.cjs test/ka_callback.wav   # call back → resume line → phone confirm → "paid"
+PHASE=nosecure node test/embed_e2e.cjs                                                     # without the flag: mic unavailable
+```
+`embed_e2e.cjs` serves an http "shop" page (:3245) framing an http "assistant" page (:3246) framing `/embed`, i.e. the real
+nesting, with `--unsafely-treat-insecure-origin-as-secure` for both http origins. Screenshots + JSON go to `test/out/embed-*`.

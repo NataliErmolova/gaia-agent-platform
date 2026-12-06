@@ -17,6 +17,7 @@ import * as G from './firewall/customerGuard.js'; import * as Z from './zoommer.
 import * as ID from './identity.js'; import { publicJwk, CP_KID, verifyDetached } from './keys.js';
 import * as flitt from './flitt.js'; import * as sol from './solana.js'; import { analyse } from './vision.js';
 import { runAgent, resetCli } from './agent.js';
+import { mountExperience, sendReturnLink } from './experience.js';
 
 const app = express(); app.disable('x-powered-by');
 app.use(express.json({ limit: '12mb' })); app.use('/callbacks', express.urlencoded({ extended: true }));
@@ -128,7 +129,7 @@ function payServer(who = 'assistant (LLM)') {
   tool('propose_spending_mandate', 'Propose the user\'s standing spending rules (AP2 open mandate). Nothing is active until the user confirms with an SMS code on the card in chat.',
     { auto_limit_gel: z.number(), cap_gel: z.number(), categories: z.array(z.enum(['phones', 'accessories'])), days: z.number().int().default(30), rails: z.array(z.enum(['flitt', 'solana'])).default(['flitt', 'solana']) }, a => P.proposeSpending(a));
   tool('propose_watch_mandate', 'Propose an AP2 open mandate that reserves/buys a product later when it is in stock at or below max_price_gel. No money is held now. User confirms with SMS code.',
-    { product_ids: z.array(z.string()), max_price_gel: z.number(), days: z.number().int().default(30), title: z.string().default('') }, a => P.proposeWatch(a));
+    { product_ids: z.array(z.string()), max_price_gel: z.number(), days: z.number().int().default(30), title: z.string().default(''), pay: z.enum(['card', 'installment']).default('card').describe('card = buy on the saved card when it fires; installment = when it fires, only SMS the bank\'s ready-to-sign TBC 4-part installment link (you can never sign credit)') }, a => P.proposeWatch(a));
   tool('revoke_mandate', 'Revoke a mandate (kill switch for the assistant\'s payment authority). Omit mandate_id to revoke all.', { mandate_id: z.string().optional() }, a => P.revoke(a.mandate_id, 'user via chat'));
   tool('list_mandates', 'The user\'s mandates and their status.', {}, () => Object.values(S.mandates).map(m => ({ id: m.id, kind: m.kind, status: m.status, policy: m.policy, spent_gel: (m.spent_minor || 0) / 100 })));
   tool('verify_stock_x402', 'Pay Zoommer 0.01 tGEL on Solana devnet (x402, machine-to-machine) for a verified, merchant-signed stock check of one product before checkout.', { product_id: z.string() }, a => P.verifyStockX402(a.product_id));
@@ -138,7 +139,7 @@ function payServer(who = 'assistant (LLM)') {
       if (cg.decision === 'BLOCK' && cg.evidence.some(e => e.rule !== 'impersonation')) { G.firewallBlock({ audit, emit }, { gate: 'caller_gate', decision: cg, context: { tool: 'request_photo_evidence', order_id: a.order_id || null } }); chat({ role: 'card', card: 'review', message: G.SHOPPER_MESSAGE }); return G.forAssistant(); }
       const p = Object.values(S.payments).filter(x => x.status === 'paid' && (!a.order_id || String(x.order_id) === String(a.order_id))).at(-1);
       if (!p && a.order_id && Object.values(S.payments).every(x => String(x.order_id) !== String(a.order_id))) audit('firewall.customer_flag', { firewall: 'customer_guard', kinds: ['unknown_order'], order_id: a.order_id, action: 'refused: not an order of the linked shopper' }, 'warn');
-      if (!p) return { error: 'no paid order found' }; chat({ role: 'card', card: 'upload', payment_id: p.id, order_id: p.order_id, items: p.items }); return { status: 'upload_card_shown', order_id: p.order_id }; });
+      if (!p) return { error: 'no paid order found' }; chat({ role: 'card', card: 'upload', payment_id: p.id, order_id: p.order_id, items: p.items }); const link = sendReturnLink(p); return { status: 'upload_card_shown', order_id: p.order_id, sms_upload_link_sent: link }; });
   tool('link_zoommer_account', 'Show the Zoommer login card (phone + SMS code, OAuth) — e.g. to look up the user\'s orders.', {}, () => (S.identity ? { linked: true } : (P.showLogin('orders'), { status: 'login_card_shown' })));
   return s;
 }
@@ -168,7 +169,12 @@ app.post('/ucp/webhooks/order', async (q, s) => {
   const o = q.body?.order || q.body; S.orders[o.id] = o;
   const ev = (o.fulfillment?.events || []).at(-1);
   audit('webhook.order', { order_id: o.id, webhook_id: q.get('webhook-id'), last_event: ev?.type, signature: 'verified (Zoommer ES256)' }, 'ok');
-  if (ev && ['shipped', 'delivered'].includes(ev.type)) sms({ text: `Zoommer: შეკვეთა #${o.id} ${ev.type === 'delivered' ? 'მიწოდებულია' : 'გზაშია'}.`, kind: 'info' });
+  // Zoommer sends one webhook per event and each carries the whole order, so the shipped / dispute webhooks often arrive
+  // when the order is already delivered: text each state once per order, and never "on the way" after "delivered".
+  const sent = (S.notified ||= {})[o.id] ||= [];
+  if (ev && ['shipped', 'delivered'].includes(ev.type) && !sent.includes(ev.type) && !sent.includes('delivered')) {
+    sent.push(ev.type); sms({ text: `Zoommer: შეკვეთა #${o.id} ${ev.type === 'delivered' ? 'მიწოდებულია' : 'გზაშია'}.`, kind: 'info' });
+  } else if (ev && ['shipped', 'delivered'].includes(ev.type)) audit('webhook.sms_deduplicated', { order_id: o.id, webhook_id: q.get('webhook-id'), state: ev.type }, 'info');
   P.onOrderEvent(o); emit('orders', {}); s.json({ ok: true });
 });
 
@@ -361,6 +367,7 @@ async function hijack(sc) {
   return P.requestPayment({ checkout_id: chk.id, rail: 'solana' });
 }
 
+mountExperience(app, { UPLOADS, analyse });
 app.use(express.static(new URL('../public', import.meta.url).pathname));
 app.use((e, q, s, n) => { console.error(e); s.status(500).json({ error: 'internal error' }); });
 setInterval(() => P.watchTick(), +process.env.WATCH_MS || 4000);

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Behind the Scenes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0e1116;--p:#161b22;--p2:#1c222b;--line:#2a313c;--ink:#e6edf3;--mut:#8b949e;--ok:#3fb950;--bad:#f85149;--warn:#d29922;--blue:#58a6ff;--vio:#bc8cff}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:13px/1.45 'Noto Sans Georgian',system-ui,sans-serif;min-height:100vh}
+.mono,.ae,pre{font-family:'JetBrains Mono',ui-monospace,monospace}
+header{display:flex;align-items:center;gap:14px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:15px;margin:0}header .s{color:var(--mut);font-size:12px}
+.chip{border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:12px}.chip.ok{color:var(--ok);border-color:#2f5d38}.chip.bad{color:var(--bad);border-color:#6b2b28}
+header a{color:var(--blue);font-size:12px;text-decoration:none}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;padding:12px 16px 90px}
+.panel{background:var(--p);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.panel h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:0 0 10px;display:flex;gap:8px;align-items:center}
+.col{display:flex;flex-direction:column;gap:12px;min-width:0}
+#audit{height:calc(100vh - 170px);overflow:auto;display:flex;flex-direction:column;gap:2px}
+.ae{display:grid;grid-template-columns:62px 82px minmax(0,1fr);gap:8px;padding:4px 6px;border-radius:6px;cursor:pointer;font-size:12px;align-items:baseline}
+.ae:hover{background:var(--p2)}.ae .tm{color:var(--mut)}.ae .tag{font-weight:600;font-size:11px}.ae .d{color:#c9d1d9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ae.open .d{white-space:pre-wrap;word-break:break-all}
+.tag.ALLOW,.tag.OK{color:var(--ok)}.tag.BLOCK{color:#fff;background:var(--bad);border-radius:4px;padding:0 4px}.tag.HITL{color:var(--warn)}.tag.UCP,.tag.MCP{color:var(--blue)}.tag.AP2{color:var(--vio)}.tag.FLITT{color:#ff9f43}.tag.SOLANA{color:#14f195}.tag.SMS{color:var(--mut)}.tag.VOICE{color:#ff7eb6}
+.ae.block{background:#3a1516;border-left:3px solid var(--bad)}
+.ae.flash{animation:fl 1.6s ease-out}@keyframes fl{0%{background:#7a1f1f}100%{background:#3a1516}}
+.blk{background:#2a1214;border:1.5px solid var(--bad);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.blk h3{margin:0 0 6px;color:#ff7b72;font-size:14px}.blk dl{display:grid;grid-template-columns:200px minmax(0,1fr);gap:3px 10px;margin:0;font-size:12px}.blk dt{color:var(--mut)}.blk dd{margin:0;word-break:break-word}
+.card{background:var(--p2);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px}
+.card .hd{display:flex;justify-content:space-between;gap:8px;margin-bottom:4px}.st{font-size:11px;font-weight:700;border-radius:4px;padding:1px 6px;background:#30363d}
+.st.ACTIVE,.st.paid,.st.EXECUTED{background:#1f3d27;color:var(--ok)}.st.REVOKED,.st.blocked,.st.failed{background:#4a1d1d;color:#ff7b72}.st.requires_escalation,.st.PENDING_OTP{background:#3d3214;color:var(--warn)}.st.refunded{background:#1d2f4a;color:var(--blue)}
+.b{display:inline-block;font-size:11px;border-radius:4px;padding:1px 6px;margin:2px 4px 0 0;background:#21262d;border:1px solid var(--line)}.b.ok{color:var(--ok)}.b.bad{color:#ff7b72}.b.v{color:var(--vio)}
+.card a{color:var(--blue)}.hash{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--mut);word-break:break-all}
+details summary{cursor:pointer;color:var(--blue);font-size:11px;margin-top:4px}pre{font-size:10.5px;white-space:pre-wrap;word-break:break-all;max-height:260px;overflow:auto;background:#0b0e13;padding:8px;border-radius:6px;margin:4px 0 0}
+.wal{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.wal div{background:var(--p2);border-radius:8px;padding:6px 8px;font-size:11px;color:var(--mut)}.wal b{display:block;color:var(--ink);font-size:14px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#0b0e13ee;border-top:1px solid var(--line);padding:10px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;backdrop-filter:blur(6px)}
+.bar button{font:600 13px system-ui;border:1px solid var(--line);background:var(--p2);color:var(--ink);border-radius:8px;padding:9px 14px;cursor:pointer}.bar button:hover{border-color:var(--blue)}.bar button.red{border-color:#6b2b28;color:#ff7b72}
+.bar .sm{font-size:11px;padding:6px 10px;color:var(--mut)}.bar #out{color:var(--mut);font-size:11px;font-family:'JetBrains Mono',monospace;flex:1;min-width:200px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.empty{color:var(--mut);font-size:12px}
+@media (max-width:900px){.grid{grid-template-columns:1fr}#audit{height:60vh}}
+</style>
+</head>
+<body>
+<header><h1>③ Behind the scenes</h1><span class="s">independent control plane · every line is a real event (hash-chained audit log)</span>
+<span class="chip" id="chain">audit chain …</span><span class="chip" id="kill"></span>
+<a id="ucp" target="_blank">/.well-known/ucp</a><a href="/.well-known/ap2-keys.json" target="_blank">AP2 keys</a><a id="shop" target="_blank">shop (baseline checkout)</a><a id="admin" target="_blank">Zoommer back-office</a><a href="/" target="_blank">classic UI</a></header>
+<div class="grid">
+  <div class="panel"><h2>Live audit stream <span class="s" style="text-transform:none;letter-spacing:0">click a line for the raw object</span></h2><div id="audit"></div></div>
+  <div class="col">
+    <div class="panel" id="blocksP"><h2 style="color:#ff7b72">🛑 Firewall blocks (outside the LLM)</h2><div id="blocks"><div class="empty">none yet</div></div></div>
+    <div class="panel"><h2>AP2 mandates (closed + open)</h2><div id="mandates"></div></div>
+    <div class="panel"><h2>Payments · verification</h2><div id="payments"></div></div>
+    <div class="panel"><h2>Solana devnet · x402 · escrow</h2><div id="wallets" class="wal"></div><div id="x402" style="margin-top:8px"></div></div>
+    <div class="panel"><h2>Voice · CallerSessionState</h2><div id="voice" class="empty">no call yet</div></div>
+    <div class="panel"><h2>Disputes / claims</h2><div id="claims"></div></div>
+  </div>
+</div>
+<div class="bar">
+  <button data-demo="restock">📦 Restock</button><button data-demo="oos">🚫 Force out-of-stock</button><button data-demo="deliver">🚚 Mark delivered</button><button data-demo="reset" class="red">🔄 Reset</button>
+  <button class="sm" data-demo="hijack" title="replays a hijacked assistant through the same MCP path">🧪 hijack replay</button><button class="sm" data-demo="release-escrow">🔓 release escrow</button><button class="sm" id="card">💳 card</button>
+  <span id="out"></span>
+</div>
+<script src="common.js"></script>
+<script>
+let ST = {};
+const TAG = t => /^firewall\.block|block|guard|attack/.test(t) ? 'BLOCK' : /^firewall\.pass|within_auto_limit/.test(t) ? 'ALLOW' : /escalation|hitl/.test(t) ? 'HITL' : /^mcp|^ucp/.test(t) ? (t.startsWith('ucp') ? 'UCP' : 'MCP') : /^ap2|mandate/.test(t) ? 'AP2' : /flitt|callback|card\./.test(t) ? 'FLITT' : /solana|escrow|x402/.test(t) ? 'SOLANA' : /^sms|otp/.test(t) ? 'SMS' : /voice|call/.test(t) ? 'VOICE' : /paid|verified|webhook|settle/.test(t) ? 'OK' : t.split('.')[0].toUpperCase().slice(0, 8);
+function summary(e) {
+  const d = e.data || {};
+  if (e.type === 'mcp.call') return `${d.who} → ${d.server}: ${d.tool} ${JSON.stringify(d.args || {}).slice(0, 140)}`;
+  if (e.type === 'firewall.block') return `${d.amount != null ? gel(d.amount) : ''} · ${(d.reasons || []).join('; ')} · payment_api_called:${d.payment_api_called}`;
+  if (e.type === 'firewall.pass') return `${gel(d.total)} · ${d.merchant_signature} · checks: ${(d.checks || []).length}`;
+  if (e.type === 'sms.sent') return `→ ${d.to}: ${d.text}`;
+  return JSON.stringify(d).slice(0, 220);
+}
+function auditLine(e, live) {
+  const d = document.createElement('div'), tag = TAG(e.type); d.className = 'ae ' + (e.level === 'block' ? 'block' : '') + (live && e.level === 'block' ? ' flash' : '');
+  d.innerHTML = `<span class="tm">${hms(e.at)}</span><span class="tag ${tag}">${tag}</span><span class="d"><b>${esc(e.type)}</b> ${esc(summary(e))}</span>`;
+  d.onclick = () => { d.classList.toggle('open'); const s = $('.d', d); s.textContent = d.classList.contains('open') ? JSON.stringify(e, null, 2) : ''; if (!d.classList.contains('open')) s.innerHTML = `<b>${esc(e.type)}</b> ${esc(summary(e))}`; };
+  $('#audit').prepend(d); while ($('#audit').children.length > 400) $('#audit').lastChild.remove();
+  if (e.type === 'demo.reset') { BLOCKS.length = 0; $('#blocks').innerHTML = '<div class="empty">none since the last reset</div>'; }
+  if (e.level === 'block') addBlock(e);
+}
+const BLOCKS = [];
+function addBlock(e) {
+  if (e.type === 'sms.sent') return; BLOCKS.unshift(e); const d = e.data || {};
+  $('#blocks').innerHTML = BLOCKS.slice(0, 6).map(b => { const x = b.data || {};
+    const rows = [['event', b.type], ['gate', x.gate], ['reason', x.reason], ['attack type', x.attack_type || x.attack || x.kind || (x.flags || []).join(', ')], ['payload', x.payload || x.excerpt || x.text], ['amount charged / refunded', x.charged_minor != null || x.refunded_minor != null ? `${gel(x.charged_minor || 0)} / ${gel(x.refunded_minor || 0)}` : null], ['rule', x.rule || x.rules || (x.reasons || []).join('; ')],
+      ['amount', x.amount != null ? gel(x.amount) : x.amount_minor != null ? gel(x.amount_minor) : null], ['refund_api_called', x.refund_api_called], ['blocked_before_payment_api', x.blocked_before_payment_api ?? (x.payment_api_called === false ? true : x.payment_api_called === true ? false : null)], ['audit entry', `${b.at} · ${String(b.hash || '').slice(0, 16)}…`]].filter(r => r[1] != null && r[1] !== '');
+    return `<div class="blk"><h3>🛑 BLOCK · ${esc(b.type)}</h3><dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd class="${k === 'blocked_before_payment_api' ? 'mono' : ''}">${esc(typeof v === 'object' ? JSON.stringify(v) : String(v))}</dd>`).join('')}</dl></div>`; }).join('');
+}
+function renderMandates() {
+  $('#mandates').innerHTML = (ST.mandates || []).slice().reverse().map(m => { const p = m.policy, sp = m.kind === 'spending';
+    return `<div class="card"><div class="hd"><b>${esc(m.id)} · ${sp ? 'open mandate (spending / quick pay)' : 'open mandate (watch → auto-reserve)'}</b><span class="st ${esc(m.status)}">${esc(m.status)}</span></div>`
+      + (sp ? `<div>amount_range ≤ ${p.auto_limit_gel}₾ · budget ${p.cap_gel}₾ · ${esc(p.categories.join(', '))} · rails ${esc(p.rails.join('+'))} · exp ${esc(p.expires_at.slice(0, 10))}</div><div class="hash">spent_so_far ${gel(m.spent_minor || 0)} / ${p.cap_gel}₾ · uses ${m.uses}</div>`
+        : `<div>${esc(p.title)} · ${esc(p.condition)} · ids ${esc(p.product_ids.join(','))} · exp ${esc(p.expires_at.slice(0, 10))}</div>`)
+      + `<div class="hash">nonce ${esc(m.nonce)}${m.ap2 ? ` · open_payment_hash ${esc(m.ap2.open_payment_hash)}` : ''}</div>`
+      + (m.ap2?.open_payment_payload ? `<div>${(m.ap2.open_payment_payload.constraints || []).map(c => `<span class="b v">${esc(c.type)}</span>`).join('')}<span class="b ok">signed ES256 SD-JWT</span></div>` : '')
+      + (m.session_wallet ? `<div>on-chain cap: session wallet ${gel(m.session_wallet.cap_minor)} tGEL <a href="${esc(m.session_wallet.explorer)}" target="_blank">Explorer ↗</a></div>` : '')
+      + `<details><summary>raw mandate</summary><pre>${esc(JSON.stringify(m, null, 2))}</pre></details></div>`; }).join('') || '<div class="empty">no mandates — every payment needs a phone confirmation</div>';
+}
+function renderPayments() {
+  $('#payments').innerHTML = (ST.payments || []).slice().reverse().map(p => { const v = p.verification || {};
+    return `<div class="card"><div class="hd"><b>${gel(p.amount)} · ${esc((p.items || []).map(i => i.title).join(', ').slice(0, 52))}</b><span class="st ${esc(p.status)}">${esc(p.status)}</span></div>`
+      + `<div class="hash">${esc(p.id)} · rail ${esc(p.rail)}${p.order_id ? ' · order #' + esc(p.order_id) : ''}${p.mandate_id ? ' · ' + esc(p.mandate_id) : ''}${p.ap2 ? ' · AP2 closed mandate (' + esc(p.ap2.mode) + ')' : ''}${p.confirm ? ' · SMS confirm ' + esc(p.confirm.link) : ''}</div><div>`
+      + (p.firewall?.reasons?.length ? p.firewall.reasons.map(r => `<span class="b bad">${esc(r)}</span>`).join('') : p.status === 'requires_escalation' ? '<span class="b" style="color:var(--warn)">REQUIRE_HITL · requires_escalation</span>' : '<span class="b ok">firewall ALLOW</span>')
+      + (p.ap2?.violations ? `<span class="b ${p.ap2.violations.length ? 'bad' : 'ok'}">AP2 chain ${p.ap2.violations.length ? '✗' : '✓'}</span>` : '')
+      + (v.rail === 'flitt' ? `<span class="b ${v.sha1_signature ? 'ok' : 'bad'}">Flitt SHA-1 ${v.sha1_signature ? '✓' : '✗'}</span><span class="b ok">Status API ${esc(v.status_api)}${v.capture_status ? ' / ' + esc(v.capture_status) : ''}</span>` : '')
+      + (v.rail === 'solana' ? `<span class="b ok">Solana RPC ${esc(v.rpc)}${v.confirm_ms ? ' · ' + v.confirm_ms + 'ms' : ''}</span>` : '') + (p.escrow ? `<span class="b">escrow ${esc(p.escrow)}</span>` : '')
+      + (p.receipt?.sdk_verify?.verified ? '<span class="b ok">AP2 receipt ✓</span>' : '') + (p.reversal ? `<span class="b ${p.reversal.ok ? 'ok' : 'bad'}">reversed ${p.reversal.ok ? '✓' : '✗'}</span>` : '')
+      + `</div><div>${p.explorer ? `<a href="${esc(p.explorer)}" target="_blank">pay tx ↗</a> ` : ''}${p.refund_explorer ? `<a href="${esc(p.refund_explorer)}" target="_blank">refund tx ↗</a> ` : ''}${p.capture_explorer ? `<a href="${esc(p.capture_explorer)}" target="_blank">release tx ↗</a>` : ''}</div>`
+      + `<details><summary>raw payment</summary><pre>${esc(JSON.stringify(p, null, 2))}</pre></details></div>`; }).join('') || '<div class="empty">no payments yet</div>';
+}
+function renderClaims() {
+  $('#claims').innerHTML = (ST.claims || []).slice().reverse().map(c => `<div class="card"><div class="hd"><b>${esc(c.id)} · order #${esc(c.order_id)} · ${gel(c.amount)}</b><span class="st">${esc(c.status)}</span></div>`
+    + `<div class="hash">verdict ${esc(JSON.stringify(c.verdict || {}).slice(0, 220))}</div><div class="hash">policy ${esc(JSON.stringify(c.policy || {}))}</div>${c.has_packet ? `<a href="/api/disputes/${esc(c.id)}?k=${K}" target="_blank">human dispute packet ↗</a>` : ''}</div>`).join('') || '<div class="empty">none</div>';
+}
+function renderWallets() { const w = ST.wallets; $('#wallets').innerHTML = w ? [['user', 'buyer'], ['agent', 'session (capped)'], ['escrow', 'escrow'], ['merchant', 'Zoommer']].map(([k, l]) => `<div>${l}<b>${w[k] ?? '–'}</b></div>`).join('') : '<div>solana not set up</div>';
+  const x = (ST.chat || []).filter(c => c.card === 'x402'); $('#x402').innerHTML = x.map(c => `<div class="card">x402 · ${gel(c.amount)} tGEL micro-fee → verified stock: <b>${c.result?.verified_in_stock ? 'in stock' : 'not in stock'}</b> <a href="${esc(c.explorer)}" target="_blank">Explorer ↗</a></div>`).join(''); }
+function renderTop() {
+  $('#chain').textContent = ST.audit?.ok ? `audit chain ✓ ${ST.audit.entries}` : 'audit chain ✗'; $('#chain').className = 'chip ' + (ST.audit?.ok ? 'ok' : 'bad');
+  $('#kill').textContent = ST.killed ? 'KILL SWITCH ON' : 'kill switch off'; $('#kill').className = 'chip ' + (ST.killed ? 'bad' : '');
+  const z = ST.zoommer || ''; $('#ucp').href = z + '/.well-known/ucp'; $('#shop').href = z + '/shop'; $('#admin').href = z + '/admin' + (ST.zoommer_admin_token ? '#t=' + ST.zoommer_admin_token : '');
+  $('#card').textContent = ST.card ? `💳 ${ST.card.masked}` : '💳 save card';
+}
+async function voice() { const v = await api('/w/voice-state'); if (!v || v.configured === false) return; $('#voice').className = ''; $('#voice').innerHTML = v.error ? `<div class="empty">voice server: ${esc(v.error)}</div>` : `<pre>${esc(JSON.stringify(v, null, 2))}</pre>`; }
+let rt; const refresh = () => { clearTimeout(rt); rt = setTimeout(load, 200); };
+async function load() { const s = await api('/state'); if (s.error) return needToken(); ST = s; renderTop(); renderMandates(); renderPayments(); renderWallets(); renderClaims(); }
+$$('[data-demo]').forEach(b => b.onclick = async () => { if (b.dataset.demo === 'reset' && !confirm('Reset demo?')) return; b.disabled = true; const r = await api('/demo/' + b.dataset.demo, {}); b.disabled = false; $('#out').textContent = b.dataset.demo + ': ' + JSON.stringify(r).slice(0, 220); refresh(); });
+$('#card').onclick = async () => { if (ST.card) { if (confirm('Remove the saved Flitt card?')) await api('/card/forget', {}); return refresh(); } const w = window.open('about:blank', '_blank'); const r = await api('/card/start', {}); if (w) w.location = r.checkout_url; };
+(async () => {
+  if (!K) return needToken(); await load(); (await api('/audit?n=250')).forEach(e => auditLine(e)); voice(); setInterval(voice, 4000);
+  stream(e => {
+    if (e.kind === 'audit') { auditLine(e, true); refresh(); }
+    else if (e.kind === 'event' && e.type === 'reset') { $('#audit').innerHTML = ''; BLOCKS.length = 0; $('#blocks').innerHTML = '<div class="empty">none yet</div>'; load(); }
+    else if (e.kind === 'chat' && e.card === 'x402') refresh();
+  });
+})();
+</script>
+</body>
+</html>

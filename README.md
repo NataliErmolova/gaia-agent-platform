@@ -1,5 +1,9 @@
 # GAIA hackathon 2026 — Zoommer agentic payments (UCP + AP2, Flitt + Solana)
 
+> **Branch `experience` (work in progress, 6 Dec ~12:05 Tbilisi):** the 3-window customer journey — Zoommer site with the
+> assistant modal (chat / call / my orders), the customer's phone (plain SMS + confirm/cancel/upload pages), the judges' window.
+> How to run: `app/DEMO.md`, section "3-window customer journey". It merges into `develop` once its final test run passes.
+
 A shopping assistant that buys from Zoommer for the user. Every payment goes through an independent control plane:
 - **identity:** OAuth with PKCE and an SMS one-time code;
 - **AP2 mandates:** spending limits, watch-and-buy, human approval above the limit;

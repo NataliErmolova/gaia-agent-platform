@@ -12,6 +12,7 @@ payment that can be retried.
 | Card payment and refund | Real Flitt **sandbox** (merchant 1549901, test cards only) |
 | Users, OTP, stock counts, addresses, delivery fees, promo codes, branch hours | Mock (see Assumptions) |
 | Admin back-office | Ours (the Swagger has none) |
+| Assistant launcher + modal on the shop | Ours: iframe of the control plane's `/w/assistant` (DECISIONS #54) |
 
 Every page carries a "DEMO — not zoommer.ge" bar. No real credentials are collected: login is a random 6-digit demo OTP
 sent through the mock SMS gateway (the website login response also shows it as `demoOtp`), card data is typed only on
@@ -41,10 +42,10 @@ webhook sink: `scripts/lib/harness.mjs`); they never touch :4300.
 | UCP shopping over MCP | `POST /ucp/mcp` — streamable HTTP, stateless, JSON responses; 13 tools from `mcp.openrpc.json` |
 | Identity linking | OAuth 2.0 code + PKCE S256 over Zoommer's phone OTP: `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource`, `/oauth/authorize`, `/oauth/token`, `/oauth/revoke`; client `zoommer-chat-assistant`, redirect `C/oauth/callback` |
 | Extensions (ours, `ge.zoommer.*`) | `POST /ext/agent-payments/settlement`, `POST /ext/agent-payments/refund`, `GET /ext/x402/verified-stock/:productId`, order webhooks to C; schemas `/ucp/schemas/*.json` |
-| Demo scenarios | `GET /demo-admin/scenario`, `POST /demo-admin/scenario/restock`, `POST /demo-admin/scenario/out-of-stock`, `POST /demo-admin/orders/:id/deliver`, `POST /demo-admin/reset` |
+| Demo scenarios | `GET /demo-admin/scenario`, `POST /demo-admin/scenario/restock` (no `productId`: iPhone 16 and black case 900005), `POST /demo-admin/scenario/out-of-stock`, `POST /demo-admin/orders/:id/deliver`, `POST /demo-admin/reset` |
 
 Env: `PUBLIC_UCP_BASE` (public origin = OAuth issuer, default `http://HOST:PORT`), `CP_BASE_URL` (control plane, default
-`http://100.80.255.1:8880`), `PLATFORM_PROFILE_OVERRIDE_URL`, `SMS_GATEWAY_URL` / `SMS_GATEWAY_KEY`, `ORDER_WEBHOOK_URL`,
+`http://100.80.255.1:8880`; its port is also the shop's assistant iframe port), `CP_PUBLIC_URL` (assistant iframe URL for an https shop), `PLATFORM_PROFILE_OVERRIDE_URL`, `SMS_GATEWAY_URL` / `SMS_GATEWAY_KEY`, `ORDER_WEBHOOK_URL`,
 `SOLANA_RPC_URL`, `UCP_ALLOWED_PROFILE_ORIGINS`, `ZOOMMER_SCHEMA_AUTHORITY`. Choices: `DECISIONS-zoommer.md`; what Zoommer
 would have to add: `GAPS-zoommer.md`; validation run: `VALIDATION-UCP.md`.
 

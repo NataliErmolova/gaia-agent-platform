@@ -10,7 +10,7 @@ import { db, resetStore } from "../data/store.ts";
 import { ApiError } from "../lib/errors.ts";
 import { logEvent } from "../lib/events.ts";
 import { getOrder, getProduct } from "../lib/lookup.ts";
-import { DEMO_IDS, IPHONE16_RESTOCK } from "../data/seed.ts";
+import { BLACK_CASE_RESTOCK, DEMO_IDS, IPHONE16_RESTOCK } from "../data/seed.ts";
 import { advanceFulfilment } from "../lib/orders.ts";
 import { latestPayment, refundOrder, syncPayment } from "../lib/payments.ts";
 import { ok } from "../lib/views.ts";
@@ -90,6 +90,7 @@ export const demoAdminRoutes: FastifyPluginAsyncTypebox = async (app) => {
       charger: pick(DEMO_IDS.charger),
       cable: pick(DEMO_IDS.cable),
       poisonedCase: pick(DEMO_IDS.poisonedCase),
+      blackCase: pick(DEMO_IDS.blackCase),
       giftCard: pick(DEMO_IDS.giftCard),
       cameraPhone: pick(DEMO_IDS.cameraPhone),
       iphone16: pick(DEMO_IDS.iphone16),
@@ -102,20 +103,42 @@ export const demoAdminRoutes: FastifyPluginAsyncTypebox = async (app) => {
     };
   };
   app.get("/demo-admin/scenario", { schema: { ...tag, summary: "Demo product ids and their live price/stock" } }, async () => scenarioView());
+  /** Restock one product; price only changes when given (iPhone 16 defaults to its restock price). */
+  const restock = (id: number, quantity: number, price: number | undefined) => {
+    const p = getProduct(id);
+    const before = { price: p.price, quantity: p.quantity };
+    p.quantity = quantity;
+    if (price != null && price !== p.price) {
+      if (p.previousPrice == null || p.previousPrice < p.price) p.previousPrice = p.price;
+      p.price = price;
+    }
+    logEvent("admin", `Scenario restock: ${p.name.en} stock ${before.quantity} → ${p.quantity}, price ${before.price} → ${p.price} ₾`);
+    return { product: { id: p.id, name: p.name.en, price: p.price, previousPrice: p.previousPrice, quantity: p.quantity }, before };
+  };
   app.post(
     "/demo-admin/scenario/restock",
-    { schema: { ...tag, summary: "Restock (default iPhone 16 → stock 5, price 2,250 ₾)", body: Type.Optional(Type.Object({ productId: Type.Optional(Type.Integer()), price: Type.Optional(Type.Number({ minimum: 0 })), quantity: Type.Optional(Type.Integer({ minimum: 1 })) })) } },
+    {
+      // A bare POST (no body, no content-type) means "the demo trigger" too, not a 400.
+      preValidation: async (req) => {
+        if (req.body == null) req.body = {};
+      },
+      schema: {
+        ...tag,
+        summary: "Restock. No productId: iPhone 16 → stock 5, price 2,250 ₾ AND black case 900005 → stock 5 (39 ₾). With productId: only that product.",
+        body: Type.Optional(Type.Object({ productId: Type.Optional(Type.Integer()), price: Type.Optional(Type.Number({ minimum: 0 })), quantity: Type.Optional(Type.Integer({ minimum: 1 })) })),
+      },
+    },
     async (req) => {
-      const p = getProduct(req.body?.productId ?? DEMO_IDS.iphone16);
-      const before = { price: p.price, quantity: p.quantity };
-      p.quantity = req.body?.quantity ?? IPHONE16_RESTOCK.quantity;
-      const price = req.body?.price ?? (req.body?.productId == null || req.body.productId === DEMO_IDS.iphone16 ? IPHONE16_RESTOCK.price : undefined);
-      if (price != null && price !== p.price) {
-        if (p.previousPrice == null || p.previousPrice < p.price) p.previousPrice = p.price;
-        p.price = price;
+      const b = req.body ?? {};
+      if (b.productId != null) {
+        const price = b.price ?? (b.productId === DEMO_IDS.iphone16 ? IPHONE16_RESTOCK.price : undefined);
+        const r = restock(b.productId, b.quantity ?? IPHONE16_RESTOCK.quantity, price);
+        return { success: true, ...r, products: [r.product] };
       }
-      logEvent("admin", `Scenario restock: ${p.name.en} stock ${before.quantity} → ${p.quantity}, price ${before.price} → ${p.price} ₾`);
-      return { success: true, product: { id: p.id, name: p.name.en, price: p.price, previousPrice: p.previousPrice, quantity: p.quantity }, before };
+      // Body-less (the demo trigger): both UC3 products come back. price/quantity without productId apply to iPhone 16 only.
+      const phone = restock(DEMO_IDS.iphone16, b.quantity ?? IPHONE16_RESTOCK.quantity, b.price ?? IPHONE16_RESTOCK.price);
+      const blackCase = restock(DEMO_IDS.blackCase, BLACK_CASE_RESTOCK.quantity, undefined);
+      return { success: true, ...phone, products: [phone.product, blackCase.product], blackCase };
     },
   );
   app.post(

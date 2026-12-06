@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zoommer ასისტენტი</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--or:#e0683c;--or2:#fff1ea;--ink:#1d1d1f;--mut:#6e6e73;--line:#ececf0;--bg:#f6f6f8;--ok:#1a7f37;--okb:#e8f6ec;--bad:#c4320a;--warn:#b25e00}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{font:15px/1.45 'Noto Sans Georgian',system-ui,sans-serif;color:var(--ink);background:#fff;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.av{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#f08a5d,var(--or));display:grid;place-items:center;color:#fff;font-weight:800;position:relative;flex:none}
+.av i{position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;background:#34c759;border:2px solid #fff}
+.who b{display:block;font-size:15px}.who span{font-size:12px;color:var(--mut)}
+nav{display:flex;gap:4px;margin-left:auto;background:var(--bg);padding:4px;border-radius:12px}
+nav button{border:0;background:none;font:600 14px inherit;font-family:inherit;padding:8px 14px;border-radius:9px;cursor:pointer;color:var(--mut);position:relative}
+nav button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+nav button .dot{position:absolute;top:5px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--bad);display:none}
+nav button .dot.on{display:block}
+.x{border:0;background:none;font-size:20px;cursor:pointer;color:var(--mut);padding:4px 8px}
+.pane{flex:1;display:none;min-height:0}.pane.on{display:flex;flex-direction:column}
+#msgs{flex:1;overflow:auto;padding:18px 18px 8px;background:var(--bg);display:flex;flex-direction:column;gap:10px}
+.m{max-width:78%;padding:10px 14px;border-radius:18px;white-space:pre-wrap;word-wrap:break-word}
+.m.user{align-self:flex-end;background:var(--or);color:#fff;border-bottom-right-radius:6px}
+.m.assistant{align-self:flex-start;background:#fff;border:1px solid var(--line);border-bottom-left-radius:6px}
+.m.system{align-self:center;background:none;color:var(--mut);font-size:13px;padding:2px 8px;text-align:center}
+.m img{display:block;max-width:220px;border-radius:12px;margin-top:6px}
+.grey{align-self:center;color:var(--mut);font-size:13px;background:#ececf0;border-radius:99px;padding:4px 12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;align-self:stretch;max-width:860px}
+.pc{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.pc .ph{height:150px;background:#fafafa center/contain no-repeat;border-bottom:1px solid var(--line);position:relative}
+.pc .st{position:absolute;left:10px;top:10px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px;background:var(--okb);color:var(--ok)}
+.pc .st.out{background:#fde8e4;color:var(--bad)}
+.pc .bd{padding:10px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
+.pc .t{font-weight:600;font-size:14px;line-height:1.3}
+.pc .sp{display:flex;flex-wrap:wrap;gap:4px}.pc .sp span{font-size:11px;background:var(--bg);border-radius:6px;padding:2px 6px;color:#3a3a3c}
+.pc .pr{font-size:20px;font-weight:800;margin-top:auto}
+.pc .ac{display:flex;gap:6px}
+.btn{border:0;border-radius:10px;padding:9px 12px;font:600 13px 'Noto Sans Georgian',system-ui;cursor:pointer;background:var(--or);color:#fff}
+.btn.gh{background:var(--or2);color:var(--or)}.btn.dk{background:var(--ink)}.btn:disabled{opacity:.5;cursor:default}
+.btn.red{background:var(--bad)}
+.cd{align-self:flex-start;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;max-width:460px;width:100%}
+.cd h4{margin:0 0 8px;font-size:15px}.cd .row{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.cd .row:last-of-type{border:0}.cd .mut{color:var(--mut);font-size:13px}
+.cd.ok{border-color:#bfe5c8;background:#f6fcf7}.cd.wait{border-color:#f5cfbd;background:#fffaf7}
+.otp{display:flex;gap:6px;margin-top:8px}.otp input{flex:1;font:700 18px ui-monospace,monospace;letter-spacing:6px;padding:8px 10px;border:1.5px solid #d2d2d7;border-radius:10px;text-align:center;min-width:0}
+.err{color:var(--bad);font-size:13px;min-height:1em}
+.opt{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;cursor:pointer}
+.opt.on{border-color:var(--or);background:var(--or2)}.opt input{margin-top:4px;accent-color:var(--or)}.opt b{display:block;font-size:14px}.opt span{font-size:12px;color:var(--mut)}
+.chk{display:flex;gap:8px;font-size:13px;margin-top:8px;color:#3a3a3c}.chk input{accent-color:var(--or)}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid #ddd;border-top-color:var(--or);border-radius:50%;animation:s 1s linear infinite;vertical-align:-1px}@keyframes s{to{transform:rotate(360deg)}}
+.typing{color:var(--mut);font-size:13px;padding:0 18px 6px;background:var(--bg);min-height:20px}
+.sug{display:flex;gap:6px;overflow-x:auto;padding:8px 14px;background:var(--bg)}.sug button{flex:none;border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 12px;font:13px 'Noto Sans Georgian',system-ui;cursor:pointer}
+form{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--line);align-items:center}
+form input[type=text]{flex:1;border:1.5px solid var(--line);border-radius:99px;padding:11px 16px;font:15px 'Noto Sans Georgian',system-ui;outline:none}
+form input[type=text]:focus{border-color:var(--or)}
+.clip{cursor:pointer;font-size:20px;padding:4px}.send{border:0;background:var(--or);color:#fff;width:42px;height:42px;border-radius:50%;font-size:17px;cursor:pointer}
+iframe.login{width:100%;height:330px;border:1px solid var(--line);border-radius:12px;margin-top:6px}
+#call{flex:1;border:0;width:100%}
+.callwrap{flex:1;display:flex;flex-direction:column;background:var(--bg)}
+.mine{overflow:auto;padding:18px;background:var(--bg);flex:1}
+.mine h3{font-size:14px;color:var(--mut);margin:18px 0 8px;font-weight:600}.mine h3:first-child{margin-top:0}
+.li{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px;display:flex;gap:12px;align-items:center}
+.li .g{flex:1;min-width:0}.li b{display:block;font-size:14px}.li span{font-size:12px;color:var(--mut)}
+.pill{font-size:11px;font-weight:700;border-radius:99px;padding:3px 9px;background:var(--bg);color:#3a3a3c;white-space:nowrap}
+.pill.ok{background:var(--okb);color:var(--ok)}.pill.or{background:var(--or2);color:var(--or)}.pill.bad{background:#fde8e4;color:var(--bad)}
+.stop{margin-top:22px;border:1.5px solid #f3c2b5;background:#fff6f3;border-radius:14px;padding:14px}
+.empty{color:var(--mut);font-size:13px;padding:6px 2px}
+@media (max-width:640px){header{flex-wrap:wrap}nav{order:3;width:100%;margin:0}nav button{flex:1;padding:8px 6px}.m{max-width:90%}.cards{grid-template-columns:1fr 1fr}.pc .ph{height:110px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="av">Z<i></i></div>
+  <div class="who"><b>Zoommer ასისტენტი</b><span id="sub">ონლაინ · ქართულად</span></div>
+  <nav id="tabs"><button data-t="chat" class="on">💬 ჩატი</button><button data-t="call">📞 დარეკვა</button><button data-t="mine">📦 ჩემი<i class="dot" id="mineDot"></i></button></nav>
+  <button class="x" id="close" title="დახურვა">✕</button>
+</header>
+<section class="pane on" id="p-chat">
+  <div id="msgs"></div>
+  <div class="typing" id="typing"></div>
+  <div class="sug" id="sug"></div>
+  <form id="f"><label class="clip" title="ფოტო"><input type="file" accept="image/*" id="file" hidden>📎</label><input type="text" id="msg" autocomplete="off" placeholder="მოგვწერეთ…"><button class="send" aria-label="გაგზავნა">➤</button></form>
+</section>
+<section class="pane" id="p-call"><div class="callwrap" id="callwrap"></div></section>
+<section class="pane" id="p-mine"><div class="mine" id="mine"></div></section>
+<script src="common.js"></script>
+<script>
+const SUG = ['ტელეფონი 1500₾-მდე, კარგი კამერით', 'შავი ქეისი მინდა', 'iPhone 16 მაქვს?', 'USB დამტენი 18W იყიდე', 'Pixel 10A იყიდე', 'სად არის შეკვეთა?', 'დაზიანებული მოვიდა'];
+let ST = {}; const els = {}; const prodCache = {}; let cfg = {};
+const parent_ = (m) => { try { window.parent !== window && window.parent.postMessage({ zoommerAssistant: m.t, ...m }, '*'); } catch {} };
+// what the customer sees for control-plane system lines (no protocol words)
+const plainSys = t => /OAuth|დაკავშირებულია/.test(t) ? '✅ ნომერი დადასტურდა — შეკვეთის გაფორმება შეგიძლიათ.' : /ბარათი .* შენახულია/.test(t) ? '💳 ბარათი შენახულია Flitt-ზე.' : /🧪/.test(t) ? null : t;
+
+// ---------- product cards ----------
+async function product(id) { return prodCache[id] ||= api('/w/product/' + encodeURIComponent(id)); }
+function productCard(p) {
+  const out = !p.available;
+  return `<div class="pc" data-pid="${esc(p.id)}"><div class="ph" style="background-image:url(&quot;${esc(encodeURI(String(p.image || '')).replace(/["'()\\]/g, c => '%' + c.charCodeAt(0).toString(16)))}&quot;)"><span class="st ${out ? 'out' : ''}">${out ? 'ამოწურულია' : 'მარაგშია'}</span></div>
+  <div class="bd"><div class="t">${esc(p.title)}</div><div class="sp">${(p.specs || []).map(s => `<span>${esc(s.label ? s.label + ' · ' : '')}${esc(s.value)}</span>`).join('')}</div>
+  <div class="pr">${gel(p.price)}</div><div class="ac">${out ? `<button class="btn gh" data-reserve>🔔 შემოვა თუ არა, დამიჯავშნე</button>` : `<button class="btn gh" data-cart>კალათაში დამატება</button><button class="btn" data-buy>ყიდვა</button>`}</div></div></div>`;
+}
+async function renderText(el, text) {
+  const ids = [...text.matchAll(/\[\[p:([\w-]+)\]\]/g)].map(m => m[1]);
+  const clean = text.replace(/\n?\s*\[\[p:[\w-]+\]\]\s*/g, '\n').trim();
+  el.innerHTML = `<div class="m assistant">${esc(clean).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/^#{1,4} /gm, '')}</div>` + (ids.length ? `<div class="cards">${ids.map(() => '<div class="pc"><div class="bd"><span class="spin"></span></div></div>').join('')}</div>` : '');
+  if (!ids.length) return;
+  const ps = await Promise.all(ids.map(product)); const box = $('.cards', el);
+  box.innerHTML = ps.filter(p => p && !p.error).map(productCard).join('');
+  ps.forEach(p => { if (p && !p.error) wireProduct($(`[data-pid="${CSS.escape(p.id)}"]`, box), p); });
+  const ms = $('#msgs'); if (ms.scrollHeight - ms.scrollTop - ms.clientHeight < 900) ms.scrollTop = 1e9;
+}
+function wireProduct(el, p) {
+  if (!el) return;
+  $('[data-cart]', el)?.addEventListener('click', e => { e.target.disabled = true; e.target.textContent = '✓ კალათაშია'; say(`კალათაში დაამატე: ${p.title} (id ${p.id})`); parent_({ t: 'cart' }); });
+  $('[data-buy]', el)?.addEventListener('click', () => checkout(p));
+  $('[data-reserve]', el)?.addEventListener('click', () => say(`${p.title} ამოწურულია — შემოვა თუ არა, დამიჯავშნე`));
+}
+
+// ---------- checkout card (UI only; payment itself goes through the assistant → control plane) ----------
+let coSeq = 0;
+function checkout(p) {
+  const id = 'co' + (++coSeq), el = document.createElement('div'); el.className = 'cd'; el.id = id; $('#msgs').appendChild(el);
+  const st = { rail: 'flitt', quick: false };
+  const draw = () => {
+    const spending = (ST.mandates || []).find(m => m.kind === 'spending' && m.status === 'ACTIVE');
+    el.innerHTML = `<h4>🧾 შეკვეთის გაფორმება</h4><div class="row"><span>${esc(p.title)}</span><b>${gel(p.price)}</b></div>
+    <div class="row"><span>ტელეფონი</span><span>${ST.linked ? esc(ST.phone.replace(/^(\+995)(\d{3})(\d{2})(\d{2})(\d{2})$/, '$1 $2 $3 $4 $5')) + ' ✓' : `<button class="btn gh" data-link>📱 ტელეფონი + SMS კოდი</button>`}</span></div>
+    ${ST.linked ? `<div class="row"><span>მიწოდება</span><span>Zoommer პროფილის მისამართი</span></div>
+    <label class="opt ${st.rail === 'flitt' ? 'on' : ''}"><input type="radio" name="r${id}" value="flitt" ${st.rail === 'flitt' ? 'checked' : ''}><div><b>💳 ბარათით გადახდა</b><span>Flitt · ${ST.card ? 'ბარათი ' + esc(ST.card.masked) : 'Flitt-ის დაცული გვერდი (ერთხელ)'}</span></div></label>
+    ${p.price <= 20000 && !spending ? `<label class="chk"><input type="checkbox" data-quick ${st.quick ? 'checked' : ''}> დავიმახსოვრო სწრაფი აქსესუარებისთვის 200₾-მდე. 200₾-ზე მეტი ყოველთვის SMS-ით.</label>` : spending ? '<div class="mut" style="margin-top:6px">⚡ სწრაფი გადახდა ჩართულია (აქსესუარები 200₾-მდე)</div>' : ''}
+    <label class="opt ${st.rail === 'solana' ? 'on' : ''}"><input type="radio" name="r${id}" value="solana" ${st.rail === 'solana' ? 'checked' : ''}><div><b>🛡 დაცული გადახდა — მყისიერი დაბრუნებით</b><span>თანხა დაცულია მიღებამდე · 200₾-მდე დაზიანებისას დაბრუნდება წამებში, მეტზე ოპერატორი განიხილავს · 1₾ = 1 სატესტო ლარი (ფიქსირებული კურსი)</span></div></label>
+    ${p.price >= 5000 && p.available ? `<label class="opt ${st.rail === 'tbc' ? 'on' : ''}"><input type="radio" name="r${id}" value="tbc" ${st.rail === 'tbc' ? 'checked' : ''}><div><b>📅 4 ნაწილად 0%-ით — TBC განვადება</b><span>მაგ. ${gel(Math.ceil(p.price / 4))} × 4 · ვადას (4 თვე 0%-ით ან მეტი) და განაცხადს ბანკის გვერდზე ირჩევთ და ადასტურებთ — ასისტენტი სესხს ვერ ამტკიცებს · სატესტო ბანკი (Flitt sandbox)</span></div></label>` : ''}
+    ${p.price > 20000 ? '<div class="mut" style="margin-top:8px">📱 200₾-ზე მეტი თანხა დასტურდება თქვენს ტელეფონზე SMS-ის ბმულით.</div>' : ''}
+    <div style="margin-top:10px"><button class="btn" data-pay style="width:100%;padding:12px">გადახდა · ${gel(p.price)}</button></div><div class="err" data-err></div>` : '<div class="mut" style="margin-top:6px">კოდი მხოლოდ ერთხელ, პირველი შეკვეთისას.</div>'}`;
+    $('[data-link]', el)?.addEventListener('click', async e => { e.target.disabled = true; await api('/identity/start', {}); });
+    $$('input[type=radio]', el).forEach(r => r.onchange = () => { st.rail = r.value; draw(); });
+    $('[data-quick]', el)?.addEventListener('change', e => { st.quick = e.target.checked; });
+    $('[data-pay]', el)?.addEventListener('click', async e => {
+      e.target.disabled = true; e.target.innerHTML = '<span class="spin"></span>';
+      if (st.rail === 'tbc') { const w = window.open('about:blank', '_blank'); const r = await api('/w/installment', { product_id: p.id });
+        if (r.error) { w?.close(); $('[data-err]', el).textContent = r.error; e.target.disabled = false; e.target.textContent = 'გადახდა · ' + gel(p.price); return; }
+        if (w) { w.opener = null; w.location = r.checkout_url; } el.dataset.done = 1; e.target.textContent = '🏦 ბანკის გვერდი გაიხსნა ახალ ფანჯარაში'; return; }
+      if (st.quick && !spending) {
+        const r = await api('/w/quickpay', {}); if (r.error || r.status === 'invalid') { $('[data-err]', el).textContent = r.message || r.error; e.target.disabled = false; return; }
+        el.dataset.waitQuick = r.mandate_id; el.dataset.msg = buyMsg(p, st.rail); e.target.textContent = 'შეიყვანეთ SMS კოდი ქვემოთ…'; return;
+      }
+      say(buyMsg(p, st.rail));
+    });
+  };
+  el._draw = draw; draw(); el.scrollIntoView({ block: 'end' });
+}
+const buyMsg = (p, rail) => `იყიდე ${p.title} ${rail === 'solana' ? 'დაცული გადახდით' : 'ბარათით'}`;
+function redrawCheckouts() {
+  $$('.cd[id^=co]').forEach(el => {
+    const w = el.dataset.waitQuick; if (w) { const m = (ST.mandates || []).find(x => x.id === w); if (m?.status === 'ACTIVE') { delete el.dataset.waitQuick; say(el.dataset.msg); return; } if (m && m.status !== 'PENDING_OTP') delete el.dataset.waitQuick; return; }
+    if (!el.dataset.done) el._draw?.();
+  });
+}
+
+// ---------- control-plane cards, in customer words ----------
+const otpBox = (kind, id) => `<div class="otp"><input inputmode="numeric" maxlength="6" placeholder="SMS კოდი" data-otp="${kind}" data-id="${esc(id)}"><button class="btn" data-go>დადასტურება</button></div><div class="err" data-err></div>`;
+const its = it => (it || []).map(i => `<div class="row"><span>${esc(i.title)}${i.qty > 1 ? ' ×' + i.qty : ''}</span><b>${gel(i.price)}</b></div>`).join('');
+function cardHtml(e) {
+  switch (e.card) {
+    case 'login': return { cls: '', h: `<h4>📱 ტელეფონი + SMS კოდი</h4><div class="mut">ერთხელ, შეკვეთის გასაფორმებლად. კოდი მოვა SMS-ით.</div>${e.state === 'done' || ST.linked ? '<div style="margin-top:6px;color:var(--ok);font-weight:600">✓ დადასტურებულია</div>' : `<iframe class="login" src="${esc(e.url)}" title="Zoommer"></iframe>`}` };
+    case 'mandate': { const p = e.policy || {};
+      return { cls: e.state === 'active' ? 'ok' : '', h: `<h4>⚡ სწრაფი გადახდა</h4><div class="mut">${esc((p.categories || []).map(c => ({ phones: 'ტელეფონები', accessories: 'აქსესუარები' }[c] || c)).join(', '))} ${p.auto_limit_gel}₾-მდე · ჯამში ${(p.cap_gel || 0).toLocaleString('en-US')}₾ · ${esc((p.expires_at || '').slice(0, 10))}-მდე · მეტი ყოველთვის SMS-ით</div>`
+        + (e.state === 'otp' ? otpBox('mandate', e.mandate_id) : e.state === 'active' ? '<div style="margin-top:6px;color:var(--ok);font-weight:600">✓ ჩართულია · გაუქმება 📦 ჩემი-ში</div>' : '<div class="mut">გაუქმებულია</div>') }; }
+    case 'watch': { const p = e.policy || {};
+      return { cls: e.state === 'active' ? 'ok' : '', h: (p.pay === 'installment' ? `<h4>🔔 შემოსვლისას — განვადების ბმული</h4><div>${esc(p.title || '')}</div><div class="mut">🔒 მაქს. ${p.max_price_gel}₾ · 4 ნაწილად 0%-ით · ბმულს SMS-ით მიიღებთ, განაცხადს ბანკის გვერდზე ადასტურებთ · თანხა არ იბლოკება</div>` : `<h4>🔔 ავტო-ჯავშანი</h4><div>${esc(p.title || '')}</div><div class="mut">🔒 მაქს. ${p.max_price_gel}₾ · 1-ჯერ · გაუქმება ნებისმიერ დროს · დღეს თანხა არ იბლოკება</div>`)
+        + (e.state === 'otp' ? otpBox('mandate', e.mandate_id) : e.state === 'active' ? `<div style="margin-top:6px;color:var(--ok);font-weight:600">✓ ჩართულია — ${p.pay === 'installment' ? 'შემოსვლისთანავე განვადების ბმულს გამოგიგზავნით' : 'შემოსვლისთანავე დაგიჯავშნით'}</div>` : `<div class="mut">${e.state === 'revoked' ? 'გაუქმებულია' : 'შესრულდა'}</div>`) }; }
+    case 'approve':
+      if (e.state === 'paid') return { grey: '📱 ✓ დადასტურდა ტელეფონზე' };
+      { const pay = (ST.payments || []).find(x => x.id === e.payment_id); if (pay && ['pending', 'sms', 'otp'].includes(e.state) && !['requires_escalation', 'executing', 'paid'].includes(pay.status)) return { grey: pay.status === 'rejected_by_user' ? 'უარყოფილია — თანხა არ ჩამოგეჭრათ' : '🛡 გადახდა შეჩერდა — თანხა არ ჩამოგეჭრათ' }; }
+      return { cls: e.state === 'paid' ? 'ok' : 'wait', h: `<h4>${e.state === 'paid' ? '✅ გადახდილია' : '📱 დაადასტურეთ ტელეფონზე'}</h4>${its(e.items)}<div class="row"><span>სულ</span><b>${gel(e.amount)}</b></div>`
+        + (['pending', 'sms', 'otp'].includes(e.state) ? `<div class="mut" style="margin-top:6px"><span class="spin"></span> დიდი თანხაა — უსაფრთხოებისთვის SMS-ით გამოგიგზავნეთ კოდი და ბმული${e.link ? ' (' + esc(e.link) + ')' : ''}. დაადასტურეთ ტელეფონზე.</div>`
+          : e.state === 'paying' ? '<div class="mut"><span class="spin"></span> იხდება…</div>' : e.state === 'paid' ? `<div class="mut">შეკვეთა #${esc(e.order_id)}</div>` : e.state === 'rejected' ? '<div class="mut">უარყოფილია. თანხა არ ჩამოგეჭრათ.</div>' : e.state === 'superseded' ? '<div class="mut">განახლდა</div>' : '<div class="mut">შეჩერებულია. თანხა არ ჩამოგეჭრათ.</div>') };
+    case 'receipt':
+      return { cls: 'ok', h: `<h4>✅ გადახდილია ${gel(e.amount)}</h4>${its(e.items)}<div class="mut" style="margin-top:6px">შეკვეთა #${esc(e.order_id)} · ${e.rail === 'solana' ? '🛡 დაცული გადახდა — თანხა დაცულია მიღებამდე' : '💳 ბარათით'} · ქვითარი SMS-ით</div>` };
+    case 'blocked': return { grey: '🛡 საეჭვო მოთხოვნა დაიბლოკა — თანხა არ ჩამოჭრილა' };
+    case 'failed': return { cls: 'wait', h: `<h4>⚠️ ${/OUT_OF_STOCK|stock/i.test(e.reason || '') ? 'მარაგი ამოიწურა' : /declin/i.test(e.reason || '') ? 'ბარათი უარყოფილია' : 'გადახდა ვერ შესრულდა'} — თანხა არ ჩამოჭრილა</h4><div class="mut">შეკვეთა არ გაფორმდა. ${e.reversal?.ok ? 'ბლოკი მოხსნილია.' : ''}</div>` };
+    case 'save_card': return { cls: '', h: `<h4>💳 ბარათით გადახდა</h4><div class="mut">Flitt-ის დაცული გვერდი გაიხსნება ერთხელ — ბარათს ასისტენტი ვერ ხედავს.</div><div style="margin-top:8px"><button class="btn" data-savecard>Flitt-ის გვერდის გახსნა</button></div>` };
+    case 'upload': return { cls: '', h: `<h4>📷 დაზიანების ფოტო — შეკვეთა #${esc(e.order_id)}</h4>${its(e.items)}<div style="margin-top:8px"><label class="btn gh">📎 ფოტოს არჩევა<input type="file" accept="image/*" hidden data-upload="${esc(e.payment_id)}"></label></div><div class="mut" style="margin-top:6px">ან ტელეფონიდან — ბმული SMS-ით გამოგიგზავნეთ.</div>` };
+    case 'claim':
+      return { cls: e.state === 'refunded' ? 'ok' : 'wait', h: `<h4>🔍 დაბრუნების მოთხოვნა · ${gel(e.amount)}</h4>${e.image_url ? `<img src="${esc(e.image_url)}?k=${K}" style="max-width:150px;border-radius:10px">` : ''}`
+        + (e.state === 'analysing' ? '<div class="mut"><span class="spin"></span> ფოტო მოწმდება…</div>' : e.state === 'refunding' ? '<div class="mut"><span class="spin"></span> თანხა ბრუნდება…</div>'
+          : e.state === 'refunded' ? `<div style="color:var(--ok);font-weight:700;margin-top:6px">✅ ხარვეზი დადასტურდა — ${gel(e.amount)} დაგიბრუნდათ</div>` : e.state === 'dispute' ? '<div style="margin-top:6px;font-weight:600">📋 მტკიცებულებები გადაეცა ოპერატორს — დაგიკავშირდებით</div>' : e.state === 'blocked' ? '<div style="margin-top:6px">🛡 ავტომატური დაბრუნება შეჩერდა — გადაეცა ოპერატორს</div>' : `<div class="mut">${esc(e.state || '')}</div>`) };
+    case 'review': return { grey: '🛡 ' + esc(e.message || 'მოთხოვნა ავტომატურად ვერ დადასტურდა — გადაეცა ოპერატორს') };   // customer firewall's calm line
+    case 'x402': return null;   // judges' window only
+    default: return /block|guard|attack/i.test(e.card || '') ? { grey: '🛡 საეჭვო მოთხოვნა დაიბლოკა — თანხა არ ჩამოჭრილა' } : null;
+  }
+}
+function renderEntry(e) {
+  let el = els[e.id]; const fresh = !el;
+  if (fresh) { el = document.createElement('div'); el.style.display = 'contents'; els[e.id] = el; $('#msgs').appendChild(el); }
+  if (e.role === 'card') { const c = cardHtml(e); el.innerHTML = !c ? '' : c.grey ? `<div class="grey">${c.grey}</div>` : `<div class="cd ${c.cls}">${c.h}</div>`; wire(el, e); }
+  else if (e.role === 'assistant') renderText(el, e.text || '');
+  else if (e.role === 'system') { const t = plainSys(e.text || ''); el.innerHTML = t ? `<div class="m system">${esc(t)}</div>` : ''; }
+  else el.innerHTML = `<div class="m user">${esc(e.text)}${e.image ? `<img src="${esc(e.image)}?k=${K}" alt="">` : ''}</div>`;
+  if (fresh) { $('#msgs').scrollTop = 1e9; if (e.role !== 'user') parent_({ t: 'unread', on: true }); }
+}
+function wire(el, e) {
+  $$('[data-go]', el).forEach(b => b.onclick = async () => { const i = $('[data-otp]', el); b.disabled = true; b.innerHTML = '<span class="spin"></span>';
+    const r = await api('/otp', { kind: i.dataset.otp, id: i.dataset.id, code: i.value }); if (r.error) { $('[data-err]', el).textContent = r.error === 'wrong code' ? 'კოდი არასწორია' : r.error; b.disabled = false; b.textContent = 'დადასტურება'; } });
+  $$('[data-otp]', el).forEach(i => i.onkeydown = ev => { if (ev.key === 'Enter') $('[data-go]', el).click(); });
+  $$('[data-savecard]', el).forEach(b => b.onclick = async () => { const w = window.open('about:blank', '_blank'); const r = await api('/card/start', {}); if (w) { w.opener = null; w.location = r.checkout_url; } });
+  $$('[data-upload]', el).forEach(i => i.onchange = () => upload(i.files[0], i.dataset.upload));
+}
+function upload(f, payment_id) { if (!f) return; const r = new FileReader(); r.onload = () => api('/claim', { image_b64: r.result, payment_id, text: 'დაზიანებული მოვიდა' }); r.readAsDataURL(f); }
+const say = t => api('/chat', { message: t });
+
+// ---------- 📦 ჩემი ----------
+function renderMine() {
+  const pays = (ST.payments || []).filter(p => ['paid', 'refunded'].includes(p.status) || p.order_id && p.status === 'paid').reverse();
+  const watches = (ST.mandates || []).filter(m => m.kind === 'watch' && ['ACTIVE', 'FIRING', 'EXECUTING', 'EXECUTED'].includes(m.status)).reverse();
+  const quick = (ST.mandates || []).find(m => m.kind === 'spending' && m.status === 'ACTIVE');
+  const claims = ST.claims || [];
+  $('#mine').innerHTML = `<h3>შეკვეთები</h3>${pays.map(p => { const c = claims.find(x => x.payment_id === p.id);
+      return `<div class="li"><div class="g"><b>${esc(p.items.map(i => i.title).join(', '))}</b><span>#${esc(p.order_id)} · ${gel(p.amount)} · ${p.rail === 'solana' ? '🛡 დაცული' : '💳 ბარათი'}</span></div>
+      ${p.status === 'refunded' ? '<span class="pill ok">დაბრუნდა</span>' : c ? `<span class="pill or">${c.status === 'dispute_open' ? 'ოპერატორთან' : 'მოწმდება'}</span>` : p.delivered_at ? `<label class="btn gh">📷 დაზიანებულია?<input type="file" accept="image/*" hidden data-ret="${esc(p.id)}"></label>` : '<span class="pill">გზაშია</span>'}</div>`; }).join('') || '<div class="empty">შეკვეთები ჯერ არ არის.</div>'}
+  <h3>ავტო-ჯავშნები</h3>${watches.map(m => `<div class="li"><div class="g"><b>${esc(m.policy.title || 'პროდუქტი')}</b><span>მაქს. ${m.policy.max_price_gel}₾ · 1-ჯერ · ${esc(m.policy.expires_at.slice(0, 10))}-მდე</span></div>${m.status === 'EXECUTED' ? '<span class="pill ok">დაჯავშნილია ✓</span>' : `<span class="pill or">ელოდება</span><button class="btn gh" data-revoke="${esc(m.id)}">გაუქმება</button>`}</div>`).join('') || '<div class="empty">აქტიური ჯავშანი არ არის.</div>'}
+  <h3>სწრაფი გადახდა</h3>${quick ? `<div class="li"><div class="g"><b>აქსესუარები ${quick.policy.auto_limit_gel}₾-მდე</b><span>დახარჯულია ${gel(quick.spent_minor || 0)} / ${quick.policy.cap_gel.toLocaleString('en-US')}₾ · ${esc(quick.policy.expires_at.slice(0, 10))}-მდე</span></div><button class="btn gh" data-revoke="${esc(quick.id)}">გაუქმება</button></div>` : '<div class="empty">გამორთულია — ყოველი გადახდა დასტურდება.</div>'}
+  <div class="stop"><b>🔴 ყველაფრის შეჩერება</b><div class="mut" style="font-size:13px;margin:4px 0 10px">ჯავშნები და სწრაფი გადახდა მაშინვე წყდება. ასისტენტი ვეღარაფერს გადაიხდის.</div><button class="btn red" id="stopAll" ${ST.killed ? 'disabled' : ''}>${ST.killed ? '✓ შეჩერებულია' : 'ყველაფრის შეჩერება'}</button></div>`;
+  $$('[data-revoke]').forEach(b => b.onclick = () => { b.disabled = true; api('/mandate/revoke', { id: b.dataset.revoke }); });
+  $$('[data-ret]').forEach(i => i.onchange = () => { upload(i.files[0], i.dataset.ret); tab('chat'); });
+  $('#stopAll')?.addEventListener('click', e => { e.target.disabled = true; api('/w/stop', {}); });
+}
+
+// ---------- tabs, call ----------
+function tab(t) {
+  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); $$('.pane').forEach(p => p.classList.toggle('on', p.id === 'p-' + t));
+  if (t === 'mine') { $('#mineDot').classList.remove('on'); renderMine(); }
+  if (t === 'call' && !$('#call')) { const u = cfg.voice_url || `https://${location.hostname}:${cfg.voice_port || 3230}`;
+    $('#callwrap').innerHTML = `<iframe id="call" src="${esc(u)}/embed#k=${K}" allow="microphone; autoplay" title="ზარი"></iframe>`; }
+}
+$('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) tab(b.dataset.t); };
+$('#close').onclick = () => parent_({ t: 'close' });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') parent_({ t: 'close' }); });
+window.addEventListener('message', e => {
+  const voiceOrigin = (() => { try { return new URL(cfg.voice_url || `https://${location.hostname}:${cfg.voice_port || 3230}`).origin; } catch { return ''; } })();
+  if (e.data?.zoommerLink && e.origin !== location.origin) return;     // the OAuth callback page is served by this origin
+  if (e.data?.zoommerCall && e.origin !== voiceOrigin) return;
+  if (e.data?.zoommerLink) { (ST.chat || []).filter(c => c.card === 'login').forEach(c => { c.state = 'done'; renderEntry(c); }); load(); }
+  if (e.data?.zoommerCall) $('#sub').textContent = e.data.state === 'connected' ? '📞 ზარი მიმდინარეობს' : 'ონლაინ · ქართულად';
+});
+$('#f').onsubmit = e => { e.preventDefault(); const t = $('#msg').value.trim(); if (!t) return; $('#msg').value = ''; say(t); };
+$('#file').onchange = e => upload(e.target.files[0]);
+$('#sug').innerHTML = SUG.map(s => `<button>${esc(s)}</button>`).join(''); $('#sug').onclick = e => { if (e.target.tagName === 'BUTTON') { $('#msg').value = e.target.textContent; $('#msg').focus(); } };
+
+let rt; const refresh = () => { clearTimeout(rt); rt = setTimeout(load, 200); };
+async function load() {
+  const s = await api('/state'); if (s.error) return needToken(); ST = s;
+  const ids = new Set(ST.chat.map(c => c.id)); Object.keys(els).forEach(id => { if (!ids.has(id)) { els[id].remove(); delete els[id]; } });
+  if (!ST.chat.length && !$('#hello')) $('#msgs').insertAdjacentHTML('afterbegin', '<div class="m assistant" id="hello">გამარჯობა! 👋 მე Zoommer-ის ასისტენტი ვარ. მკითხეთ ტელეფონებზე და აქსესუარებზე — შევადარებ, კალათაში ჩაგიმატებ და შეკვეთასაც გავაფორმებთ. დათვალიერებას რეგისტრაცია არ სჭირდება.</div>');
+  ST.chat.forEach(c => { if (!els[c.id]) renderEntry(c); });
+  redrawCheckouts(); if ($('#p-mine').classList.contains('on')) renderMine();
+}
+(async () => {
+  if (!K) return needToken();
+  cfg = await api('/w/config'); await load();
+  stream(e => {
+    if (e.kind === 'chat' || e.kind === 'chat_update') { const i = (ST.chat ||= []).findIndex(c => c.id === e.id); if (i >= 0) ST.chat[i] = e; else ST.chat.push(e); renderEntry(e);
+      if (e.kind === 'chat' && e.role === 'assistant' && /🔔/.test(e.text || '')) $('#mineDot').classList.add('on'); }
+    else if (e.kind === 'event') { if (e.type === 'typing') $('#typing').innerHTML = e.data.on ? '<span class="spin"></span> ასისტენტი წერს…' : ''; else if (e.type === 'reset') { $('#msgs').innerHTML = ''; Object.keys(els).forEach(k => delete els[k]); load(); } else refresh(); }
+    else if (e.kind === 'audit' && /payment|mandate|identity|card|claim|refund|dispute|kill|order|webhook/.test(e.type)) refresh();
+  });
+})();
+</script>
+</body>
+</html>

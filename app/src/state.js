@@ -73,10 +73,11 @@ export const S = {
   killed: false,
   raceOos: null,           // demo: product id whose last unit "another shopper" takes during our settlement
   counters: { mandate: 104 },
+  links: {},              // short SMS links: 'ok/7391' -> { kind, ref, url? } (display form zoommer.ge/ok/7391)
 };
 export function resetState() {
   Object.assign(S, { identity: null, pendingLink: null, mandates: {}, payments: {}, claims: {}, otps: {}, sms: [], chat: [],
-    orders: {}, usedNonces: new Set(), intentUsed: new Set(), guardUsed: new Set(), killed: false, raceOos: null, counters: { mandate: 104 } });
+    orders: {}, usedNonces: new Set(), intentUsed: new Set(), guardUsed: new Set(), killed: false, raceOos: null, counters: { mandate: 104 }, links: {}, notified: {} });
 }
 export function chat(entry) {
   const e = { id: rid('c_', 4), at: new Date().toISOString(), ...entry }; S.chat.push(e);
@@ -88,7 +89,22 @@ export function updateChat(id, patch) {
 }
 
 // ---- mock SMS gateway: stands in for a Georgian SMS API (Magti/Silknet/…); the "phone" is the UI widget ----
+// Short links shown in SMS as zoommer.ge/<kind>/<4 digits> (display form); the phone window opens the real page
+// /<kind>/<id> on the control plane. ok links also need the 6-digit SMS code; x / ret / tbc links are bearer links (unguessable id).
+export const LINK_HOST = 'zoommer.ge';
+export function shortLink(kind, ref, extra = {}) {
+  const have = Object.entries(S.links).find(([, v]) => v.kind === kind && v.ref === ref); if (have) return `${LINK_HOST}/${kind}/${have[0].split('/')[1]}`;
+  // 6 random chars (36^6 ≈ 2·10⁹): short enough for an SMS, not enumerable like 4 digits (review finding 1)
+  const AL = 'abcdefghjkmnpqrstuvwxyz23456789'; let n; do n = Array.from({ length: 6 }, () => AL[crypto.randomInt(AL.length)]).join(''); while (S.links[`${kind}/${n}`]);
+  S.links[`${kind}/${n}`] = { kind, ref, created_at: new Date().toISOString(), ...extra }; return `${LINK_HOST}/${kind}/${n}`;
+}
+// Customer phone wording: plain Georgian, no protocol / crypto words (they belong in the judges' window only).
+const plain = t => String(t)
+  .replace(/ ?https:\/\/explorer\.solana\.com\S*/g, '').replace(/ Flitt reverse\./g, '')
+  .replace(/, პრეტენზია clm_[0-9a-f]+\)/g, ')').replace(/დავა #(\S+) გაიხსნა/g, 'მოთხოვნა #$1 გადაეცა ოპერატორს')
+  .replace(/თანხა escrow-ში რჩება\./g, 'თანხა დაცულია, სანამ ოპერატორი გადაწყვეტს.').replace(/\s+$/, '');
 export function sms({ to = S.phone, from = 'Zoommer', text, kind = 'info' }) {
+  text = plain(text);
   const m = { id: rid('sms_', 4), at: new Date().toISOString(), to, from, text, kind };
   S.sms.push(m); listeners.forEach(f => { try { f({ kind: 'sms', ...m }); } catch {} });
   // the audit log never stores OTP codes

@@ -116,7 +116,7 @@ def _load_all() -> dict:
 
 def load(phone: str) -> dict:
     base = {"phone": phone, "stage": "new", "activeCartId": None, "activeCheckoutId": None, "activeMandateIds": [], "lastSummaryKa": "",
-            "cart": [], "inbox": [], "lastPaymentId": None, "calls": 0, "owned": []}
+            "cart": [], "inbox": [], "lastPaymentId": None, "calls": 0, "owned": [], "pendingPayment": None, "lastTools": []}
     return {**base, **(_load_all().get(phone) or {})}
 
 
@@ -142,6 +142,17 @@ def forget(phone: str) -> None:
 
 def gel(minor) -> str:
     return f"{minor / 100:g} ₾" if isinstance(minor, (int, float)) else str(minor)
+
+
+def short_title(t: str) -> str:
+    """'Google Pixel 10A 5G 8/128GB Obsidian' -> 'Google Pixel 10A' for speech."""
+    return ", ".join(re.sub(r"\s+(5G|4G|\d+/\d+\s*GB|\d+\s*GB)\b.*$", "", x).strip() or x for x in (t or "").split(", "))
+
+
+def gel_ka(minor) -> str:
+    """1,449₾ (spoken/written form used in the customer's SMS)."""
+    v = (minor or 0) / 100
+    return (f"{v:,.0f}" if v == int(v) else f"{v:,.2f}") + "₾"
 
 
 def summarize(st: dict) -> str:
@@ -336,6 +347,18 @@ async def t_request_payment(st, a):
     r = await pay("request_payment", {"checkout_id": cid, "rail": a.get("rail") or "flitt"})
     st["lastPaymentId"] = r.get("payment_id") or st["lastPaymentId"]
     st["stage"] = {"paid": "paid", "requires_escalation": "payment_pending", "identity_required": "identity_pending"}.get(r.get("status"), st["stage"])
+    if r.get("status") == "requires_escalation" and r.get("payment_id"):
+        # Big amount: the control plane has texted the caller a confirmation link + code. The caller confirms on the
+        # phone; voice never asks for, reads or submits that code (see t_verify_code) and never approves.
+        conf = r.get("confirm") or {}
+        total = sum((l.get("price") or 0) * l["quantity"] for l in st["cart"])
+        st["pendingPayment"] = {"id": r["payment_id"], "amount": total, "title": ", ".join(l["title"] for l in st["cart"])[:80],
+                                "product_ids": [l["product_id"] for l in st["cart"]], "link": conf.get("link"), "expires_at": conf.get("expires_at"),
+                                "status": "pending", "since": time.strftime("%Y-%m-%dT%H:%M:%S")}
+        bus.pub(st["phone"], {"type": "payment", "status": "pending", "amount_gel": total / 100, "title": st["pendingPayment"]["title"]})
+        return {"status": "requires_escalation", "payment_id": r["payment_id"], "amount_gel": total / 100, "confirm_link": conf.get("link"),
+                "tell_caller_ka": "დიდი თანხაა — SMS-ით დასტურის ბმული გამოგიგზავნეთ. დაადასტურეთ ტელეფონზე და აქვე გეტყვით, როგორც კი გადახდა დადასტურდება.",
+                "note": "Over the limit: the caller confirms on their phone via the SMS link. Say tell_caller_ka. Never ask for, read out or submit the SMS code, and never approve it yourself."}
     return r
 
 
@@ -410,9 +433,9 @@ async def t_problem(st, a):
 
 async def t_verify_code(st, a):
     """The caller read the code out loud: same path as tapping Verify on the newest pending code."""
-    m = next((x for x in reversed(st["inbox"]) if x.get("otp") and not x.get("done")), None)
-    if not m:
-        return {"error": "no code is pending"}
+    m = next((x for x in reversed(st["inbox"]) if x.get("otp") and not x.get("done") and otp_kind(x) != "approve"), None)
+    if not m:  # payment confirmation codes are never taken over the call: the caller confirms on the phone
+        return {"error": "no code is pending" if not st.get("pendingPayment") else "payment confirmations are done on the caller's phone (SMS link), never in the call"}
     r = await verify_code(st, m, str(a.get("code", "")).strip())
     if not r.get("error"):
         async with LOCK:
@@ -483,7 +506,7 @@ ROUTES = {
 }
 
 
-TOOL_FIELDS = ("stage", "activeCartId", "activeCheckoutId", "activeMandateIds", "cart", "lastPaymentId")
+TOOL_FIELDS = ("stage", "activeCartId", "activeCheckoutId", "activeMandateIds", "cart", "lastPaymentId", "pendingPayment")
 
 
 async def run_tool(phone: str, name: str, args: dict) -> dict:
@@ -499,9 +522,15 @@ async def run_tool(phone: str, name: str, args: dict) -> dict:
         out = {"error": str(e)[:300]}
     async with LOCK:
         fresh = load(phone)
+        keep_pp = fresh.get("pendingPayment") if (fresh.get("pendingPayment") or {}).get("status") not in (None, "pending") else None
         fresh.update({k: st[k] for k in TOOL_FIELDS})
+        if keep_pp and (st.get("pendingPayment") or {}).get("id") == keep_pp["id"]:  # settled while the tool ran: the event wins
+            fresh["pendingPayment"], fresh["stage"] = keep_pp, ("paid" if keep_pp["status"] == "paid" else fresh["stage"])
         own(fresh, out)
         fresh["lastSummaryKa"] = summarize(fresh)
+        ok = not (isinstance(out, dict) and out.get("error"))
+        fresh["lastTools"] = (fresh.get("lastTools") or [])[-9:] + [{"at": time.strftime("%H:%M:%S"), "name": name, "backend": label, "ok": ok,
+                                                                    "status": out.get("status") if isinstance(out, dict) else None, "ms": int((time.time() - t0) * 1000)}]
         save(fresh)
     bus.pub(phone, {"type": "tool", "name": name, "args": args, "backend": label, "ms": int((time.time() - t0) * 1000), "result": out})
     bus.pub(phone, {"type": "state", "state": public_state(fresh)})
@@ -509,7 +538,25 @@ async def run_tool(phone: str, name: str, args: dict) -> dict:
 
 
 def public_state(st: dict) -> dict:
-    return {k: st[k] for k in ("phone", "stage", "activeCartId", "activeCheckoutId", "activeMandateIds", "lastSummaryKa", "cart", "lastPaymentId")}
+    return {k: st.get(k) for k in ("phone", "stage", "activeCartId", "activeCheckoutId", "activeMandateIds", "lastSummaryKa", "cart", "lastPaymentId", "pendingPayment")}
+
+
+def mask(phone: str) -> str:
+    return phone[:4] + "…" + phone[-4:] if phone and len(phone) > 8 else "…"
+
+
+def caller_state(phone: str) -> dict:
+    """Read-only CallerSessionState for the judges' window (phone masked, no inbox, no codes)."""
+    st = load(phone)
+    pp = st.get("pendingPayment")
+    sess = SESSIONS.get(phone) or {}
+    return {"phone": mask(phone), "stage": st["stage"], "stage_ka": STAGES_KA.get(st["stage"], st["stage"]), "in_call": bool(sess.get("call_id")),
+            "call_id": sess.get("call_id"), "calls": st["calls"], "in_app_call": bool(sess.get("in_app")),
+            "pending_payment": {**{k: pp.get(k) for k in ("id", "title", "status", "link", "expires_at", "since")}, "amount_gel": (pp.get("amount") or 0) / 100} if pp else None,
+            "cart": [{"product_id": l["product_id"], "title": l["title"], "price_gel": l["price"] / 100, "quantity": l["quantity"]} for l in st["cart"]],
+            "active_cart_id": st["activeCartId"], "active_checkout_id": st["activeCheckoutId"], "last_payment_id": st["lastPaymentId"],
+            "last_summary_ka": st["lastSummaryKa"], "last_tool_calls": st.get("lastTools") or [],
+            "rule": "caller ID restores memory only; login comes from the in-app session or a fresh SMS login"}
 
 
 async def refresh_mandates(st):
@@ -521,11 +568,81 @@ async def refresh_mandates(st):
 
 
 # ---------------------------------------------------------------- call start / hang-up
-async def call_start(phone: str) -> dict:
+PAY_DONE = {"lost": "failed", "expired": "failed", "paid": "paid", "captured": "paid", "rejected_by_user": "rejected", "blocked": "failed", "failed": "failed",
+            "superseded": "failed", "refunded": "failed", "settled": "paid"}
+IN_FLIGHT = {"processing", "holding", "settling", "capture_pending", "hold_unverified", "settlement_unknown", "needs_review", "pending_otp"}
+STATUS_KA = {"lost": "მოთხოვნა აღარ მოიძებნა", "expired": "დასტურის ვადა გავიდა", "rejected_by_user": "მომხმარებელმა უარყო", "blocked": "შეჩერდა",
+             "failed": "ვერ შესრულდა", "superseded": "შეიცვალა ახალი მოთხოვნით", "refunded": "თანხა დაბრუნდა"}
+
+
+async def pending_check(st) -> tuple[str, str]:
+    """A payment left waiting for the caller's SMS confirmation: is it still waiting? Re-read its items' live price and
+    stock from Zoommer (UCP get_product). Returns (resume-note line, first-utterance system line)."""
+    pp = st["pendingPayment"]
+    try:
+        s = await api("GET", "/state")
+        if not isinstance(s.get("payments"), list):
+            raise RuntimeError("no payments in /state")
+        cpp = next((p for p in s["payments"] if p.get("id") == pp["id"]), None) or {"status": "lost"}
+    except Exception:
+        cpp = None  # control plane unreachable or erroring: keep it pending, re-check next call
+    status = (cpp or {}).get("status")
+    expired = status == "requires_escalation" and pp.get("expires_at") and pp["expires_at"][:19] < time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime())
+    if expired:
+        status = "expired"
+    done = PAY_DONE.get(status)
+    amt, title = gel_ka(pp["amount"]), short_title(pp["title"])
+    if status in IN_FLIGHT:  # confirmed on the phone, still settling: neither "waiting for the SMS" nor "paid" yet
+        st["stage"] = "payment_pending"
+        return (f"{amt}-იანი {title}: მომხმარებელმა დაადასტურა, გადახდა მუშავდება.",
+                f"[სისტემა] განმეორებითი ზარი. მიესალმე და პირველივე წინადადებით უთხარი, რომ {amt}-იანი {title} დაადასტურა და გადახდა ახლა მუშავდება; როგორც კი დასრულდება, ეტყვი.")
+    if done:
+        pp["status"], pp["told"] = done, True
+        if done == "paid":
+            st["stage"], st["activeCheckoutId"] = "paid", None
+            return (f"წინა ზარის {title} ({amt}) უკვე გადახდილია.",
+                    f"[სისტემა] განმეორებითი ზარი. მიესალმე და პირველივე წინადადებით უთხარი, რომ წინა ზარის {title} ({amt}) უკვე გადახდილია და დადასტურებულია.")
+        st["stage"], st["activeCheckoutId"] = ("cart" if st["cart"] else "browsing"), None
+        return (f"წინა ზარის {title} ({amt}) გადახდა არ შესრულდა ({STATUS_KA.get(status, 'ვერ შესრულდა')}).",
+                f"[სისტემა] განმეორებითი ზარი. მიესალმე და უთხარი, რომ წინა ზარის {title} ({amt}) გადახდა არ დადასტურდა; ჰკითხე, ხომ არ სურს თავიდან ცდა.")
+    live = []
+    for pid in pp.get("product_ids") or []:
+        try:
+            r = await ucp("get_product", {"catalog": {"id": str(pid)}})
+            p = r.get("product") or {}
+            v = next((x for x in p.get("variants") or [] if str(x.get("id")) == str(pid)), None)
+            v = pview({**p, "variants": [v]} if v else p)
+            if v.get("product_id") and v.get("price_gel"):
+                live.append({**v, "product_id": str(pid)})
+        except Exception:
+            pass
+    if live and len(live) == len(pp.get("product_ids") or []):
+        now = sum(round(v["price_gel"] * 100) * next((l["quantity"] for l in st["cart"] if l["product_id"] == str(v["product_id"])), 1) for v in live)
+        stock = all(v["in_stock"] is not False for v in live)
+        chk = (f"Zoommer-ში ფასი ახლაც {gel_ka(now)}" if now == pp["amount"] else f"ყურადღება: Zoommer-ში ფასი შეიცვალა {amt} → {gel_ka(now)}") + \
+              (", მარაგშია." if stock else ", მაგრამ მარაგში აღარ არის.")
+    else:
+        chk = "ფასი და მარაგი ახლა ვერ გადამოწმდა."
+    st["stage"] = "payment_pending"  # the checkout stays tied to the pending payment; confirming is the caller's, on the phone
+    return (f"მოლოდინში: {amt}-იანი {title} ელოდება მომხმარებლის SMS დადასტურებას ({pp.get('link') or 'SMS ბმული'}). {chk}",
+            f"[სისტემა] განმეორებითი ზარი, წინა ზარი დასრულდა გადახდის დადასტურებამდე. პირველივე წინადადებით უთხარი: „გაგვიწყდა ზარი — {amt}-იანი {title} ჯერ კიდევ SMS დასტურს ელოდება.“ "
+            f"შემდეგ: {chk} დაადასტურება ტელეფონზეა, SMS ბმულით; კოდი არ სთხოვო.")
+
+
+async def call_start(phone: str, in_app: bool = False) -> dict:
     async with LOCK:
         st = load(phone)
-        returning = bool(st["cart"] or st["lastSummaryKa"])
-        SESSIONS[phone] = {"call_id": "call_" + secrets.token_hex(4), "login_url": None, "stepped_up": False}  # see step_up()
+        pp = st.get("pendingPayment")
+        returning = bool(st["cart"] or st["lastSummaryKa"] or pp)
+        # Caller ID restores memory only. An in-app call (the page was opened with the control plane's own session token,
+        # inside the customer's assistant) is the same signed-in session as the chat, so it does not need a second login.
+        linked = False
+        if in_app:
+            try:
+                linked = bool((await api("GET", "/state")).get("linked"))
+            except Exception:
+                pass
+        SESSIONS[phone] = {"call_id": "call_" + secrets.token_hex(4), "login_url": None, "stepped_up": in_app and linked, "in_app": in_app}  # see step_up()
         changes, stock = [], {}
         if st["cart"]:  # refresh live price and stock from Zoommer (UCP get_cart + lookup_catalog)
             before = {l["product_id"]: l["price"] for l in st["cart"]}
@@ -550,9 +667,19 @@ async def call_start(phone: str) -> dict:
                 if l["in_stock"] is False:
                     changes.append(f"{l['title']}: აღარ არის მარაგში")
         await refresh_mandates(st)
-        st["activeCheckoutId"] = None  # an unpaid checkout is not resumed: paying needs a new SMS code / approval
-        if st["stage"] in ("identity_pending", "checkout", "payment_pending", "mandate_pending"):
-            st["stage"] = "cart" if st["cart"] else "browsing"
+        pending_line, greet = ("", "")
+        if pp and pp.get("status") == "pending":
+            pending_line, greet = await pending_check(st)
+        elif pp and not pp.get("told"):  # settled while the caller was not on the line: tell them first thing
+            t, a = short_title(pp["title"]), gel_ka(pp["amount"])
+            pending_line = f"წინა ზარის {t} ({a}): {'გადახდილია' if pp['status'] == 'paid' else 'გადახდა არ შესრულდა'}."
+            greet = (f"[სისტემა] განმეორებითი ზარი. მიესალმე და პირველივე წინადადებით უთხარი, რომ {a}-იანი {t} უკვე გადახდილია — მომხმარებელმა ტელეფონზე დაადასტურა."
+                     if pp["status"] == "paid" else f"[სისტემა] განმეორებითი ზარი. მიესალმე და უთხარი, რომ {a}-იანი {t} გადახდა არ დადასტურდა; ჰკითხე, ხომ არ სურს თავიდან ცდა.")
+            pp["told"] = True
+        if not (pp and pp.get("status") == "pending"):
+            st["activeCheckoutId"] = None  # an unpaid checkout is not resumed: paying needs a new SMS code / approval
+            if st["stage"] in ("identity_pending", "checkout", "payment_pending", "mandate_pending"):
+                st["stage"] = "cart" if st["cart"] else "browsing"
         st["calls"] += 1
         note = ""
         if returning:
@@ -560,12 +687,13 @@ async def call_start(phone: str) -> dict:
             note = "\n".join([
                 f"განმეორებითი ზარი ({phone}). წინა ზარის შეჯამება: {st['lastSummaryKa']}",
                 f"კალათა ახლა (Zoommer-ის ცოცხალი ფასით, {st['activeCartId']}): {cart}." + (f" ცვლილებები: {'; '.join(changes)}." if changes else " ფასი და მარაგი უცვლელია."),
-                "ნომრით აღდგა მხოლოდ დათვალიერება და კალათა; შეკვეთას, გადახდას და მანდატს ისევ SMS კოდი ან დადასტურება სჭირდება.",
-            ])
+                ("ზარი აპლიკაციიდანაა (მომხმარებელი იგივე სესიაშია)." if in_app else
+                 "ნომრით აღდგა მხოლოდ დათვალიერება და კალათა; შეკვეთას და გადახდას ისევ SMS კოდი ან დადასტურება სჭირდება."),
+            ] + ([pending_line] if pending_line else []))
         st["lastSummaryKa"] = summarize(st)
         save(st)
     bus.pub(phone, {"type": "state", "state": public_state(st)})
-    return {"call_id": SESSIONS[phone]["call_id"], "returning": returning, "resume_note_ka": note, "state": public_state(st)}
+    return {"call_id": SESSIONS[phone]["call_id"], "returning": returning, "resume_note_ka": note, "greet_ka": greet, "state": public_state(st)}
 
 
 async def call_end(phone: str) -> dict:
@@ -592,7 +720,7 @@ def otp_kind(m: dict) -> str:
     t = m.get("text", "")
     if m.get("mandate_id") and "მანდატ" in t:
         return "mandate"
-    return "approve" if "დაადასტურეთ გადახდა" in t else "login"
+    return "approve" if ("დაადასტურეთ გადახდა" in t or "zoommer.ge/ok/" in t) else "login"
 
 
 def item_from_sms(e: dict) -> dict:
@@ -709,7 +837,7 @@ async def on_cp_event(e: dict):
     if e.get("kind") not in ("chat", "chat_update"):
         return
     phone = CP_PHONE
-    if e.get("role") == "card":
+    if e.get("role") == "card" or e.get("card"):
         if e.get("card") == "login" and e.get("kind") == "chat":
             if not ((SESSIONS.get(phone) or {}).get("call_id") and time.time() <= SESSIONS[phone].get("login_window", 0)):
                 return
@@ -730,11 +858,26 @@ async def on_cp_event(e: dict):
             if ours and e.get("card") == "receipt":
                 own(st, e)
                 st["stage"], st["activeCheckoutId"] = "paid", None
+            pp = st.get("pendingPayment")
+            pay_ev = None
+            if pp and pp.get("status") == "pending" and e.get("payment_id") == pp["id"]:
+                new = {"receipt": "paid", "blocked": "failed", "failed": "failed"}.get(e.get("card")) or \
+                    ("rejected" if e.get("card") == "approve" and e.get("state") == "rejected" else None)
+                if new:
+                    pp["status"], pp["told"] = new, bool((SESSIONS.get(phone) or {}).get("call_id"))  # else: told on the next call
+                    if new != "paid":
+                        st["stage"], st["activeCheckoutId"] = ("cart" if st["cart"] else "browsing"), None
+                    pay_ev = {"type": "payment", "status": new, "amount_gel": pp["amount"] / 100, "title": pp["title"]}
             if ours and e.get("card") in ("mandate", "watch") and e.get("state") == "active":
                 st["stage"] = "watching" if e.get("card") == "watch" else st["stage"]
             save(st)
         bus.pub(phone, {"type": "state", "state": public_state(st)})
+        if pay_ev:
+            bus.pub(phone, pay_ev)
         line = say_for_card(e, e.get("kind") == "chat_update")
+        if pay_ev and pay_ev["status"] == "paid":
+            line = (f"მომხმარებელმა ტელეფონზე, SMS ბმულით დაადასტურა: {short_title(pay_ev['title'])} ({gel_ka(round(pay_ev['amount_gel'] * 100))}) გადახდილია"
+                    + (f", შეკვეთა #{e.get('order_id')}" if e.get("order_id") else "") + ". ახლავე უთხარი ეს მომხმარებელს.")
         if line and ours:
             say(phone, line)
     elif e.get("role") == "system" and e.get("kind") == "chat":

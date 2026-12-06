@@ -140,6 +140,10 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
   // Browser UIs: /shop (storefront) and /admin (demo control panel). Plain HTML + JS, no build step.
   await app.register(fastifyStatic, { root: fileURLToPath(new URL("../public", import.meta.url)), prefix: "/ui/" });
   app.get("/shop", { schema: { hide: true } }, (_req, reply) => reply.sendFile("shop.html"));
+  // Assistant modal config for the shop: only a port and an optional public URL, never a control-plane token.
+  app.get("/shop/assistant-config.json", { schema: { hide: true } }, (_req, reply) =>
+    reply.header("cache-control", "no-store").send({ cpPort: config.cpPort, cpPublicUrl: config.cpPublicUrl, path: "/w/assistant" }),
+  );
   app.get("/admin", { schema: { hide: true } }, (_req, reply) => reply.sendFile("admin.html"));
 
   await app.register(systemRoutes);

@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zoommer ზარი</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --bg:#ffffff; --ink:#1f2328; --mut:#6b7280; --line:#eceef1; --soft:#f6f7f9; --or:#ff6b00; --go:#16a34a; --stop:#dc2626; --you:#e8f0fe; --you-ink:#1a3f8f; --ok:#15803d; --warn:#b45309; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 15px/1.45 "Noto Sans Georgian", "BPG Arial", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { height: 100%; display: flex; flex-direction: column; padding: 14px 16px 12px; gap: 10px; }
+  .who { display: flex; align-items: center; gap: 10px; }
+  .av { width: 36px; height: 36px; border-radius: 50%; background: var(--or); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 16px; flex: none; }
+  .who b { display: block; font-size: 15px; }
+  .who span { color: var(--mut); font-size: 12.5px; }
+  .who.framed .av, .who.framed > div:not(.timer) { display: none; }
+  .timer { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--mut); font-size: 13px; }
+  .stage { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 6px 0 2px; }
+  canvas { width: 100%; height: 54px; display: block; }
+  .btn { width: 76px; height: 76px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center; background: var(--go); color: #fff;
+         box-shadow: 0 6px 18px rgba(22,163,74,.28); transition: transform .12s, background .2s, box-shadow .2s; }
+  .btn:hover { transform: scale(1.04); } .btn:active { transform: scale(.97); }
+  .btn:disabled { opacity: .55; cursor: default; transform: none; }
+  .btn.hang { background: var(--stop); box-shadow: 0 6px 18px rgba(220,38,38,.28); }
+  .btn svg { width: 32px; height: 32px; transition: transform .2s; }
+  .btn.hang svg { transform: rotate(135deg); }
+  .btn:focus-visible, .mute:focus-visible { outline: 3px solid #93c5fd; outline-offset: 3px; }
+  .label { font-size: 13px; color: var(--mut); min-height: 18px; text-align: center; }
+  .row { display: flex; justify-content: center; gap: 8px; }
+  .mute { border: 1px solid var(--line); background: var(--soft); color: var(--ink); border-radius: 999px; padding: 5px 14px; font-size: 13px; cursor: pointer; }
+  .mute[hidden] { display: none; }
+  .mute[aria-pressed="true"] { background: #fff1e6; border-color: #ffd3b0; color: var(--warn); }
+  .pay { border-radius: 12px; padding: 8px 12px; font-size: 13.5px; background: #fff7ed; color: var(--warn); border: 1px solid #fed7aa; }
+  .pay.paid { background: #f0fdf4; color: var(--ok); border-color: #bbf7d0; }
+  .pay.bad { background: #fef2f2; color: var(--stop); border-color: #fecaca; }
+  .pay[hidden] { display: none; }
+  .subs { flex: 1; min-height: 120px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 8px 2px 2px; border-top: 1px solid var(--line); scroll-behavior: smooth; }
+  .subs:empty::before { content: "აქ გამოჩნდება საუბრის ტექსტი"; color: var(--mut); font-size: 13px; text-align: center; margin: auto; }
+  .t { max-width: 88%; padding: 7px 11px; border-radius: 14px; font-size: 14.5px; }
+  .t small { display: block; font-size: 11px; color: var(--mut); margin-bottom: 1px; }
+  .t.agent { align-self: flex-start; background: var(--soft); border-bottom-left-radius: 4px; }
+  .t.user { align-self: flex-end; background: var(--you); color: var(--you-ink); border-bottom-right-radius: 4px; }
+  .t.user small { color: #5b7bc2; text-align: right; }
+  .status { font-size: 12.5px; color: var(--mut); display: flex; align-items: center; gap: 6px; min-height: 18px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #c4c8cf; flex: none; }
+  .dot.live { background: var(--go); box-shadow: 0 0 0 3px rgba(22,163,74,.18); }
+  .dot.err { background: var(--stop); }
+  @media (prefers-reduced-motion: reduce) { .btn, .btn svg { transition: none; } .subs { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="who">
+    <div class="av" aria-hidden="true">Z</div>
+    <div><b>Zoommer-ის ასისტენტი</b><span>ხმოვანი ზარი · ქართულად</span></div>
+    <div class="timer" id="timer" aria-live="off"></div>
+  </div>
+  <div class="stage">
+    <canvas id="wave" aria-hidden="true"></canvas>
+    <button class="btn" id="call" aria-label="დარეკვა">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>
+    </button>
+    <div class="label" id="label">დარეკვა</div>
+    <div class="row"><button class="mute" id="mute" aria-pressed="false" hidden>მიკროფონის დადუმება</button></div>
+  </div>
+  <div class="pay" id="pay" role="status" hidden></div>
+  <div class="subs" id="subs" aria-live="polite"></div>
+  <div class="status"><span class="dot" id="dot"></span><span id="status">მზადაა</span></div>
+</div>
+<script type="module">
+import { GoogleGenAI } from 'https://cdn.jsdelivr.net/npm/@google/genai@3.7.0/+esm';
+const $ = id => document.getElementById(id);
+// Auth: the control plane's ui-token (or this server's own token) in the fragment, never in a query string we build for fetch.
+const KEY = (() => { const m = location.hash.match(/k=([0-9a-f]+)/); if (m) { try { sessionStorage.setItem('k', m[1]); history.replaceState(null, '', location.pathname + location.search); } catch {} return m[1]; } try { return sessionStorage.getItem('k') || ''; } catch { return ''; } })();
+const PHONE = (new URLSearchParams(location.search).get('phone') || '+995555123456').replace(/\s/g, '');
+const VOICE = new URLSearchParams(location.search).get('voice') || 'Charon';
+const H = { 'x-voice-token': KEY };
+const q = 'phone=' + encodeURIComponent(PHONE);
+const post = (path, body) => fetch(path + '?' + q, { method: 'POST', headers: { 'content-type': 'application/json', ...H }, body: JSON.stringify(body || {}) }).then(r => r.json());
+
+// ---- the parent (assistant modal) gets call state only: no tokens, no ids, no transcript
+let state = 'idle';
+function tell(st, text) {
+  state = st;
+  $('status').textContent = text; $('dot').className = 'dot' + (st === 'connected' ? ' live' : st === 'error' ? ' err' : '');
+  try { if (window.parent !== window) window.parent.postMessage({ zoommerCall: 'state', state: st, text }, '*'); } catch {}
+}
+let lastPay = '';
+function tellPay(status, amount_gel, title) {
+  if (lastPay === status + '|' + title) return; lastPay = status + '|' + title;
+  const amt = Number(amount_gel || 0).toLocaleString('en-US') + '₾';
+  const el = $('pay'); el.hidden = false; el.className = 'pay' + (status === 'paid' ? ' paid' : status === 'pending' ? '' : ' bad');
+  el.textContent = status === 'paid' ? `✓ გადახდილია: ${title} — ${amt}` : status === 'pending' ? `⏳ ${title} — ${amt} · ელოდება თქვენს დადასტურებას SMS-ით` : `${title} — ${amt} · გადახდა არ შესრულდა`;
+  try { if (window.parent !== window) window.parent.postMessage({ zoommerCall: 'payment', status, amount_gel, title }, '*'); } catch {}
+}
+
+// ---- audio (same pipeline as the full page: 16 kHz PCM up, 24 kHz PCM down, browser-direct to Gemini Live)
+function b64FromBuf(buf) { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+function f32FromB64Pcm16(b64) { const bin = atob(b64); const n = bin.length >> 1; const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let v = bin.charCodeAt(2*i) | (bin.charCodeAt(2*i+1) << 8); if (v >= 32768) v -= 65536; out[i] = v / 32768; } return out; }
+let session = null, handle = null, micCtx, playCtx, capNode, micSrc, micStream, muted = false, playHead = 0, playing = new Set(), agentLvlUntil = 0;
+let running = false, reconnecting = false, lvlUser = 0, lvlAgent = 0, userEl = null, agentEl = null, t0 = 0, tick = null;
+const player = {
+  push(f32) {
+    const buf = playCtx.createBuffer(1, f32.length, 24000); buf.copyToChannel(f32, 0);
+    const src = playCtx.createBufferSource(); src.buffer = buf; src.connect(playCtx.destination);
+    const now = playCtx.currentTime; if (playHead < now + 0.03) playHead = now + 0.03;
+    src.start(playHead); playHead += buf.duration; playing.add(src); src.onended = () => playing.delete(src);
+    let pk = 0; for (let i = 0; i < f32.length; i += 64) pk = Math.max(pk, Math.abs(f32[i])); lvlAgent = Math.max(lvlAgent * 0.6, pk); agentLvlUntil = playHead;
+  },
+  clear() { playing.forEach(s => { try { s.stop(); } catch {} }); playing.clear(); playHead = 0; lvlAgent = 0; },
+};
+
+// ---- subtitles (both sides), last ~30 turns
+const log = [];
+function turn(role) {
+  const d = document.createElement('div'); d.className = 't ' + role;
+  d.innerHTML = `<small>${role === 'user' ? 'თქვენ' : 'Zoommer'}</small><span></span>`;
+  $('subs').appendChild(d); while ($('subs').children.length > 30) $('subs').firstChild.remove();
+  log.push({ role, el: d, t: Date.now() }); return d;
+}
+const add = (el, text) => { el.lastChild.textContent += text; $('subs').scrollTop = 1e9; };
+function close(which) {
+  const el = which === 'user' ? userEl : agentEl; if (!el) return;
+  post('/transcript', { role: which, text: el.lastChild.textContent }).catch(() => {});
+  if (which === 'user') userEl = null; else agentEl = null;
+}
+
+async function connect(reconnect) {
+  const r = await fetch(`/call/start?${q}&voice=${encodeURIComponent(VOICE)}${reconnect ? '&reconnect=1' : ''}`, { headers: H });
+  if (!r.ok) throw new Error(r.status === 401 ? 'auth' : 'start ' + r.status);
+  const info = await r.json();
+  const ai = new GoogleGenAI({ apiKey: info.token, httpOptions: { apiVersion: 'v1beta' } });
+  session = await ai.live.connect({ model: info.model, config: { sessionResumption: handle ? { handle } : {} }, callbacks: {
+    onopen: () => {}, onmessage: onMessage, onerror: e => console.error('live error', e),
+    onclose: () => { session = null; if (running && !reconnecting) reconnect_(); },
+  }});
+  return info;
+}
+async function reconnect_() {
+  if (reconnecting || !running) return; reconnecting = true; tell('reconnecting', 'კავშირი აღდგება…');
+  try { const old = session; session = null; try { old && old.close(); } catch {} await connect(true); }
+  catch (e) { setTimeout(() => { reconnecting = false; reconnect_(); }, 1500); return; }
+  reconnecting = false; tell('connected', 'საუბარი მიმდინარეობს');
+}
+// A one-line event from the shop's systems into the live session (not shown to the customer).
+function sendSystem(text) {
+  if (!session) return false;
+  log.push({ role: 'sys', el: { textContent: text, lastChild: { textContent: text } }, t: Date.now() });
+  session.sendClientContent({ turns: [{ role: 'user', parts: [{ text }] }], turnComplete: true });
+  return true;
+}
+async function onMessage(m) {
+  if (m.sessionResumptionUpdate && m.sessionResumptionUpdate.resumable && m.sessionResumptionUpdate.newHandle) handle = m.sessionResumptionUpdate.newHandle;
+  if (m.goAway) { reconnect_(); return; }
+  if (m.toolCall && m.toolCall.functionCalls) {
+    const responses = [];
+    for (const fc of m.toolCall.functionCalls) {
+      let result; try { result = (await post('/tool', { name: fc.name, args: fc.args || {} })).result; } catch (e) { result = { error: 'tool error' }; }
+      responses.push({ id: fc.id, name: fc.name, response: { result } });
+    }
+    if (session) session.sendToolResponse({ functionResponses: responses });
+  }
+  const sc = m.serverContent; if (!sc) return;
+  if (sc.interrupted) player.clear();
+  if (sc.inputTranscription && sc.inputTranscription.text) { if (agentEl) close('agent'); if (!userEl) userEl = turn('user'); add(userEl, sc.inputTranscription.text); }
+  if (sc.outputTranscription && sc.outputTranscription.text) { if (userEl) close('user'); if (!agentEl) agentEl = turn('agent'); add(agentEl, sc.outputTranscription.text); }
+  if (sc.modelTurn && sc.modelTurn.parts) for (const p of sc.modelTurn.parts)
+    if (p.inlineData && p.inlineData.data && (p.inlineData.mimeType || '').startsWith('audio/')) player.push(f32FromB64Pcm16(p.inlineData.data));
+  if (sc.turnComplete) { close('user'); close('agent'); }
+}
+
+async function startCall() {
+  if (!KEY) { tell('error', 'ზარი ამ ფანჯრიდან ვერ დაიწყება'); return; }
+  if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    tell('error', 'მიკროფონი ამ ფანჯარაში მიუწვდომელია'); return;
+  }
+  $('call').disabled = true; tell('connecting', 'ვუკავშირდებით Zoommer-ს…'); $('label').textContent = 'კავშირი…';
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+  } catch (e) {
+    $('call').disabled = false; $('label').textContent = 'დარეკვა';
+    tell('error', 'მიკროფონზე წვდომა არ არის — დაუშვით ბრაუზერში'); return;
+  }
+  micCtx = new AudioContext(); playCtx = new AudioContext({ sampleRate: 24000 }); await micCtx.resume(); await playCtx.resume();
+  micSrc = micCtx.createMediaStreamSource(micStream); capNode = micCtx.createScriptProcessor(2048, 1, 1);
+  const ratio = micCtx.sampleRate / 16000; let pos = 0;
+  capNode.onaudioprocess = e => {
+    const ch = e.inputBuffer.getChannelData(0); const out = new Int16Array(Math.ceil((ch.length - pos) / ratio)); let n = 0, pk = 0;
+    for (; pos < ch.length; pos += ratio) { const i = Math.floor(pos), f = pos - i, a = ch[i], b = i + 1 < ch.length ? ch[i + 1] : a; const v = muted ? 0 : a + (b - a) * f; pk = Math.max(pk, Math.abs(v)); out[n++] = Math.max(-32768, Math.min(32767, v * 32767)); }
+    pos -= ch.length; lvlUser = pk;
+    if (session && n) session.sendRealtimeInput({ audio: { data: b64FromBuf(out.buffer.slice(0, n * 2)), mimeType: 'audio/pcm;rate=16000' } });
+  };
+  micSrc.connect(capNode); const sink = micCtx.createGain(); sink.gain.value = 0; capNode.connect(sink); sink.connect(micCtx.destination);
+  handle = null; running = true; $('subs').innerHTML = ''; log.length = 0; openEvents();
+  let info;
+  try { info = await connect(false); }
+  catch (e) { running = false; await teardown(); $('call').disabled = false; $('label').textContent = 'დარეკვა'; tell('error', e.message === 'auth' ? 'ზარი ამ ფანჯრიდან ვერ დაიწყება' : 'ზარი ვერ შედგა, სცადეთ თავიდან'); return; }
+  $('call').disabled = false; $('call').classList.add('hang'); $('call').setAttribute('aria-label', 'დაკიდება'); $('label').textContent = 'დაკიდება';
+  $('mute').hidden = false; t0 = Date.now(); tick = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); $('timer').textContent = `${String(s / 60 | 0).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }, 500);
+  tell('connected', 'საუბარი მიმდინარეობს');
+  sendSystem(info.greet_ka || '[სისტემა] ზარი შემოვიდა. მიესალმე მომხმარებელს.');
+}
+async function teardown() {
+  try { session && session.close(); } catch {} session = null;
+  micStream && micStream.getTracks().forEach(t => t.stop());
+  try { capNode && (capNode.onaudioprocess = null); player.clear(); micCtx && await micCtx.close(); playCtx && await playCtx.close(); } catch {}
+}
+async function hangUp() {
+  running = false; clearInterval(tick); close('user'); close('agent');
+  $('call').disabled = true; await teardown();
+  await fetch('/call/end?' + q, { method: 'POST', headers: H }).catch(() => {});
+  $('call').disabled = false; $('call').classList.remove('hang'); $('call').setAttribute('aria-label', 'დარეკვა'); $('label').textContent = 'დარეკვა';
+  $('mute').hidden = true; muted = false; $('mute').setAttribute('aria-pressed', 'false'); $('mute').textContent = 'მიკროფონის დადუმება';
+  tell('ended', 'ზარი დასრულდა · საუბარი შენახულია, შეგიძლიათ ისევ დარეკოთ');
+}
+
+// ---- shop events for this caller: system lines for the live call, payment status. SMS stay on the phone window.
+let es = null;
+function openEvents() {
+  if (es) return;
+  es = new EventSource('/events?' + q + '&k=' + KEY);
+  es.onmessage = e => {
+    const ev = JSON.parse(e.data);
+    if (ev.type === 'say') { if (running) sendSystem(ev.text); }
+    else if (ev.type === 'payment') tellPay(ev.status, ev.amount_gel, ev.title);
+    else if (ev.type === 'state' && ev.state && ev.state.pendingPayment) {  // show a waiting payment; afterwards only its change
+      const p = ev.state.pendingPayment; if (p.status === 'pending' || !$('pay').hidden) tellPay(p.status, p.amount / 100, p.title); }
+  };
+}
+
+// ---- level / waveform: caller (blue) and Zoommer (orange)
+const cv = $('wave'), cx = cv.getContext('2d'); const bars = new Array(48).fill(0);
+function draw() {
+  const w = cv.clientWidth, h = cv.clientHeight, dpr = devicePixelRatio || 1; if (cv.width !== w * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+  if (playCtx && playCtx.state !== 'closed' && playCtx.currentTime > agentLvlUntil) lvlAgent = 0; else lvlAgent *= 0.94;
+  const a = Math.min(1, lvlAgent * 2.2), u = Math.min(1, lvlUser * 2.5);
+  bars.shift(); bars.push(running ? Math.max(a, u) : 0);
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, w, h);
+  const bw = w / bars.length; cx.fillStyle = a >= u ? '#ff6b00' : '#3b82f6';
+  bars.forEach((v, i) => { const bh = Math.max(3, v * h); cx.globalAlpha = 0.35 + 0.65 * (i / bars.length); cx.fillRect(i * bw + 1, (h - bh) / 2, Math.max(2, bw - 3), bh); });
+  cx.globalAlpha = 1; requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+$('call').onclick = () => (running ? hangUp() : startCall()).catch(e => { console.error(e); tell('error', 'ზარი ვერ შედგა, სცადეთ თავიდან'); $('call').disabled = false; });
+$('mute').onclick = () => { muted = !muted; $('mute').setAttribute('aria-pressed', String(muted)); $('mute').textContent = muted ? 'მიკროფონის ჩართვა' : 'მიკროფონის დადუმება'; };
+window.__gl = { get transcript() { return log.map(x => ({ role: x.role, text: x.el.lastChild.textContent, t: x.t })); }, get running() { return running; }, get state() { return state; } };
+if (window.parent !== window) document.querySelector('.who').classList.add('framed');  // the modal already shows who we are
+if (KEY) openEvents();
+tell('idle', window.isSecureContext ? 'მზადაა' : 'მიკროფონი ამ ფანჯარაში მიუწვდომელია');
+</script>
+</body>
+</html>

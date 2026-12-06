@@ -248,9 +248,9 @@ async function startCall() {
   };
   micSrc.connect(capNode); const sink = micCtx.createGain(); sink.gain.value = 0; capNode.connect(sink); sink.connect(micCtx.destination);
   handle = null; running = true; $('transcript').innerHTML = ''; transcriptLog.length = 0;
-  await connect(false);
+  const info = await connect(false);
   $('hang').disabled = false; $('mute').disabled = false; $('dot').classList.add('on'); setStatus('In call');
-  sendSystem('[სისტემა] ზარი შემოვიდა. მიესალმე მომხმარებელს.');
+  sendSystem(info.greet_ka || '[სისტემა] ზარი შემოვიდა. მიესალმე მომხმარებელს.');
   levelTimer = setInterval(() => { if (playCtx && playCtx.currentTime > agentLvlUntil) lvlAgent = 0; else lvlAgent *= 0.92; $('level').style.width = Math.min(100, (lvlAgent * 2.2 + lvlUser * 1.2) * 100) + '%'; }, 60);
 }
 

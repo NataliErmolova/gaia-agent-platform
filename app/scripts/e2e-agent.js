@@ -90,7 +90,7 @@ await api('/approve', { payment_id: r.payment_id, approve: false });
 c = await checkout(sc.charger.id); r = await pay('request_payment', { checkout_id: c.id, rail: 'flitt' }); let p = await settled(r.payment_id);
 const smsTxt = (await st()).sms.filter(x => x.kind === 'receipt').at(-1)?.text || '';
 ok(p.status === 'paid' && p.ap2?.mode === 'human_not_present', 'UC2a 39₾ charger auto-paid on saved card, agent-signed AP2 mandates', `order ${p.order_id}`);
-ok(/^გადახდილია: Zoommer — 39₾ \(მანდატი #AP2-\d+\)/.test(smsTxt) && /გაუქმება: http/.test(smsTxt), 'UC2a receipt SMS in the brief\'s format with cancel link', smsTxt.slice(0, 90));
+ok(/^Zoommer: გადახდილია 39₾ — .+ შეკვეთა #\d+/.test(smsTxt) && /გაუქმება: zoommer\.ge\/x\/[a-z0-9]{6}/.test(smsTxt) && !/მანდატ|AP2/.test(smsTxt), 'UC2a receipt SMS in plain Georgian with a short cancel link', smsTxt.slice(0, 110));
 ok(p.receipt?.sdk_verify?.verified === true, 'AP2 PaymentReceipt issued and verified by the SDK');
 const chargerFlitt = p;
 c = await checkout(sc.charger.id); r = await pay('request_payment', { checkout_id: c.id, rail: 'flitt' });
@@ -129,7 +129,7 @@ await new Promise(r => setTimeout(r, 9000)); ok(!(await st()).payments.some(x =>
 await api('/demo/restock', {});
 p = await wait(async () => (await st()).payments.find(x => x.trigger === 'open_mandate_watch' && ['paid', 'failed', 'blocked'].includes(x.status)), 90000, 'watch');
 ok(p.status === 'paid' && (await st()).mandates.find(x => x.id === wid).status === 'EXECUTED', 'UC2c Restock → deterministic watcher buys via AP2 open mandate (no LLM) → EXECUTED', `${p.items[0].title} ${p.amount / 100}₾`);
-ok((await st()).sms.some(x => /შემოვიდა მარაგში/.test(x.text)) && (await st()).chat.some(x => x.role === 'assistant' && /🔔/.test(x.text || '')), 'UC2c SMS + chat notification');
+ok((await st()).sms.some(x => /შემოვიდა \(.*\) და დაგიჯავშნეთ/.test(x.text)) && (await st()).chat.some(x => x.role === 'assistant' && /🔔/.test(x.text || '')), 'UC2c SMS + chat notification');
 
 // --- UC4: order status, Flitt auto refund, dispute
 const ord = await z('get_order', { id: String(chargerFlitt.order_id) });

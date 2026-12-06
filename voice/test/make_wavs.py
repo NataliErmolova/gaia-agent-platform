@@ -18,7 +18,12 @@ UTTERANCES = {
     "ka_buy": "გამარჯობა. მინდა სამსუნგის ტელეფონი Galaxy A07s, შავი ფერის. ჩამიმატე კალათაში ერთი ცალი, გთხოვ.",
     "ka_resume": "გამარჯობა, ისევ მე ვარ. რა მაქვს კალათაში და რა ღირს ახლა?",
     "ka_checkout": "კარგი, ვყიდულობ. გავაფორმოთ შეკვეთა.",
+    # UC4 (call tab): a list = several utterances with GAP_S silence between them; LEAD_S = silence before the first
+    "ka_pixel": ["გამარჯობა. მინდა Google Pixel 10A, შავი ფერის, Obsidian, ათას ოთხას ორმოცდაცხრა ლარიანი. იყიდე, გთხოვ.", "კი, ვადასტურებ, გადაიხადე."],
+    "ka_callback": "გამარჯობა, ისევ მე ვარ. კარგი, ახლავე დავადასტურებ ტელეფონზე.",
 }
+LEAD_S = {"ka_callback": 14}
+GAP_S = 18
 
 
 def tts(text: str) -> np.ndarray:
@@ -34,10 +39,11 @@ def tts(text: str) -> np.ndarray:
     return np.frombuffer(pcm, dtype=np.int16)
 
 
-def write(name: str, pcm24: np.ndarray, tail_s: float) -> None:
-    x = np.repeat(pcm24, 2)  # 24k -> 48k (simple, fine for ASR)
+def write(name: str, pcm24, tail_s: float) -> None:
     sil = lambda s: np.zeros(int(48000 * s), np.int16)
-    out = np.concatenate([sil(2), x, sil(tail_s)])
+    parts = pcm24 if isinstance(pcm24, list) else [pcm24]
+    x = np.concatenate([np.concatenate([np.repeat(p, 2), sil(GAP_S)]) if i < len(parts) - 1 else np.repeat(p, 2) for i, p in enumerate(parts)])  # 24k -> 48k
+    out = np.concatenate([sil(LEAD_S.get(name, 2)), x, sil(tail_s)])
     with wave.open(os.path.join(HERE, name + ".wav"), "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(48000); w.writeframes(out.tobytes())
     print(name, f"{len(x) / 48000:.1f}s speech")
@@ -45,4 +51,5 @@ def write(name: str, pcm24: np.ndarray, tail_s: float) -> None:
 
 if __name__ == "__main__":
     for k in sys.argv[1:] or UTTERANCES:
-        write(k, tts(UTTERANCES[k]), 90)
+        u = UTTERANCES[k]
+        write(k, [tts(t) for t in u] if isinstance(u, list) else tts(u), 90)

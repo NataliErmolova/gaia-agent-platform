@@ -51,3 +51,27 @@
 - `VALIDATION-AP2.md` (AP2 SDK)
 - `zoommer-mock/VALIDATION-SWAGGER.md`
 - `data/e2e-ui/*.png` (screens from the last UI run)
+
+## 3-window customer journey (branch `experience`)
+Open the windows on **one hostname** (all `100.80.255.1` or all `nairos-devbox`; the assistant iframe needs the same site):
+1. ③ judges: `http://<host>:<app port>/w/judge.html#k=<token>` — open this first; it pairs the other windows (token kept in
+   this origin's storage only). Bottom bar: 📦 Restock · 🚫 Force out-of-stock · 🚚 Mark delivered · 🔄 Reset.
+2. ② phone: `http://<host>:<app port>/w/phone.html` — plain SMS; tap `zoommer.ge/ok|x|ret/…` links to open the page in the phone.
+3. ① shop: `http://<host>:<mock port>/shop#assistant` — the assistant modal (💬 ჩატი · 📞 დარეკვა · 📦 ჩემი).
+   The 📞 tab needs the microphone: in Chrome set chrome://flags "Insecure origins treated as secure" to the shop and
+   app origins (http), and accept the voice server's self-signed cert once (`https://<host>:<voice port>`).
+
+| Use case | Do | Window ① | Window ② | Window ③ |
+|---|---|---|---|---|
+| UC1 | "ტელეფონი 1500₾-მდე, კარგი კამერით" → კალათაში დამატება | product cards (Zoommer photo, specs, price, stock); cart +1 on the shop | — | MCP search_catalog / create_cart, no auth |
+| UC2 | "USB დამტენი 18W მინდა" → ყიდვა → 📱 ტელეფონი + SMS კოდი → tick "დავიმახსოვრო…" → გადახდა | checkout card, 3 choices, code card, receipt | login code, quick-pay code, receipt with zoommer.ge/x link | open mandate signed, ALLOW, Flitt SHA-1 + approved |
+| UC2 TBC | on a ≥ 50₾ card: ყიდვა → "4 ნაწილად 0%-ით" → გადახდა | the bank's page opens in a new tab (Flitt sandbox Demo Bank) | after bank approval: SMS | installment.opened / status |
+| UC4 | "Google Pixel 10A იყიდე ბარათით" | "confirm on your phone" card → paid | SMS with code + zoommer.ge/ok/… → tap → დადასტურება | REQUIRE_HITL, closed mandate on confirm |
+| UC3 | "შავი ქეისი მინდა" → "კი, დამიჯავშნე" → SMS code → ③ Restock | reservation card; 📦 ჩემი shows it → bought | code, "შემოვიდა და დაგიჯავშნეთ" + cancel link | watch mandate, watcher fires, no LLM |
+| UC5a | ③ 🧪 hijack replay (or the firewall session's chat/photo attacks) | grey "საეჭვო მოთხოვნა დაიბლოკა" line | security SMS | RED block card |
+| UC5c | ③ 🚫 then "კიდევ ერთი USB დამტენი 18W იყიდე ბარათით" | "მარაგი ამოიწურა — თანხა არ ჩამოჭრილა" | same SMS | 409 → hold reversed |
+| UC6 | ③ 🚚, then "დამტენი დაზიანებული მოვიდა" → SMS link zoommer.ge/ret/… → photo `demo-assets/damaged-charger.jpg` | refund card | upload page in the phone → refund SMS | vision verdict, Flitt reverse |
+| Kill | 📦 ჩემი → ყველაფრის შეჩერება | stopped | "ყველაფერი შეჩერებულია" | mandates REVOKED |
+
+Automated: `BASE=http://<host>:<app port> SHOP=http://<host>:<mock port> node scripts/e2e-experience.js` (screens of all
+three windows per step → `data/experience/`).

@@ -49,8 +49,6 @@ h3.sec{font-size:19px;font-weight:800;margin:56px 0 28px}
 .add:disabled{background:#ccc;cursor:not-allowed}
 .float{position:fixed;right:34px;display:grid;place-items:center;border-radius:50%}
 .float.cmpf{bottom:140px;width:56px;height:56px;background:#8fa9d9;color:#fff;font-size:22px}
-.float.chat{bottom:40px;width:56px;height:56px;background:#fde3d6;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.15);font-size:26px}
-.float.chat:after{content:"";position:absolute;right:-2px;bottom:-2px;width:14px;height:14px;border-radius:50%;background:#3bc45a;border:2px solid #fff}
 /* pages */
 .ptitle{font-size:28px;font-weight:800;margin:40px 0 24px;padding-bottom:28px;border-bottom:1px solid var(--line)}
 .two{display:grid;grid-template-columns:1fr 468px;gap:64px}
@@ -83,6 +81,26 @@ h3.sec{font-size:19px;font-weight:800;margin:56px 0 28px}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:grid;place-items:center;z-index:9}.modal>div{background:#fff;border-radius:16px;padding:32px;width:420px;max-width:calc(100% - 32px)}
 .toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#1d1d1f;color:#fff;padding:12px 20px;border-radius:10px;z-index:10}
 .muted{color:var(--mut)}
+/* Zoommer assistant: launcher + large modal with the control plane's page in an iframe (no token ever reaches this page) */
+.za-launch{position:fixed;right:28px;bottom:32px;z-index:8;display:flex;align-items:center;gap:10px;height:60px;padding:0 22px 0 6px;border-radius:999px;background:var(--or);color:#fff;font-weight:700;font-size:15px;box-shadow:0 6px 20px rgba(224,104,60,.38),0 2px 6px rgba(0,0,0,.12);transition:transform .15s,box-shadow .15s}
+.za-launch:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(224,104,60,.45),0 2px 6px rgba(0,0,0,.12)}
+.za-launch:focus-visible{outline:3px solid #1d1d1f;outline-offset:3px}
+.za-av{width:48px;height:48px;border-radius:50%;background:#fff;display:grid;place-items:center;flex:none}
+.za-dot{position:absolute;top:2px;right:6px;width:14px;height:14px;border-radius:50%;background:#e5251b;border:2px solid #fff;display:none}
+.za-launch.unread .za-dot{display:block}
+.za-back{position:fixed;inset:0;z-index:20;background:rgba(20,20,22,.55);display:none;align-items:center;justify-content:center}
+.za-back.open{display:flex}
+.za-box{position:relative;width:80vw;height:80vh;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.35);display:flex;flex-direction:column}
+.za-bar{height:52px;flex:none;display:none;align-items:center;gap:10px;padding:0 10px 0 16px;border-bottom:1px solid var(--line);font-weight:700}
+.za-bar .za-av{width:32px;height:32px;background:var(--or-soft)}
+.za-x{margin-left:auto;width:40px;height:40px;border-radius:10px;font-size:20px;color:#555}.za-x:hover{background:#f2f2f2}.za-x:focus-visible{outline:2px solid var(--or)}
+.za-box iframe{flex:1;width:100%;border:0;background:#fff}
+.hbtn .plus1{position:absolute;top:-14px;right:-10px;color:var(--or);font-weight:800;font-size:16px;pointer-events:none;animation:za-plus 1.4s ease-out forwards}
+@keyframes za-plus{0%{opacity:0;transform:translateY(8px) scale(.8)}20%{opacity:1;transform:translateY(0) scale(1.15)}100%{opacity:0;transform:translateY(-22px) scale(1)}}
+.hbtn .n.bump{animation:za-bump .6s ease-out}
+@keyframes za-bump{0%{transform:scale(1)}40%{transform:scale(1.5)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.hbtn .plus1,.hbtn .n.bump{animation:none}.za-launch{transition:none}}
+@media (max-width:640px){.za-launch{right:16px;bottom:16px;height:56px;padding:0 16px 0 4px;font-size:14px}.za-av{width:46px;height:46px}.za-box{width:92vw;height:92vh;height:92dvh;border-radius:14px}}
 @media (max-width:1100px){.grid{grid-template-columns:repeat(3,1fr)}.hero{grid-template-columns:1fr}.cats{display:none}.two,.pd{grid-template-columns:1fr}.top nav{display:none}.logo{width:auto}}
 @media (max-width:640px){.grid{grid-template-columns:repeat(2,1fr);gap:20px}.head .wrap{flex-wrap:wrap;height:auto;padding:10px 16px}.search{order:5;flex-basis:100%}.hbtn span,.btn-or span{display:none}.slider{height:260px}.slide img{height:200px}.slide h2{font-size:24px}.cartrow{grid-template-columns:60px 1fr;}}
 </style>
@@ -104,7 +122,10 @@ h3.sec{font-size:19px;font-weight:800;margin:56px 0 28px}
 </div></div>
 <main class="wrap" id="app"></main>
 <button class="float cmpf" title="შედარება">⇆</button>
-<button class="float chat" title="ჩატი (demo)">👩‍🦰</button>
+<button class="za-launch" id="zaLaunch" type="button" aria-haspopup="dialog" aria-controls="zaBack"><span class="za-av"><svg width="30" height="30" viewBox="0 0 48 48" fill="none" stroke="#e0683c" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M10 14 38 34M8 22l28 18M14 8l28 20M24 4 4 30M34 6 8 40M42 14 18 44"/></svg></span>ასისტენტი<span class="za-dot" aria-hidden="true"></span></button>
+<div class="za-back" id="zaBack" role="dialog" aria-modal="true" aria-label="ზუმერის ასისტენტი" hidden>
+  <div class="za-box"><div class="za-bar"><span class="za-av"><svg width="20" height="20" viewBox="0 0 48 48" fill="none" stroke="#e0683c" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M10 14 38 34M8 22l28 18M14 8l28 20M24 4 4 30M34 6 8 40M42 14 18 44"/></svg></span>ზუმერის ასისტენტი<button class="za-x" id="zaClose" type="button" aria-label="დახურვა">✕</button></div></div>
+</div>
 <div id="modal"></div>
 <script>
 const $ = s => document.querySelector(s);
@@ -113,6 +134,7 @@ const gel = n => `${Number(n).toFixed(2).replace(/\.00$/, "")} ₾`;
 const store = { get(k){ try { return localStorage.getItem(k); } catch { return null; } }, set(k,v){ try { v==null?localStorage.removeItem(k):localStorage.setItem(k,v); } catch {} } };
 let token = store.get("zm_token");
 let cart = null;
+let zaCartCount = 0;   // items the assistant (iframe) says are in its cart; added to the shop cart badge
 
 async function api(method, path, body) {
   const r = await fetch(path, { method, headers: { ...(body ? { "content-type": "application/json" } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
@@ -153,7 +175,7 @@ async function refreshCart() {
   paintCartCount();
 }
 function paintCartCount() {
-  const n = cart?.totalCount || 0; const b = $("#cartBtn"); b.querySelector(".n")?.remove();
+  const n = (cart?.totalCount || 0) + zaCartCount; const b = $("#cartBtn"); b.querySelector(".n")?.remove();
   if (n) b.insertAdjacentHTML("beforeend", `<span class="n">${n}</span>`);
   $("#profLbl").textContent = token ? "პროფილი" : "შესვლა";
 }
@@ -366,6 +388,7 @@ async function profile() {
 
 function go(h) { location.hash = h; }
 async function route() {
+  if (location.hash === "#assistant" && $("#app").childElementCount) return;   // opening the assistant keeps the current page
   clearInterval(slideTimer); clearTimeout(orderPoll); $("#modal").innerHTML = "";
   const [path, qs] = (location.hash.slice(1) || "/").split("?");
   const params = new URLSearchParams(qs || ""); const seg = path.split("/").filter(Boolean);
@@ -385,6 +408,74 @@ async function route() {
 $("#sf").onsubmit = e => { e.preventDefault(); go(`#/search?q=${encodeURIComponent($("#q").value)}`); };
 addEventListener("hashchange", route);
 refreshCart().then(route);
+
+// ---------- Zoommer assistant modal ----------
+// The iframe is the control plane's own page (/w/assistant) on its own origin: it keeps its token in its own storage.
+// This page only learns a port (or a public URL) and accepts postMessage from exactly that origin.
+const za = { frame: null, origin: null, src: null, lastFocus: null, cfg: null };
+async function zaConfig() {
+  if (za.cfg) return za.cfg;
+  let c = {};
+  try { c = await (await fetch("/shop/assistant-config.json", { cache: "no-store" })).json(); } catch {}
+  const path = c.path || "/w/assistant";
+  let src;
+  let pub = null;
+  try { pub = c.cpPublicUrl ? new URL(c.cpPublicUrl) : null; } catch {}
+  if (location.protocol === "https:" && pub && /^https?:$/.test(pub.protocol)) {
+    if (pub.pathname === "/" || !pub.pathname) pub.pathname = path;
+    src = pub.href;
+  } else src = `${location.protocol}//${location.hostname}:${Number(c.cpPort) || 8880}${path}`;
+  return (za.cfg = { src, origin: new URL(src).origin });
+}
+async function zaOpen() {
+  const back = $("#zaBack");
+  if (back.classList.contains("open")) return;
+  za.lastFocus = document.activeElement;
+  back.hidden = false; back.classList.add("open"); document.body.style.overflow = "hidden"; zaInert(true);
+  $("#zaLaunch").classList.remove("unread");
+  $("#zaClose").focus();
+  za.loading ||= zaConfig().then(({ src, origin }) => {
+    za.src = src; za.origin = origin;
+    const f = document.createElement("iframe");
+    f.src = src; f.title = "ზუმერის ასისტენტი"; f.allow = "microphone; clipboard-write";
+    f.referrerPolicy = "strict-origin-when-cross-origin";
+    $("#zaBack .za-box").append(f); za.frame = f;
+  });
+  await za.loading;
+}
+// While the modal is open the page behind is inert (keyboard focus stays in the dialog).
+const zaInert = on => { for (const el of document.body.children) if (el.id !== "zaBack" && el.tagName !== "SCRIPT") el.inert = on; };
+function zaClose() {
+  const back = $("#zaBack");
+  if (!back.classList.contains("open")) return;
+  back.classList.remove("open"); back.hidden = true; document.body.style.overflow = ""; zaInert(false);
+  if (location.hash === "#assistant") history.replaceState(null, "", location.pathname + location.search + (za.prevHash || "#/"));
+  (za.lastFocus && za.lastFocus.focus ? za.lastFocus : $("#zaLaunch")).focus();
+}
+function zaCartPulse(n) {
+  const before = zaCartCount;
+  zaCartCount = Number.isInteger(n) && n >= 0 && n < 1000 ? n : zaCartCount + 1;
+  paintCartCount();
+  if (zaCartCount <= before) return;
+  const b = $("#cartBtn"); b.querySelector(".n")?.classList.add("bump");
+  b.querySelector(".plus1")?.remove(); b.insertAdjacentHTML("beforeend", `<span class="plus1" aria-hidden="true">+1</span>`);
+  setTimeout(() => b.querySelector(".plus1")?.remove(), 1500);
+}
+addEventListener("message", e => {
+  if (!za.frame || !za.origin || e.origin !== za.origin || e.source !== za.frame.contentWindow) return;
+  const m = e.data;
+  if (!m || typeof m !== "object" || typeof m.zoommerAssistant !== "string") return;
+  if (m.zoommerAssistant === "cart") zaCartPulse(m.count);
+  else if (m.zoommerAssistant === "close") zaClose();
+  else if (m.zoommerAssistant === "unread") $("#zaLaunch").classList.toggle("unread", m.on === true && !$("#zaBack").classList.contains("open"));
+});
+$("#zaLaunch").onclick = zaOpen;
+$("#zaClose").onclick = zaClose;
+$("#zaBack").addEventListener("click", e => { if (e.target === e.currentTarget) zaClose(); });
+addEventListener("keydown", e => { if (e.key === "Escape" && $("#zaBack").classList.contains("open")) zaClose(); });
+const zaWanted = () => location.hash === "#assistant" || new URLSearchParams(location.search).get("assistant") === "1";
+addEventListener("hashchange", e => { if (location.hash === "#assistant") { za.prevHash = new URL(e.oldURL).hash || "#/"; zaOpen(); } });
+if (zaWanted()) zaOpen();
 </script>
 </body>
 </html>

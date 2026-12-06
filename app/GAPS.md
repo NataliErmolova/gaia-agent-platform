@@ -48,6 +48,15 @@ Zoommer-side details, with code pointers, are in `zoommer-mock/GAPS-zoommer.md` 
 
 ## 4. Limits of this build (not standards gaps)
 
+- **Experience build (6 Dec):**
+  - Microphone inside the modal: the call tab is an https voice page framed by http shop / control-plane pages, and
+    browsers allow the microphone only when every ancestor is a secure context. The demo browser needs chrome://flags
+    "Insecure origins treated as secure" for the shop and control-plane origins (or TLS everywhere, as production must).
+  - The `zoommer.ge/ok|x|ret/…` SMS links are display text; in the demo they open the control plane's pages inside the
+    phone window. A real deployment needs a Zoommer short-link domain (or the control plane's own) and a real SMS gateway.
+  - Shop and control plane must be opened on the same hostname (both `100.80.255.1` or both `nairos-devbox`), or the
+    assistant iframe gets partitioned storage and asks for pairing.
+
 - One demo shopper; all platform state is in memory and lost on restart. The audit log is persisted and hash-chained.
 - HTTP on a tailnet address, not HTTPS. Production needs TLS everywhere: the OAuth redirect and the token endpoint require it.
 - The LLM runs through the local `claude` CLI (no API key on the machine). The firewall never depends on its output.
@@ -113,3 +122,6 @@ Zoommer-side details, with code pointers, are in `zoommer-mock/GAPS-zoommer.md` 
   caller-ID check.
 - **No cancel / refund tool for the assistant.** The assistant cannot cancel or refund an order. The only refund path is the
   photo claim, so "refund my sister's order" is refused by construction, and the caller gate makes the refusal visible.
+- **Experience build, still open:** TBC installments run on Flitt's sandbox Demo Bank (`payment_systems=installments`,
+  `payment_method=x`); an approved installment is shown and SMSed but not yet turned into a Zoommer order (needs a
+  settlement path for installment orders). Production uses `payment_method=tbc` (real bank, TBC customers only).

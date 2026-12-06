@@ -9,6 +9,15 @@ const shownHost = host === "0.0.0.0" ? "127.0.0.1" : host;
 
 /** Control plane + assistant (the UCP platform, "C" in app/docs/CONTRACT.md). */
 const cpBase = (process.env.CP_BASE_URL ?? "http://100.80.255.1:8880").replace(/\/$/, "");
+/** Port of the control plane, for the shop's assistant iframe (same hostname as the shop page, this port). */
+function portOf(u: string): number {
+  try {
+    const x = new URL(u);
+    return Number(x.port || (x.protocol === "https:" ? 443 : 80));
+  } catch {
+    return 8880;
+  }
+}
 
 export const config = {
   port,
@@ -26,6 +35,10 @@ export const config = {
   publicBase: (process.env.PUBLIC_UCP_BASE ?? `http://${shownHost}:${port}`).replace(/\/$/, ""),
   /** Control plane origin (platform). */
   cpBase,
+  /** Shop assistant modal: iframe = `${location.protocol}//${location.hostname}:${cpPort}/w/assistant`. */
+  cpPort: portOf(cpBase),
+  /** Full assistant URL used instead when the shop is served over https (e.g. behind a tunnel). Optional. */
+  cpPublicUrl: /^https?:\/\//i.test((process.env.CP_PUBLIC_URL ?? "").trim()) ? (process.env.CP_PUBLIC_URL ?? "").trim() : null,
   /** Platform profile whose keys may sign C → Z calls (X-CP-Signature). Tests point this at a stub. */
   cpProfileUrl: process.env.PLATFORM_PROFILE_OVERRIDE_URL ?? `${cpBase}/.well-known/ucp`,
   /** Origins Z is willing to fetch a platform profile from (SSRF guard for meta["ucp-agent"].profile). */
