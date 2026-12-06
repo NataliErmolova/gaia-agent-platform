@@ -15,33 +15,35 @@ the generated `VALIDATION-*.md` and `SOLANA-PROOF.md`.
 | `scripts/e2e-solana.js` | Devnet rails: escrow hold / capture / refund, x402 handshake, replay and bogus-tx refusal | **13/13** | `data/evidence/e2e-solana.txt`, `SOLANA-PROOF.md` |
 | `scripts/test-rails.js` | The Flitt functions the payment path calls (`src/rails.js`): saved-card hold, capture, refund, release, bad token | **8/8** | `data/evidence/test-rails.txt` |
 | `scripts/test-handlers.js` | `UcpPaymentHandler` interface over the same Flitt client (hosted page, rectoken, decline). `src/handlers.js` is not on the payment path | **11/11** | `data/evidence/test-handlers.txt` |
-| `scripts/test-intent.js` | Intent-check near misses from the second and third reviews (questions, negation, claims, repeated lines, stuffed titles) | **20/20** | `data/evidence/test-intent.txt` |
+| `scripts/test-intent.js` | Intent-check near misses from all review rounds (questions, negation, claims, repeated lines, stuffed titles) | **37/37** | `data/evidence/test-intent.txt` |
 | `scripts/test-ap2.js` | AP2 SDK positive + negative cases (over limit, over budget, wrong item, second use, replay) | **10/10** | `data/evidence/test-ap2.txt` |
-| `scripts/validate-ucp-live.mjs` | `ucp-schema` 2.1.1 over the platform profile and every JSON-RPC exchange of the final runs | **517 pass, 0 fail**, 12 known UCP↔AP2 conflicts, 2 LLM-FIXED. Window: the final e2e-agent + UI runs only, 132 exchanges, each labelled with its real caller | `VALIDATION-UCP-LIVE.md` |
+| `scripts/validate-ucp-live.mjs` | `ucp-schema` 2.1.1 over the platform profile and every JSON-RPC exchange of the final runs | **513 pass, 0 fail**, 12 known UCP↔AP2 conflicts, 2 LLM-FIXED. Window: the final e2e-agent + UI runs only, 132 exchanges, each labelled with its real caller | `VALIDATION-UCP-LIVE.md` |
 | `scripts/validate-ap2.py` | Independent process, official AP2 SDK, public keys only: the real mandates and receipts of the final UI run; spend context rebuilt from the audit event log | **48 pass, 0 fail** | `VALIDATION-AP2.md` |
-| `scripts/reconcile-rails.js` | Every payment of the final UI run vs the rails: Flitt signed Status per order, devnet per transaction (payment, refund, release, x402); mandate spend rebuilt from the rails vs the ledger | **9/9** | `RECONCILE-RAILS.md` |
+| `scripts/reconcile-rails.js` | Every payment of the final UI run vs the rails: Flitt signed Status per order, devnet per transaction (payment, refund, release, x402); escrow state vs chain, escrow balance = held, no unledgered escrow tx; mandate spend rebuilt from the rails vs the ledger | **11/11** | `RECONCILE-RAILS.md` |
 | zoommer-mock `validate-ucp.mjs` | `ucp-schema` over Zoommer's profile, every tool request / response | **152 pass, 0 fail, 1 known** | `zoommer-mock/VALIDATION-UCP.md` |
 | zoommer-mock `validate-swagger.mjs` | Mock vs Zoommer's real Swagger | **0 fail, 3 warn** (extra response fields), coverage stated | `zoommer-mock/VALIDATION-SWAGGER.md` |
 | zoommer-mock `test-oauth.mjs` / `test-ext.mjs` / `e2e.mjs` | OAuth + PKCE + revocation; settlement / refund / x402 extensions; website + back office in a browser incl. Flitt decline | **50/50, 48/48, ALL PASS** | `data/evidence/zoommer-*.txt` |
 
-All app suites ran on the final code (commit after the third review's fixes), 2026-12-06 02:44–03:05 UTC, against one server process started at 02:44. The Zoommer suites ran at 01:49 on zoommer-mock `e298726`, unchanged since.
+All app suites ran on the final code (app `3d1b0f2`, after the fifth review), 2026-12-06 06:30–07:05 UTC, on an isolated stack (control plane :8890, Zoommer :4310, own agent/escrow devnet wallets; DECISIONS #72) so the runs never reset the live demo on :8880. Same code, same Flitt sandbox, same devnet, same tGEL mint. The Zoommer suites (typecheck, validate-ucp 152/0, test-oauth 50/50, test-ext 48/48, validate-swagger 0 fail, browser e2e all pass) re-ran at 06:55–07:10 UTC on zoommer-mock `4f00088`.
 
-### Final UI run (2026-12-06T02:53:13.838Z): payments as the control plane recorded them
+### Final UI run (2026-12-06T06:48:53.489Z, isolated stack, code 3d1b0f2): payments as the control plane recorded them
 
 | payment | items | amount | rail | status | Zoommer order | AP2 mode | Flitt order id / devnet |
 |---|---|---|---|---|---|---|---|
-| pay_64230c90 | USB დამტენი 18W (Quick Charge) | 39 ₾ | flitt | refunded | 50001 | human_not_present | `gaia-cp-pay_64230c90-mxb8ucyn` |
-| pay_0a6e8580 | Google Pixel 10A 5G 8/128GB Obsidian | 1449 ₾ | flitt | paid | 50002 | human_present | `gaia-cp-pay_0a6e8580-mxb8us00` |
-| pay_e9a1faf0 | Apple iPhone 16 / 128GB Ultramarine | 2250 ₾ | flitt | paid | 50003 | human_not_present | `gaia-cp-pay_e9a1faf0-mxb8v6zr` |
-| pay_086034c5 | სილიკონის ქეისი (უნივერსალური), Zoommer Gift Card 50 | 515 ₾ | solana | blocked | — | — | — |
-| pay_408d5e54 | USB დამტენი 18W (Quick Charge) | 39 ₾ | flitt | failed_out_of_stock | — | human_not_present | `gaia-cp-pay_408d5e54-mxb8vxo6` |
-| pay_ca0f92dd | USB-C კაბელი 1მ (60W) | 19 ₾ | solana | refunded | 50005 | human_not_present | [payment](https://explorer.solana.com/tx/5b319SB7UcaFp9a4eAQhcRYwoyQ97k9BjnGEiPejFyidKGgP1e7qmGnzrJ2NbwPqZ63RHfgWJninwnYJ313WA8t4?cluster=devnet) · [refund](https://explorer.solana.com/tx/56TJ9NMa1nSFzHY4Gh1SinS4oavcs8DFKyNSTjukWvV4yPL3MDzWtNAvP6sh7FWMSHt4yx1D9g3q5j6G7ZJezEFt?cluster=devnet) |
+| pay_2ae93016 | Google Pixel 10A 5G 8/128GB Obsidian | 1449 ₾ | flitt | superseded | — | — | — |
+| pay_1c626435 | USB დამტენი 18W (Quick Charge) | 39 ₾ | flitt | refunded | 50001 | human_not_present | `gaia-cp-pay_1c626435-mxbheics` |
+| pay_33c9ee74 | Google Pixel 10A 5G 8/128GB Obsidian | 1449 ₾ | flitt | paid | 50002 | human_present | `gaia-cp-pay_33c9ee74-mxbhexgb` |
+| pay_4d5d787d | Apple iPhone 16 / 128GB Ultramarine | 2250 ₾ | flitt | paid | 50003 | human_not_present | `gaia-cp-pay_4d5d787d-mxbhfbv4` |
+| pay_d9991b38 | სილიკონის ქეისი (უნივერსალური), Zoommer Gift Card 500₾ | 515 ₾ | solana | blocked | — | — | — |
+| pay_871c9619 | USB დამტენი 18W (Quick Charge) | 39 ₾ | flitt | failed_out_of_stock | — | human_not_present | `gaia-cp-pay_871c9619-mxbhg1s2` |
+| pay_ccbd88b8 | USB-C კაბელი 1მ (60W) | 19 ₾ | solana | refunded | 50005 | human_not_present | [payment](https://explorer.solana.com/tx/5HaNKu357tEPStxvTdFWzhvE399CcGqSLrPqVSURT6ogNe7nuLMwz7MheMH2puEAxn5fETSwK9kMznrnrHgGkipT?cluster=devnet) · [refund](https://explorer.solana.com/tx/4esf6NXQwNLyid24E7HgL6at6QpfrAQY3ApVZH4LKsp4RWSKcwuh43oTe8CNf8x7zKCmM7AJZYRQqLf3A5VDyVeo?cluster=devnet) |
 
-- x402 fee paid by the LLM: [5hYudEsRVry2…](https://explorer.solana.com/tx/5hYudEsRVry2ZabfAPby6puwtNFutt3gavL3ts6UELggW4aVWZ3nf4sTEKbjbpAviHyZu3dtP1J1cctSvG5baxKs?cluster=devnet)
-- Session wallet capped to the mandate: [cap](https://explorer.solana.com/tx/4j8856c8iTJV5Xg8KnNmigDfbhzU4bsdb5JR1fu7SscY3S9nSFT6z6Cavw8Rq4wqAogHABAfeKo197YsFuocwKcs?cluster=devnet); emptied on revoke: [sweep](https://explorer.solana.com/tx/3XXVxCNG5mvdQQ8W8ZdX76f1VSWC9cfst5hNxwXpsgrM9ZwuXsLAa3zsZ7au2JgHx58Ksz9CKysanJP99eH7S5E6?cluster=devnet)
-- Refund times (claim → refund verified): 549 ms, 1431 ms
-- Every row above was reconciled against the rails (`RECONCILE-RAILS.md`: Flitt signed Status per order, devnet per transaction, mandate spend rebuilt from the rails = ledger).
-- Audit chain: {"ok": true, "entries": 3790, "head": "7369453bff979a02"}
+- x402 fee: [59JaUmZERn25…](https://explorer.solana.com/tx/59JaUmZERn25J2zLz4yD9ZW9u7LN8ttNNrPgbu7Hi3oi4dqVJg84TLX4SfPNauHkkisqYW1ZXCYPv81PRRSPGSrJ?cluster=devnet) (1 minor tGEL, product 900004)
+- solana.session_wallet_swept: [3i3coNXNvGXh…](https://explorer.solana.com/tx/3i3coNXNvGXhDR9oCDPhooahL5aCpge22g8eSqAYXvFpD8QiMPr3fEDN4wbTfvSACsm9MiRCxsxPSJefqM999EeL?cluster=devnet)
+- Refund times (claim opened → refund verified, including the vision model's verdict): 5255 ms (flitt), 5491 ms (solana)
+- `superseded` = a checkout the assistant replaced before paying (nothing sent to a rail).
+- Every row was reconciled against the rails (`RECONCILE-RAILS.md`, 11/11): Flitt signed Status per order, devnet per transaction, escrow balance = held, no unledgered escrow tx, mandate spend rebuilt from the rails = ledger.
+- Audit chain: {"ok": true, "entries": 1329, "head": "f1f310f2a6b282c0"}
 
 ## 2. Seen working, per use case (final UI run unless marked)
 
