@@ -58,10 +58,11 @@ export function proposeWatch({ product_ids = [], max_price_gel, days = 30, title
   if (!S.identity) return { status: 'identity_required', ...linkCard('watch') };
   const p = Number(max_price_gel), d = Number(days);
   if (!product_ids.length || !(p > 0) || !(d > 0 && d <= 90)) return { status: 'invalid', message: 'need product_ids, max_price_gel > 0, days 1–90' };
+  if (pay === 'installment' && p < 50) return { status: 'invalid', message: 'installments start at 50₾' };
   const m = { id: newMandateId(), kind: 'watch', status: 'PENDING_OTP', created_at: new Date().toISOString(), nonce: rid('n_', 8), cancel_token: rid('', 12),
     policy: { product_ids: product_ids.slice(0, 20), title, max_price_gel: p, condition: `in stock AND price ≤ ${p}₾`, rail: 'flitt', pay: pay === 'installment' ? 'installment' : 'card', expires_at: new Date(Date.now() + d * 864e5).toISOString() }, uses: 0 };
   S.mandates[m.id] = m; markMandateMessage([p]);
-  m.otp_id = sendOtp('mandate', m.id, m.policy.pay === 'installment' ? `Zoommer: კოდი {code} — ${title || 'პროდუქტი'} შემოსვლისთანავე (მაქს. ${p}₾, ${d} დღე) 4 ნაწილად განვადების ბმულს SMS-ით გამოგიგზავნით. თანხა არ იბლოკება.` : `Zoommer: ავტო-ჯავშნის კოდი {code} (${title || 'პროდუქტი'}, მაქს. ${p}₾, 1-ჯერ, ${d} დღე). თანხა ახლა არ იბლოკება.`);
+  m.otp_id = sendOtp('mandate', m.id, m.policy.pay === 'installment' ? `Zoommer: კოდი {code} — ${title || 'პროდუქტი'} შემოსვლისთანავე (მაქს. ${p}₾, ${d} დღე) 4 ნაწილად განვადების ბმულს SMS-ით გამოგიგზავნით. თანხა არ იბლოკება.` : `Zoommer: ავტო-ჯავშნის კოდი {code}: ${title || 'პროდუქტი'} შემოსვლისას შენახული ბარათიდან ჩამოიჭრება მაქს. ${p}₾ (1-ჯერ, ${d} დღე). ახლა თანხა არ იბლოკება.`);
   m.card = chat({ role: 'card', card: 'watch', mandate_id: m.id, state: 'otp', otp_id: m.otp_id, policy: m.policy }).id;
   audit('mandate.proposed', { id: m.id, kind: 'watch (AP2 open mandate)', policy: m.policy });
   return { status: 'awaiting_user_confirmation', mandate_id: m.id };
@@ -114,7 +115,7 @@ export async function confirmMandate(id, code) {
         .catch(e => audit('solana.cap_failed', { error: e.message }, 'warn'));
     }
   } else if (m.policy.pay === 'installment') sms({ text: `Zoommer: ჩართულია — ${m.policy.title || 'პროდუქტი'} შემოსვლისთანავე (მაქს. ${m.policy.max_price_gel}₾, ${m.policy.expires_at.slice(0, 10)}-მდე) განვადების ბმულს SMS-ით გამოგიგზავნით. არაფერი იყიდება და თანხა არ იბლოკება. გაუქმება: ${smsCancel(m)}`, kind: 'mandate' });
-  else sms({ text: `Zoommer: ავტო-ჯავშანი ჩართულია: ${m.policy.title || 'პროდუქტი'}, მაქს. ${m.policy.max_price_gel}₾, 1-ჯერ (${m.policy.expires_at.slice(0, 10)}-მდე). თანხა არ დაგბლოკვიათ. გაუქმება: ${smsCancel(m)}`, kind: 'mandate' });
+  else sms({ text: `Zoommer: ავტო-ჯავშანი ჩართულია: ${m.policy.title || 'პროდუქტი'} — შემოსვლისას ბარათიდან მაქს. ${m.policy.max_price_gel}₾, 1-ჯერ (${m.policy.expires_at.slice(0, 10)}-მდე). თანხა არ დაგბლოკვიათ. გაუქმება: ${smsCancel(m)}`, kind: 'mandate' });
   emit('mandates', {});
   return { ok: true, mandate: view(m) };
 }
@@ -124,7 +125,7 @@ export function revoke(id, by = 'user') {
   for (const m of list) {
     m.status = 'REVOKED'; m.revoked_at = new Date().toISOString();
     audit('mandate.revoked', { id: m.id, by }, 'ok'); updateChat(m.card, { state: 'revoked' });
-    sms({ text: `Zoommer: ${m.kind === 'watch' ? `ავტო-ჯავშანი გაუქმებულია (${m.policy.title || 'პროდუქტი'})` : 'სწრაფი გადახდა გაუქმებულია'}. ასისტენტი ვეღარ გადაიხდის თქვენი სახელით.`, kind: 'mandate' });
+    sms({ text: `Zoommer: ${m.kind === 'watch' ? `${m.policy.pay === 'installment' ? 'განვადების ბმულის გამოგზავნა გაუქმებულია' : 'ავტო-ჯავშანი გაუქმებულია'} (${m.policy.title || 'პროდუქტი'})` : 'სწრაფი გადახდა გაუქმებულია'}. ასისტენტი ვეღარ გადაიხდის თქვენი სახელით.`, kind: 'mandate' });
     if (m.kind === 'spending' && m.session_wallet) sweepSessionWallet(m);
   }
   emit('mandates', {}); return { revoked: list.map(m => m.id) };
@@ -335,6 +336,7 @@ export function approve(payment_id, yes) {
 export async function approveOtp(payment_id, code) {
   const p = S.payments[payment_id]; if (!p || p.status !== 'requires_escalation' || !p.otp_id) return { error: 'not waiting for a code' };
   const err = checkOtp(p.otp_id, code, 'approve', p.id); if (err) return { error: err };
+  if (p.approving) return { error: 'already being approved' }; p.approving = true;   // a resent code entered at the same moment must not run twice
   audit('hitl.approved', { payment_id, via: 'Approve + SMS OTP on trusted surface' }, 'ok');
   p.intent = useIntent(p.items);   // the user's own request for these items is now spent
   // the cart may have changed since: re-read and re-check before signing anything
@@ -342,7 +344,7 @@ export async function approveOtp(payment_id, code) {
   // a human-approved payment made while a spending mandate is active counts against that mandate's cap
   if (mandate && p.mandate_id !== mandate.id) { p.mandate_id = mandate.id; audit('payment.bound_to_mandate', { payment_id: p.id, mandate: mandate.id }); }
   else if (!mandate && p.mandate_id) p.mandate_id = null;   // the mandate it was asked under is gone: plain human-approved purchase
-  const ins = await inspect(p.checkout_id, p.rail, mandate, { self: p.id });
+  const ins = await inspect(p.checkout_id, p.rail, mandate, { self: p.id }).catch(e => { p.approving = false; throw e; });
   if (ins.total !== p.amount) ins.fail.push(`total changed since approval (${gel(p.amount)}₾ → ${gel(ins.total)}₾)`);
   if (p.items_key && itemsKey(ins.chk) !== p.items_key) ins.fail.push('items changed since the approval request (the SMS named different items)');
   ins.fail = ins.fail.filter(f => !f.includes(`payment ${p.id}`));
@@ -520,7 +522,19 @@ export async function watchTick() {
       const hit = (cat?.products || []).flatMap(p => (p.variants || []).map(v => ({ p, v })))
         .find(({ v }) => v.price?.amount <= m.policy.max_price_gel * 100 && v.availability?.available !== false && (v.availability?.available || /in_stock|available/i.test(JSON.stringify(v.availability || ''))));
       if (!hit) continue;
-      if (m.policy.pay === 'installment') { if (installmentHook) { m.status = 'EXECUTED'; await installmentHook(m, hit).catch(e => { m.status = 'ACTIVE'; m.retry_after = Date.now() + 30e3; audit('watcher.installment_error', { mandate: m.id, error: e.message }, 'warn'); }); } continue; }
+      if (m.policy.pay === 'installment') {
+        if (!installmentHook || S.killed || !S.identity) continue;
+        // FIRING while the bank link is created: revoke()/kill() act on FIRING, so "cancel" and "stop everything" still work
+        m.status = 'FIRING'; emit('mandates', {});
+        try { await installmentHook(m, hit, () => m.status === 'FIRING' && !S.killed); if (m.status === 'FIRING') m.status = 'EXECUTED'; m.fail_count = 0; }
+        catch (e) {
+          m.fail_count = (m.fail_count || 0) + 1; audit('watcher.installment_error', { mandate: m.id, attempt: m.fail_count, error: e.message }, 'warn');
+          if (m.status !== 'FIRING') { /* cancelled meanwhile: stays REVOKED */ }
+          else if (m.fail_count >= 5) { m.status = 'FAILED'; updateChat(m.card, { state: 'failed' }); sms({ text: `Zoommer: ${m.policy.title || 'პროდუქტი'} შემოვიდა, მაგრამ განვადების ბმული ვერ შეიქმნა. სცადეთ საიტზე ან დაგვიკავშირდით. თანხა არ ჩამოგეჭრათ.`, kind: 'info' }); }
+          else { m.status = 'ACTIVE'; m.retry_after = Date.now() + Math.min(30e3 * 2 ** (m.fail_count - 1), 10 * 60e3); }
+        }
+        emit('mandates', {}); continue;
+      }
       await fireWatch(m, hit);
     }
   } catch (e) { audit('watcher.error', { error: e.message }, 'warn'); } finally { watching = false; }

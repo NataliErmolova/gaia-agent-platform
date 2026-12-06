@@ -383,7 +383,8 @@ async def t_watch(st, a):
         return need
     ids = a.get("product_ids") or ([a["product_id"]] if a.get("product_id") else [])
     r = await pay("propose_watch_mandate", {"product_ids": [str(x) for x in ids], "max_price_gel": a.get("max_price_gel") or a.get("max_price"),
-                                            "days": int(a.get("days") or 30), "title": re.sub(r"\S*[/:]\S*", "", a.get("title") or "")[:60]})
+                                            "days": int(a.get("days") or 30), "title": re.sub(r"\S*[/:]\S*", "", a.get("title") or "")[:60],
+                                            "pay": "installment" if a.get("pay") == "installment" else "card"})   # the CP requires an explicit choice
     if r.get("mandate_id"):
         st["stage"] = "mandate_pending"
     return r

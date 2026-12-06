@@ -94,7 +94,7 @@ export function updateChat(id, patch) {
 export const LINK_HOST = 'zoommer.ge';
 export function shortLink(kind, ref, extra = {}) {
   const have = Object.entries(S.links).find(([, v]) => v.kind === kind && v.ref === ref); if (have) return `${LINK_HOST}/${kind}/${have[0].split('/')[1]}`;
-  // 6 random chars (36^6 ≈ 2·10⁹): short enough for an SMS, not enumerable like 4 digits (review finding 1)
+  // 6 random chars from 31 (31^6 ≈ 8.9·10⁸): short enough for an SMS, not enumerable like 4 digits (review finding 1)
   const AL = 'abcdefghjkmnpqrstuvwxyz23456789'; let n; do n = Array.from({ length: 6 }, () => AL[crypto.randomInt(AL.length)]).join(''); while (S.links[`${kind}/${n}`]);
   S.links[`${kind}/${n}`] = { kind, ref, created_at: new Date().toISOString(), ...extra }; return `${LINK_HOST}/${kind}/${n}`;
 }
@@ -102,7 +102,8 @@ export function shortLink(kind, ref, extra = {}) {
 const plain = t => String(t)
   .replace(/ ?https:\/\/explorer\.solana\.com\S*/g, '').replace(/ Flitt reverse\./g, '')
   .replace(/, პრეტენზია clm_[0-9a-f]+\)/g, ')').replace(/დავა #(\S+) გაიხსნა/g, 'მოთხოვნა #$1 გადაეცა ოპერატორს')
-  .replace(/თანხა escrow-ში რჩება\./g, 'თანხა დაცულია, სანამ ოპერატორი გადაწყვეტს.').replace(/\s+$/, '');
+  .replace(/თანხა escrow-ში რჩება\./g, 'თანხა დაცულია, სანამ ოპერატორი გადაწყვეტს.')
+  .replace(/(მოთხოვნა|დავა) #clm_[0-9a-f]+/g, '$1').replace(/ ?პასუხს 1 სამუშაო დღეში მიიღებთ\./g, ' ოპერატორი დაგიკავშირდებათ.').replace(/ ?ადამიანი განიხილავს 1 სამუშაო დღეში\./g, '').replace(/\s+$/, '');
 export function sms({ to = S.phone, from = 'Zoommer', text, kind = 'info' }) {
   text = plain(text);
   const m = { id: rid('sms_', 4), at: new Date().toISOString(), to, from, text, kind };

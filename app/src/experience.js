@@ -30,7 +30,7 @@ export async function productCard(id) {
 const desc = t => `Zoommer: ${String(t || '').replace(/\|/g, '·').replace(/\s+/g, ' ')}`.slice(0, 100);
 const KA = { 'wrong code': 'კოდი არასწორია', 'code expired': 'კოდს ვადა გაუვიდა — მოითხოვეთ ახალი', 'too many attempts': 'ძალიან ბევრი მცდელობა — მოითხოვეთ ახალი კოდი', 'code already used': 'კოდი უკვე გამოყენებულია', 'not waiting for a code': 'მოითხოვეთ ახალი კოდი', 'unknown code request': 'მოითხოვეთ ახალი კოდი', 'not waiting for approval': 'გადახდა უკვე აღარ ელოდება დასტურს' };
 const ka = e => KA[e] || e;
-const page = (title, body) => `<!doctype html><html lang=ka><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
+const page = (title, body) => /* served with frame-ancestors 'self' below */ `<!doctype html><html lang=ka><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
 <style>body{font:15px/1.45 'Noto Sans Georgian',system-ui,sans-serif;margin:0;color:#1d1d1f;background:#fff}.demo{background:#1d1d1f;color:#fff;font-size:11px;padding:3px 10px}
 .top{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid #eee}.logo{font-weight:800;color:#e0683c;font-size:18px;letter-spacing:-.5px}
 main{padding:18px 16px}h1{font-size:19px;margin:0 0 12px}.it{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #f0f0f0}
@@ -81,10 +81,18 @@ export function mountExperience(app, { UPLOADS, analyse }) {
   });
   app.get('/api/w/installments', (q, s) => s.json(Object.values(INST)));
   // ---- /ok/:n confirm page (SMS link) ----
+  app.use(['/ok', '/x', '/ret', '/tbc'], (q, s, n) => { s.set('content-security-policy', "frame-ancestors 'self'").set('referrer-policy', 'no-referrer'); n(); });   // only the phone window (same origin) may frame them
   app.get('/ok/:n', (q, s) => {
     const l = link('ok', q.params.n), p = l && S.payments[l.ref];
     if (!p) return s.status(404).type('html').send(page('დადასტურება', '<h1>ბმული არ მოიძებნა</h1>'));
-    const done = p.status === 'paid' ? `<p class=ok>✓ გადახდილია · შეკვეთა #${esc(p.order_id)}</p>` : p.status === 'rejected_by_user' ? '<p class=bad>უარყოფილია. თანხა არ ჩამოგეჭრათ.</p>' : p.status === 'executing' ? '<p class=mut>მუშავდება…</p>' : p.status !== 'requires_escalation' ? `<p class=bad>${p.status === 'blocked' ? 'შეჩერებულია უსაფრთხოების მიზნით.' : 'გადახდა არ შესრულდა.'} თანხა არ ჩამოგეჭრათ.</p>` : '';
+    const NOT_CHARGED = ['blocked', 'failed', 'failed_out_of_stock', 'rejected_by_user', 'superseded', 'expired'];
+    const done = p.status === 'paid' ? `<p class=ok>✓ გადახდილია · შეკვეთა #${esc(p.order_id)}</p>`
+      : p.status === 'rejected_by_user' ? '<p class=bad>უარყოფილია. თანხა არ ჩამოგეჭრათ.</p>'
+      : p.status === 'requires_escalation' ? ''
+      : NOT_CHARGED.includes(p.status) || /^failed/.test(p.status) ? `<p class=bad>${p.status === 'blocked' ? 'შეჩერებულია უსაფრთხოების მიზნით.' : 'გადახდა არ შესრულდა.'} თანხა არ ჩამოგეჭრათ.</p>`
+      : p.status === 'refunded' ? '<p class=ok>თანხა დაგიბრუნდათ.</p>'
+      : ['needs_review', 'settlement_unknown', 'hold_unverified', 'capture_pending'].includes(p.status) ? '<p class=bad>გადამოწმება მიმდინარეობს — თანხა შესაძლოა დროებით დაბლოკილია. ოპერატორი დაგიკავშირდებათ.</p>'
+      : '<p class=mut>მუშავდება…</p>';
     s.type('html').send(page('დაადასტურეთ გადახდა', `<h1>დაადასტურეთ გადახდა</h1>${p.items.map(i => `<div class=it><span>${esc(i.title)}${i.qty > 1 ? ' ×' + i.qty : ''}</span><b>${gel(i.price * (i.qty || 1))}₾</b></div>`).join('')}
 <div class=amt>${gel(p.amount)}₾</div><div class=mut>${p.rail === 'solana' ? 'დაცული გადახდა — მყისიერი დაბრუნებით' : `ბარათი ${esc(S.card?.masked || '')}`}</div>
 <div id=st>${done}</div>${done ? '' : `<div class=code><input id=c inputmode=numeric maxlength=6 autocomplete=one-time-code placeholder="SMS კოდი"></div>
@@ -120,7 +128,7 @@ if(I){document.getElementById('yes').onclick=()=>go(true);document.getElementByI
 
   app.get('/x/:n', (q, s) => {
     const l = link('x', q.params.n), m = l && S.mandates[l.ref]; if (!m) return s.status(404).type('html').send(page('გაუქმება', '<h1>ბმული არ მოიძებნა</h1>'));
-    const what = m.kind === 'spending' ? `სწრაფი გადახდა: აქსესუარები ${m.policy.auto_limit_gel}₾-მდე, ჯამში ${m.policy.cap_gel.toLocaleString('en-US')}₾` : `${m.policy.pay === 'installment' ? 'განვადების ბმული შემოსვლისას' : 'ავტო-ჯავშანი'}: ${m.policy.title || 'პროდუქტი'}, მაქს. ${m.policy.max_price_gel}₾`;
+    const what = m.kind === 'spending' ? `სწრაფი გადახდა: ${(m.policy.categories || []).map(c => ({ phones: 'ტელეფონები', accessories: 'აქსესუარები' }[c] || c)).join(' და ')} ${m.policy.auto_limit_gel}₾-მდე, ჯამში ${m.policy.cap_gel.toLocaleString('en-US')}₾` : `${m.policy.pay === 'installment' ? 'განვადების ბმული შემოსვლისას' : 'ავტო-ჯავშანი (შემოსვლისას ბარათიდან)'}: ${m.policy.title || 'პროდუქტი'}, მაქს. ${m.policy.max_price_gel}₾`;
     const live = ['ACTIVE', 'PENDING_OTP'].includes(m.status);
     s.type('html').send(page('გაუქმება', `<h1>${live ? 'გსურთ გაუქმება?' : m.status === 'REVOKED' ? 'გაუქმებულია ✓' : 'უკვე შესრულდა'}</h1><p>${esc(what)}</p>${live ? `<div id=st></div><button class=go id=c>გაუქმება</button>
 <script>c.onclick=async()=>{c.disabled=true;const r=await fetch(location.pathname,{method:'POST',headers:{'content-type':'application/json'},body:'{}'}).then(r=>r.json()).catch(()=>({error:'შეცდომა'}));if(r.error){st.innerHTML='<p class=bad>'+String(r.error).replace(/[<>&]/g,'')+'</p>';c.disabled=false}else location.reload()}</script>` : ''}`));
@@ -158,16 +166,19 @@ send.onclick=async()=>{send.disabled=true;st.innerHTML='<p class=mut>იგზ�
 }
 // UC3 installment watch fired (watcher, no LLM): live price re-read by the watcher; open the bank's installment checkout
 // and SMS the short link. No money moves and nothing is approved here.
-P.setInstallmentHook(async (m, { p, v }) => {
+P.setInstallmentHook(async (m, { p, v }, stillWanted = () => true) => {
   const amount = v.price.amount, title = v.title || p.title, method = process.env.INSTALLMENT_METHOD || 'x', order_id = `gaia-cp-inst-${Date.now()}`;
   const r = await flitt.checkoutUrl({ order_id, amount, order_desc: desc(title), payment_systems: 'installments', payment_method: method, response_url: `${C_BASE}/card-done` });
   if (r?.response_status !== 'success') throw new Error('Flitt installment checkout not created: ' + JSON.stringify(r).slice(0, 160));
   INST[order_id] = { order_id, product_id: v.id || p.id, title, amount, status: 'created', method, mandate_id: m.id, created_at: new Date().toISOString() };
+  if (!stillWanted()) { INST[order_id].status = 'cancelled'; audit('watcher.installment_cancelled', { mandate: m.id, order_id, reason: 'cancelled or stopped while the bank link was being created' }, 'warn'); return; }
   const link = shortLink('tbc', order_id, { url: r.checkout_url });
   audit('watcher.installment_link_sent', { mandate: m.id, order_id, product: v.id || p.id, live_price: amount, max: m.policy.max_price_gel * 100, flitt: 'checkout/url payment_systems=installments payment_method=' + method, money_moved: false, ai_can_approve: false }, 'ok');
   sms({ text: `Zoommer: ${title.slice(0, 40)} შემოვიდა (${gel(amount)}₾). განვადება (4 ნაწილად 0%-ით ან მეტ ვადაზე): ${link} — ვადას და დადასტურებას ბანკის გვერდზე ირჩევთ.`, kind: 'receipt' });
+  try {
   chat({ role: 'assistant', text: `🔔 ${title} შემოვიდა (${gel(amount)}₾). განვადების ბმული SMS-ით გამოგიგზავნეთ — ბანკის გვერდზე ადასტურებთ, მე სესხს ვერ დავამტკიცებ.` });
   pollInstallment(order_id); emit('mandates', {});
+  } catch (e) { audit('watcher.installment_notify_error', { mandate: m.id, error: e.message }, 'warn'); }   // the SMS is out: never re-arm
 });
 const INST = {}; onEvent(e => { if (e.kind === 'event' && e.type === 'reset') for (const k in INST) delete INST[k]; });
 function pollInstallment(order_id, n = 0) {

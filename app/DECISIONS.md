@@ -402,40 +402,39 @@ before the build; everything else was decided during the build, closest to the b
     - `note_to_machine` counts again in the model's summary.
 ## Customer experience build (branch `experience`, 6 Dec 2026)
 
-85. **Three windows, all served by the control plane, the shop frames only the assistant.** ① `/w/assistant` is shown in
+86. **Three windows, all served by the control plane, the shop frames only the assistant.** ① `/w/assistant` is shown in
     an ~80 % modal on the Zoommer shop (an iframe the shop builds as `<same hostname>:<CP port>/w/assistant`), ② `/w/phone`
     is the customer's phone, ③ `/w/judge` is the judges' window. They keep today's UI token and Origin checks: the token
     lives only in the control-plane origin's `localStorage` (paired once by opening any window with `#k=…`), so the shop
     page never holds it. `/w/assistant` sends `Content-Security-Policy: frame-ancestors 'self' <shop origins>`, the other
     two `frame-ancestors 'self'`. Same hostname for shop and control plane matters: a different site would give the
     iframe partitioned storage (no token). Messages to the shop are only `{zoommerAssistant: cart|close|unread}`.
-86. **Big money is confirmed on the phone, not in the AI's window.** When `request_payment` needs a human (over the
+87. **Big money is confirmed on the phone, not in the AI's window.** When `request_payment` needs a human (over the
     auto-limit, or no quick-pay rule), the control plane at once sends one SMS with a random 6-digit code and a short
     link (`zoommer.ge/ok/<4 digits>` display form) and returns `confirm.link`. The link opens `/ok/<n>` inside the phone
     window; the page needs the 6-digit code (prefilled from the SMS, like a phone's code autofill) for both confirm and
     reject, and calls the existing `approveOtp` / `approve(false)`. The old Approve button path still works (suites).
     Short ids are 4 digits, so the link alone is guessable: it is only a capability together with the code (5 tries).
-87. **A purchase outside the quick-pay rule goes to the phone instead of being blocked.** Seen in the first run: with
+88. **A purchase outside the quick-pay rule goes to the phone instead of being blocked.** Seen in the first run: with
     the checkout-box rule (accessories ≤ 200 ₾), "Pixel 10A იყიდე" was blocked as "category outside mandate". The
     spec says anything bigger is confirmed by SMS. Now, when every firewall failure is a rule-scope one (category or
     rail outside the rule), the checkout is re-inspected without the rule and escalated to the phone; gift cards,
     injection, kill switch, price mismatch and the rest still block. The confirmed purchase is not counted against the
     rule (`outside_rule`).
-88. **Plain Georgian on the phone and in the modal.** SMS texts were rewritten (no მანდატი / AP2 / escrow / Solana /
+89. **Plain Georgian on the phone and in the modal.** SMS texts were rewritten (no მანდატი / AP2 / escrow / Solana /
     Explorer links / rule flags); cancel links are short `zoommer.ge/x/<n>` (→ the existing `/m/:id?t=` page). The
     refund / dispute texts in the claim path are rewritten centrally in `sms()` (`plain()`), so that path's code (the
     firewall session's area) is untouched. All proof stays in window ③.
-89. **The checkout box creates the quick-pay rule with fixed defaults**: accessories, ≤ 200 ₾ each, 3,000 ₾ total,
+90. **The checkout box creates the quick-pay rule with fixed defaults**: accessories, ≤ 200 ₾ each, 3,000 ₾ total,
     30 days, card or protected pay; the customer confirms it with the SMS code. Saying rules in chat still works.
-90. **Product cards come from Zoommer, not the LLM.** The assistant writes `[[p:<id>]]`; the window fetches
+91. **Product cards come from Zoommer, not the LLM.** The assistant writes `[[p:<id>]]`; the window fetches
     `/api/w/product/:id` (UCP `get_product` → title, price, image, stock, specs parsed from the product's own text).
     Card buttons only send chat messages ("კალათაში დაამატე: …", "იყიდე … ბარათით"), so the intent check and the
     firewall see the same path as typing.
-91. **"დაცული გადახდა — მყისიერი დაბრუნებით" is the proven tGEL rail** (TRACKER open decision): the customer sees GEL and
+92. **"დაცული გადახდა — მყისიერი დაბრუნებით" is the proven tGEL rail** (TRACKER open decision): the customer sees GEL and
     "1₾ = 1 სატესტო ლარი (ფიქსირებული კურსი)"; window ③ shows the devnet transactions.
-92. **📦 ჩემი → ყველაფრის შეჩერება** is the kill switch plus one SMS "ყველაფერი შეჩერებულია".
-81. **📦 ჩემი → ყველაფრის შეჩერება** is the kill switch plus one SMS "ყველაფერი შეჩერებულია".
-93. **Independent review of the experience build (before freeze).** No path found for the shop or the LLM to approve
+93. **📦 ჩემი → ყველაფრის შეჩერება** is the kill switch plus one SMS "ყველაფერი შეჩერებულია".
+94. **Independent review of the experience build (before freeze).** No path found for the shop or the LLM to approve
     money. Fixed: short-link ids are 6 random characters (not 4 digits) so `/x`, `/ret`, `/tbc` cannot be enumerated;
     `/x` is its own plain-Georgian cancel page (the old `/m` page said "მანდატი"); `/ok` can resend a code (≤ 3) and shows
     Georgian errors and real end states; the rule's own cumulative cap no longer blocks a purchase outside the rule;
@@ -446,7 +445,29 @@ before the build; everything else was decided during the build, closest to the b
     the jargon check also reads the in-phone pages. Left as known: the shop's cart badge counts assistant clicks, not
     UCP cart lines; no rate limit on confirmation SMS per checkout burst; the call tab needs the insecure-origin flag
     and a once-accepted voice certificate (GAPS §4).
-94. **Flitt signature and '|' in titles.** Flitt signs `secret|v1|v2…`, so a '|' inside `order_desc` gives
+95. **Flitt signature and '|' in titles.** Flitt signs `secret|v1|v2…`, so a '|' inside `order_desc` gives
     `1014 Invalid signature` (observed on "Apple iPhone 16 | 128GB Ultramarine"; the same request with '·' succeeds).
     Installment requests replace '|' with '·', as the card rail already did (`rails.js`). The watcher failed closed
     (no link, retry every 30 s, `watcher.installment_error` in the audit).
+96. **Second independent review (post-review commits).** Again no way for the shop, a stranger or the LLM to move money
+    or approve credit. Fixed:
+    - `/ok` showed "not charged" for in-flight and review states. It now lists them: in flight → "მუშავდება…"; needs
+      review / capture pending → "გადამოწმება მიმდინარეობს — თანხა შესაძლოა დროებით დაბლოკილია".
+    - Installment watch:
+      - It is FIRING while the bank link is created, so cancel and "stop everything" still work during that window.
+      - If it was cancelled meanwhile, no SMS goes out.
+      - Failures back off exponentially. After 5 failures the watch ends as FAILED and the customer gets a plain SMS.
+      - An error after the SMS never re-arms it. The minimum is 50₾.
+    - Card watches: the code SMS and the activation SMS now say the saved card is charged up to N₾ when the product
+      comes back. That is the human-not-present open mandate the customer confirms with the code. The false prompt line
+      "big items still need phone confirmation" is gone. `pay` is a required tool argument (voice passes it).
+    - 📦 tab: "შემოსვლისას" with per-type wording. `/x` and 📦 show the rule's real categories.
+    - Revoke SMS per type. Dispute SMS: no claim id and no promised deadline, rewritten at the SMS boundary.
+    - `approveOtp` cannot run twice at once.
+    - `/ok`, `/x`, `/ret` and `/tbc` are sent with `frame-ancestors 'self'`.
+    - e2e asserts the Flitt URL, that no payment was made, exactly one link SMS and the EXECUTED state. The jargon check
+      reads the 📦 tab.
+    Left as is, by decision: a purchase that only exceeds the rule's own cumulative cap is still blocked (the cap is the
+    customer's own limit; the block SMS wording belongs to the firewall area). An approved installment is not yet a
+    Zoommer order (GAPS). No per-IP rate limit on short links (6 characters from a 31-character alphabet, a 5-try code
+    on `/ok`).

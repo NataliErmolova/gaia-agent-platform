@@ -121,7 +121,7 @@ ok(p.status === 'failed_out_of_stock' && p.reversal?.ok && !p.order_paid, 'UC3c 
 await api('/demo/restock', { productId: sc.charger.id, quantity: 50 });
 
 // --- UC2c watch
-r = await pay('propose_watch_mandate', { product_ids: sc.iphone16AllColours.map(x => String(x.id)), max_price_gel: 2300, days: 30, title: 'iPhone 16 128GB' });
+r = await pay('propose_watch_mandate', { product_ids: sc.iphone16AllColours.map(x => String(x.id)), max_price_gel: 2300, days: 30, title: 'iPhone 16 128GB', pay: 'card' });
 const wid = r.mandate_id || (await st()).mandates.at(-1).id;
 { const n = (await st()).sms.length - 1; await api('/otp', { kind: 'mandate', id: wid, code: await otpAfter(Math.max(0, n)) }); }
 ok(await wait(async () => (await st()).mandates.find(x => x.id === wid && x.status === 'ACTIVE'), 20000), 'UC2c open (watch) mandate active, no money held');

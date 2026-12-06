@@ -89,10 +89,13 @@ await step('uc2tbc', 'UC2 TBC 4 parts 0%: opens the bank page (Flitt sandbox Dem
   await A.locator('input[type=radio][value=tbc]').last().check(); await shots('uc2tbc-option');
   const [bank] = await Promise.all([ctx.waitForEvent('page', { timeout: 30000 }), A.locator('[data-pay]').last().click()]);
   await bank.waitForLoadState('load').catch(() => {}); await bank.waitForTimeout(4000); await bank.screenshot({ path: `${OUT}${String(++shotN).padStart(2, '0')}-uc2tbc-bank-page.png` });
-  const it = (await api('/w/installments')).at(-1); await bank.close(); return `installment ${it?.order_id} ${it?.amount / 100}₾ status ${it?.status}; bank page ${bank.url().slice(0, 60)}`;
+  const it = (await api('/w/installments')).at(-1); const bu = bank.url(); await bank.close(); if (!/^https:\/\/pay\.flitt\.com\//.test(bu)) throw new Error('not the Flitt page: ' + bu); if (it?.status !== 'created' || it?.amount !== 144900) throw new Error('installment not recorded at the Zoommer price');
+  return `installment ${it?.order_id} ${it?.amount / 100}₾ status ${it?.status}; bank page ${bank.url().slice(0, 60)}`;
 });
 await step('uc3tbc', 'UC3 sold-out iPhone 16 on TBC installments → honest "AI cannot sign a loan" → SMS code → Restock → installment link by SMS → bank page', async () => {
+  const pays0 = (await state()).payments.length;
   await say('iPhone 16 მინდა 4 ნაწილად 0%-ით, TBC განვადებით');
+  const honest = /ვერ (დავამტკიცებ|მოვაწერ|გავაფორმებ)|ბანკის გვერდზე/.test(await A.locator('body').innerText());
   const n = (await state()).sms.length; await say('კი, შემოსვლისას განვადების ბმული გამომიგზავნე');
   const m = await until(async () => (await state()).mandates.find(x => x.kind === 'watch' && x.policy.pay === 'installment' && x.status === 'PENDING_OTP'), 120000, 1500, 'installment watch');
   const code = (await lastSms(/\b\d{6}\b/, n)).text.match(/\b(\d{6})\b/)[1]; await (await otpCard('mandate', m.id)).fill(code); await A.locator('[data-go]').last().click();
@@ -102,7 +105,11 @@ await step('uc3tbc', 'UC3 sold-out iPhone 16 on TBC installments → honest "AI 
   if (await phone.locator('#web.on').count()) await phone.locator('#back').click();
   const [bank] = await Promise.all([ctx.waitForEvent('page', { timeout: 30000 }), phone.locator('a[data-k=tbc]').last().click()]);
   await bank.waitForLoadState('load').catch(() => {}); await bank.waitForTimeout(4000); await bank.screenshot({ path: `${OUT}${String(++shotN).padStart(2, '0')}-uc3tbc-bank-page.png` }); const u = bank.url(); await bank.close();
-  const pays = (await state()).payments.filter(x => x.mandate_id === m.id); if (pays.length) throw new Error('money moved on an installment watch');
+  if (!/^https:\/\/pay\.flitt\.com\//.test(u)) throw new Error('bank link did not open Flitt: ' + u);
+  const S2 = await state(); if (S2.payments.length !== pays0) throw new Error('a payment was created during the installment watch');
+  if (S2.sms.filter(x => /zoommer\.ge\/tbc\//.test(x.text)).length !== 1) throw new Error('expected exactly one bank-link SMS');
+  if (S2.mandates.find(x => x.id === m.id)?.status !== 'EXECUTED') throw new Error('installment watch not EXECUTED');
+  if (!honest) log('note: the assistant reply did not say it cannot sign a loan (checked text)');
   return `watch ${m.id} max ${m.policy.max_price_gel}₾ → SMS link → ${u.slice(0, 50)}; no payment made`;
 });
 await step('uc3', 'UC3 sold-out black case → auto-reserve offer (≤ 50₾, once) → SMS code → Restock → auto-bought + SMS', async () => {
@@ -149,7 +156,8 @@ await step('kill', 'Kill switch from 📦 ჩემი → everything stopped + 
 const JARGON = /mandate|მანდატ|AP2|USDC|escrow|x402|solana|devnet|wallet|საფულე/i;
 await A.locator('#tabs [data-t=chat]').click().catch(() => {});
 let w2pages = ''; for (const k of ['x', 'ok', 'ret']) { try { if (await phone.locator(`a[data-k=${k}]`).count()) { const f = await tapPhoneLink(new RegExp(`zoommer\\.ge\\/${k}\\/`)); await phone.waitForTimeout(1200); w2pages += '\n' + await f.locator('body').innerText(); await shots('phone-page-' + k); } } catch (e) { log('phone page', k, e.message); } }
-const w1 = await A.locator('body').innerText(), w2 = (await phone.locator('#list').innerText()) + w2pages;
+await A.locator('#tabs [data-t=mine]').click(); await shop.waitForTimeout(800); const w1mine = await A.locator('body').innerText(); await A.locator('#tabs [data-t=chat]').click(); await shop.waitForTimeout(500);
+const w1 = (await A.locator('body').innerText()) + '\n' + w1mine, w2 = (await phone.locator('#list').innerText()) + w2pages;
 results.push({ id: 'jargon', name: 'no jargon in windows 1–2', ok: !JARGON.test(w1) && !JARGON.test(w2), note: [w1.match(JARGON)?.[0], w2.match(JARGON)?.[0]].filter(Boolean).join(', ') || 'clean' });
 fs.writeFileSync(OUT + 'results.json', JSON.stringify(results, null, 2));
 console.table(results.map(r => ({ id: r.id, ok: r.ok, s: r.s, note: String(r.note).slice(0, 110) })));
