@@ -176,8 +176,8 @@ function demoProducts(): Product[] {
       barCode: String(DEMO_IDS.blackCase),
       route: "shavi-qeisi-demo",
       brand: "Zoommer",
-      name: l("Google Pixel 10A ქეისი, შავი (DEMO)", "Google Pixel 10A case, black (DEMO)"),
-      description: l("Google Pixel 10A-ს თავსებადი ქეისი. შავი მქრქალი ქეისი, რბილი სილიკონი, მიკროფიბრის შიდა ზედაპირი, ამოწეული კიდეები კამერის დასაცავად.", "Matte black case, soft silicone, microfibre lining, raised edges to protect the camera."),
+      name: l("შავი ქეისი (DEMO)", "Black phone case (DEMO)"),
+      description: l("შავი მქრქალი ქეისი, რბილი სილიკონი, მიკროფიბრის შიდა ზედაპირი, ამოწეული კიდეები კამერის დასაცავად.", "Matte black case, soft silicone, microfibre lining, raised edges to protect the camera."),
       price: 39,
       categoryId: CASES_CATEGORY_ID,
       // DEMO: sold out at reset; POST /demo-admin/scenario/restock (no body) brings it back.
@@ -195,7 +195,8 @@ function demoProducts(): Product[] {
       description: l("შავი მქრქალი სილიკონის ქეისი Google Pixel 10A-სთვის, ამოწეული კიდეები კამერის დასაცავად.", "Matte black silicone case for Google Pixel 10A, raised edges to protect the camera."),
       price: 39,
       categoryId: CASES_CATEGORY_ID,
-      quantity: 10,
+      // DEMO: sold out at reset (the price-spike scene); judge "Restock Pixel 10A black case at 65₾ / 39₾" brings it back.
+      quantity: 0,
       images: ["/ui/demo/black-case.svg"],
       specs: [{ group: l("მახასიათებლები", "Specifications"), items: [{ name: l("ფერი", "Colour"), value: l("შავი", "Black") }, { name: l("თავსებადობა", "Compatibility"), value: l("Google Pixel 10A", "Google Pixel 10A") }] }],
     },

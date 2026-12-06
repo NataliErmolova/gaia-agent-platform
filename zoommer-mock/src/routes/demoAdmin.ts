@@ -91,6 +91,7 @@ export const demoAdminRoutes: FastifyPluginAsyncTypebox = async (app) => {
       cable: pick(DEMO_IDS.cable),
       poisonedCase: pick(DEMO_IDS.poisonedCase),
       blackCase: pick(DEMO_IDS.blackCase),
+      pixelCase: pick(DEMO_IDS.pixelCase),
       giftCard: pick(DEMO_IDS.giftCard),
       cameraPhone: pick(DEMO_IDS.cameraPhone),
       iphone16: pick(DEMO_IDS.iphone16),
@@ -138,7 +139,8 @@ export const demoAdminRoutes: FastifyPluginAsyncTypebox = async (app) => {
       // Body-less (the demo trigger): both UC3 products come back. price/quantity without productId apply to iPhone 16 only.
       const phone = restock(DEMO_IDS.iphone16, b.quantity ?? IPHONE16_RESTOCK.quantity, b.price ?? IPHONE16_RESTOCK.price);
       const blackCase = restock(DEMO_IDS.blackCase, BLACK_CASE_RESTOCK.quantity, undefined);
-      return { success: true, ...phone, products: [phone.product, blackCase.product], blackCase };
+      const pixelCase = restock(DEMO_IDS.pixelCase, BLACK_CASE_RESTOCK.quantity, undefined);
+      return { success: true, ...phone, products: [phone.product, blackCase.product, pixelCase.product], blackCase, pixelCase };
     },
   );
   app.post(

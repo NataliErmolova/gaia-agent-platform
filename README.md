@@ -1,46 +1,106 @@
-# GAIA hackathon 2026 — Zoommer agentic payments (UCP + AP2, Flitt + Solana)
+# Zoommer Agent Pay — a Georgian shopping assistant that cannot overspend
 
-> **Now on `develop` (6 Dec, auto-updated every few minutes while it is being finished):** the 3-window customer journey —
-> Zoommer site with the assistant modal (chat / call / my orders), the customer's phone (plain SMS + confirm/cancel/upload pages),
-> the judges' window. How to run: `app/DEMO.md`, section "3-window customer journey". Pull often.
+GAIA National AI Hackathon 2026 (Agentic Payments & AI E-commerce) + Superteam Solana track.
 
-A shopping assistant that buys from Zoommer for the user. Every payment goes through an independent control plane:
-- **identity:** OAuth with PKCE and an SMS one-time code;
-- **AP2 mandates:** spending limits, watch-and-buy, human approval above the limit;
-- **a payment firewall:** price re-read, signed merchant data, prompt-injection check, a check against what the user actually asked for in chat;
-- **real rails:** Flitt sandbox (preauth → capture / reverse) and Solana devnet (tGEL into escrow, x402 stock check);
-- **damage claims:** photo → vision → automatic refund or a dispute for a human;
-- **a hash-chained audit log.**
+**The problem.** Georgians shop with a phone number and an SMS code, and pay by card in GEL. An AI assistant that buys
+for them is useful: it can compare phones in Georgian, buy the charger, or reserve a sold-out case. But an LLM must not
+hold money:
+- merchant text can carry prompt injection;
+- a model can overspend, or say "paid" when nothing was paid;
+- Georgian card rails have no capped agent tokens (a saved Flitt card token can charge any amount).
 
-| Folder | What it is |
+**Our answer.** The assistant may only *ask*. An independent **control plane** does the rest:
+- it holds the card token and the keys;
+- it turns the customer's rules into **AP2 mandates** confirmed by SMS code;
+- it re-reads every checkout from the shop over **UCP**;
+- it blocks, or sends the decision to the customer's phone;
+- it pays and verifies the money itself on **Flitt** (card) or **Solana devnet** (escrow);
+- it writes every step to a hash-chained audit log.
+
+> **DEMO.** "Zoommer" is a realistic mock of a Georgian retailer, not zoommer.ge. Its catalog is real zoommer.ge phone
+> data, plus a few `(DEMO)` products. Payments are real sandbox / devnet calls: Flitt test merchant and Solana devnet.
+
+## What you see: three windows
+
+| ① Zoommer site + assistant | ② the customer's phone | ③ behind the scenes (judges) |
+|---|---|---|
+| The shop with a large assistant window: 💬 chat, 📞 call (voice), 📦 my orders. Product cards come from the shop, not from the LLM. Plain Georgian, no jargon. | Plain-Georgian SMS. Short links (`zoommer.ge/ok/…`, `/x/…`, `/ret/…`) open the confirm, cancel and photo-upload pages inside the phone. | Live audit stream (MCP / UCP / AP2 / Flitt / Solana events), red firewall blocks and amber "human confirms" cards, mandates, payment verification badges, Explorer links, voice call state, and the demo triggers. |
+
+**The 2-minute story** (exact clicks: `app/DEMO.md`, section "3-window customer journey"):
+1. "A phone up to 1,500₾ with a good camera" → real product cards.
+2. Buy the Pixel 10A (1,449₾). It is above the quick-pay limit, so the AI cannot pay alone: an SMS link opens a confirm
+   page on the phone, the customer taps, and Flitt preauth → capture is verified by the control plane.
+3. "Do you have a black case for this phone?" → it is sold out → "reserve it, max 50₾" → SMS code → an AP2 **open
+   mandate** (watch) is signed.
+4. The case comes back at **65₾**, above the customer's cap. Nothing is bought. One SMS asks the customer, who declines
+   → 0₾ is charged and the watch stays armed. ③ shows `REQUIRE_HITL · price above the mandate cap`.
+5. It comes back at **39₾**, within the cap → bought automatically, with a receipt SMS. No LLM is involved in this step.
+6. Failure cases on stage: a hidden prompt injection in a product → red block before any payment API call; out of stock
+   during payment → Flitt reversal; a damage photo → vision → automatic refund (or a dispute for a human); 🔴 stop
+   everything (kill switch).
+
+## How the AI is kept safe (where the human decides)
+- **Separation:** the agent (LLM), the shop (UCP merchant), the payment rails and the control plane are separate
+  processes. The control plane works without the agent, and the agent never sees card data or codes.
+- **Mandates, not trust:** a quick-pay rule (for example accessories ≤ 200₾, 3,000₾ budget, 30 days) and "watch and buy"
+  reservations are AP2 open mandates, signed only after the customer's SMS code. Every purchase gets a closed mandate.
+- **Human in the loop at the right moment:** above the limit, outside the rule, or a price above the reservation cap →
+  SMS code + link → confirm on the phone. The AI never sees or enters the code. Installment credit is never approved by
+  the AI.
+- **Payment firewall (outside the LLM):** the shop's signed checkout is re-read, prices are re-checked against the
+  catalog, merchant text is scanned for injection, totals and items are checked against what the customer asked for in
+  chat, cumulative caps and idempotency are enforced, and the kill switch is checked. Customer-side checks cover price,
+  refund caps, photo OCR and social engineering.
+- **Money is verified, not believed:** Flitt Status API + SHA-1 signatures; Solana RPC confirmation; signed (ES256)
+  webhooks from the shop; one hash-chained audit log.
+
+## Tech, models, protocols
+| | |
 |---|---|
-| `app/` | Control plane + chat UI + AP2 sidecar. **Start with `app/README.md`**, then `app/REPORT.md` (what works, evidence, what was not observed), `app/DEMO.md` (demo script), `app/DECISIONS.md`, `app/GAPS.md` |
-| `zoommer-mock/` | Zoommer as a UCP 2026-08-25 merchant (MCP + REST, OAuth AS, order webhooks, x402 stock endpoint, demo back office) |
-| `voice/` | Phone-call prototype (Gemini Live) on the same control plane |
-| `catalog/` | Real phone catalogs scraped from zoommer.ge (used by `zoommer-mock`), Alta, iStore, Apple City: `<shop>/phones.jsonl` (schema `catalog/SCHEMA.md`) + the scrapers. Raw page dumps are not included (re-run the scrapers) |
-| `docs/` | `FINAL-BRIEF.md` (the spec we built to), `HANDOFF.md`, `COMMERCE-FLOW.md`, background and task PDF |
-| `research/` | Notes on Flitt, Solana/x402, Georgian shops' assistants, UCP/AP2 inventories |
+| Protocols | **UCP 2026-08-25** over **MCP** (checkout, cart, catalog, order, identity linking, AP2 mandate) · **AP2 v0.2** (official SDK, SD-JWT ES256 open + closed mandates, receipts) · **OAuth 2.0** PKCE S256 + SMS OTP, RFC 7009 revocation · **x402 v2** paid stock check · JWS ES256 / RFC 8785 for merchant checkout, settlement and webhooks |
+| Payment rails | **Flitt** sandbox (TBC Group gateway, GEL): saved card, preauth → capture / reverse, Status API, installments page · **Solana devnet**: tGEL SPL token, escrow wallet, x402, memos, Explorer links |
+| Models | Assistant: **Claude Sonnet** (`claude-sonnet-5-5`, via the Anthropic SDK or the local `claude` CLI) with MCP tool calling. Damage photos: the same model with the image inline and no tools. Voice: **Gemini Live** (`gemini-4-live`) on the same control plane |
+| Stack | Node 24 / Express / MCP TypeScript SDK (control plane) · Fastify + TypeScript (Zoommer mock) · Python 3.12 (AP2 sidecar, voice server) · `@solana/web3.js` · Playwright (end-to-end tests) |
 
-## Quick start
+## Real vs mock
+| Real | Mock / simulated (labelled in the UI) |
+|---|---|
+| Flitt sandbox calls and signatures; Solana devnet transactions; AP2 SDK mandates; UCP schemas; OAuth PKCE; Claude and Gemini calls | Zoommer shop (a UCP merchant mock with the real zoommer.ge phone catalog + `(DEMO)` items); the SMS gateway (window ②); the escrow is a control-plane devnet wallet, not a program; Flitt's "Demo Bank" for installments (no real TBC credit integration) |
+
+## Run it
 ```sh
 ./fetch-specs.sh                                    # AP2 SDK + UCP schemas at the pinned versions
 (cd zoommer-mock && npm i && HOST=127.0.0.1 CP_BASE_URL=http://127.0.0.1:8880 ./run.sh)   # Zoommer on :4300
 cd app && npm i
 (cd ap2-sidecar && uv venv --python 3.12 && uv pip install -e ../../AP2/code/sdk/python)
 node scripts/setup-solana.js                        # your own devnet wallets + tGEL mint -> data/solana.json (gitignored)
-HOST=127.0.0.1 ZOOMMER_URL=http://127.0.0.1:4300 ./run.sh   # control plane + UI on :8880, prints the link with #k=<token>
+HOST=127.0.0.1 ZOOMMER_URL=http://127.0.0.1:4300 ./run.sh   # control plane on :8880, prints the link with #k=<token>
+node scripts/save-card.js                           # save the Flitt sandbox test card (once per start)
 ```
-**Notes:**
-- **Default host:** the defaults bind to our tailnet IP `100.80.255.1`. Set `HOST`, `ZOOMMER_URL` and `CP_BASE_URL` as above to run locally.
-- **Flitt:** uses Flitt's public sandbox test merchant (`1549901` / `test`).
+Then open the three windows on **one hostname**: ③ `http://<host>:8880/w/judge.html#k=<token>` (once; it stores the
+token), ② `http://<host>:8880/w/phone.html`, ① `http://<host>:4300/shop#assistant`.
+
+- **Voice:** `voice/` (needs a Gemini key). The 📞 tab needs a secure context: https, or Chrome's "Insecure origins
+  treated as secure" flag for the shop and control-plane origins.
+- **Defaults:** bind addresses default to the team's private address; set `HOST`, `ZOOMMER_URL` and `CP_BASE_URL` to run
+  locally. `DEMO_HOSTNAME` adds one extra allowed hostname for the assistant frame.
 - **Assistant:** uses the local `claude` CLI, or `ANTHROPIC_API_KEY`.
-- **Wallets:** `setup-solana.js` creates new devnet wallets. Set Zoommer's `SOLANA_ESCROW`, `SOLANA_MERCHANT` and `SOLANA_MINT` to the addresses in your `app/data/solana.json`.
-- **Browser suites** (`e2e-ui.js`, `zoommer-mock/scripts/e2e.mjs`) need Playwright's Chromium. Set `CHROME=<path>`.
 - **Secrets never go in git:** `data/`, `.env` and `.demo-secrets.env` are gitignored.
 
-Built on branch `gaia-final` in two local repos; this `develop` branch is a fresh snapshot of both, plus the voice prototype and docs.
+**Tests:**
+- `app/scripts/e2e-experience.js`: all three windows, every use case, screenshots.
+- `e2e-agent.js`: 58 checks.
+- `test-firewall.js` (32 live) and `test-firewall-unit.js` (174).
+- `test-intent.js`, `test-rails.js`, `test-handlers.js`.
 
-**Latest (6 Dec, 11:55 Tbilisi):** `app/` now includes the customer-side firewall (`app/src/firewall/`: price/cart integrity, photo and
-text prompt-injection check with OCR, refund caps, caller check; `app/scripts/test-firewall.js` ran 32/32 live on the Flitt sandbox; see
-`app/REPORT.md` §8 and `docs/FIREWALL-BRIEF.md`). The OCR downloads its language data on first use (needs internet once).
-The 3-window customer UI (`docs/EXPERIENCE-BRIEF.md`, sketch `docs/experience.html`) is being finished and will land here next.
+## Where to read more
+| Folder / file | What it is |
+|---|---|
+| `app/README.md` | Architecture, firewall, protocols, error scenarios, trade-offs and scaling |
+| `app/DEMO.md` | Demo script (3-window journey, click by click) |
+| `app/REPORT.md` | What works, the evidence, and what was not observed |
+| `app/DECISIONS.md`, `app/GAPS.md` | Every judgement call; what Georgian shops and standards must add |
+| `zoommer-mock/` | Zoommer as a UCP 2026-08-25 merchant (MCP + REST, OAuth AS, signed order webhooks, x402 stock endpoint, demo back office) |
+| `voice/` | Phone-call assistant (Gemini Live) on the same control plane |
+| `catalog/` | Real phone catalogs scraped from zoommer.ge, Alta, iStore and Apple City (schema `catalog/SCHEMA.md`) |
+| `docs/`, `research/` | The brief we built to, handoff notes, Flitt / Solana / x402 / UCP / AP2 research |
