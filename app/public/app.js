@@ -17,7 +17,7 @@ function renderEntry(e) {
   else { el.className = 'm ' + e.role; el.innerHTML = (e.text ? linkify(e.text) : '') + (e.image ? `<img src="${esc(e.image)}?k=${K}" alt="photo">` : ''); }
   if (fresh) $('#msgs').scrollTop = 1e9;
 }
-const cardClass = e => ({ login: 'trust', mandate: 'trust', watch: 'trust', approve: 'trust', save_card: 'trust', blocked: 'badc', failed: 'warnc', receipt: 'okc', upload: 'trust' }[e.card] || '') + (e.state === 'paid' || e.state === 'active' || e.state === 'refunded' ? ' okc' : '');
+const cardClass = e => ({ login: 'trust', mandate: 'trust', watch: 'trust', approve: 'trust', save_card: 'trust', blocked: 'badc', review: 'calmc', failed: 'warnc', receipt: 'okc', upload: 'trust' }[e.card] || '') + (e.state === 'paid' || e.state === 'active' || e.state === 'refunded' ? ' okc' : '');
 const TRUST = '<div class="trustline">🔒 სანდო ზედაპირი — კონტროლის სისტემა (არა LLM)</div>';
 const otpBox = (kind, id) => `<div class="otp"><input inputmode="numeric" maxlength="6" placeholder="SMS კოდი" data-otp="${kind}" data-id="${id}"><button data-otp-go>დადასტურება</button></div><div class="err" data-err></div>`;
 const items = it => (it || []).map(i => `${esc(i.title)}${i.qty > 1 ? ' ×' + i.qty : ''} — ${gel(i.price)}`).join('<br>');
@@ -39,13 +39,14 @@ function card(e) {
         + (e.rail === 'flitt' ? `<span class="b ${v.sha1_signature ? 'ok' : 'bad'}">Flitt SHA-1 ${v.sha1_signature ? '✓' : '✗'}</span><span class="b ok">Status API: ${esc(v.status_api)}</span><span class="b ok">capture: ${esc(v.capture_status)}</span>` : `<span class="b ok">Solana RPC: ${esc(v.rpc)}${v.confirm_ms ? ' · ' + v.confirm_ms + 'ms' : ''}</span><span class="b blue">escrow</span>`)
         + `<span class="b ok">AP2 mandates ✓</span><span class="b ok">Zoommer settlement ✓</span></div>${e.explorer ? `<div><a href="${esc(e.explorer)}" target="_blank">Solana Explorer ↗</a></div>` : ''}`; }
     case 'blocked': return `<h4>🛑 დაიბლოკა — გადახდის API არ გამოძახებულა</h4><div class="small">${gel(e.amount)}</div><ul class="r">${(e.reasons || []).map(r => `<li>${esc(r)}</li>`).join('')}</ul>`;
+    case 'review': return `<h4>🛡️ ${esc(e.message)}</h4><div class="small mut">თანხა არ ჩამოგეჭრათ. პასუხს მიიღებთ SMS-ით.</div>`;
     case 'failed': return `<h4>⚠️ გადახდა არ შესრულდა</h4><div>${esc(e.reason)}</div>${e.reversal ? `<div class="badges"><span class="b ${e.reversal.ok ? 'ok' : 'bad'}">თანხა ${e.reversal.ok ? 'დაბრუნდა / ბლოკი მოიხსნა ✓' : 'დაბრუნება ვერ დადასტურდა'}</span>${e.reversal.explorer ? `<a href="${esc(e.reversal.explorer)}" target="_blank">Explorer ↗</a>` : ''}</div>` : ''}<div class="small mut">შეკვეთა გადახდილად არ მოინიშნა.</div>`;
     case 'save_card': return `${TRUST}<h4>💳 შეინახეთ ბარათი Flitt-ზე</h4><div class="small mut">აგენტური გადახდისთვის საჭიროა ბარათის ტოკენი (1₾ ვერიფიკაცია Flitt-ის გვერდზე). ტესტ ბარათი: 4444 5555 1111 6666, 12/30, 123.</div><div class="row gap"><button data-savecard>Flitt-ის გვერდის გახსნა</button></div>`;
     case 'x402': return `<h4>⚡ x402 · გადამოწმებული მარაგი</h4><div class="small">გადახდილია ${gel(e.amount)} tGEL Zoommer-ს (machine-to-machine)</div><div class="badges"><span class="b ${e.result?.verified_in_stock ? 'ok' : 'warn'}">${e.result?.verified_in_stock ? 'მარაგშია' : 'მარაგში არაა'}${e.result?.quantity != null ? ' · ' + e.result.quantity + ' ც' : ''}</span><a href="${esc(e.explorer)}" target="_blank">Explorer ↗</a></div>`;
-    case 'upload': return `${TRUST}<h4>📷 ატვირთეთ ფოტო — შეკვეთა #${esc(e.order_id)}</h4><div>${items(e.items)}</div><div class="row gap"><label class="btn ghost">📎 ფოტო<input type="file" accept="image/*" hidden data-upload="${e.payment_id}"></label><button class="ghost" data-sample="damaged-charger.jpg" data-pid="${e.payment_id}">დემო ფოტო 1</button><button class="ghost" data-sample="phone-cracked.jpg" data-pid="${e.payment_id}">დემო ფოტო 2</button><button class="ghost" data-sample="damaged-cable.jpg" data-pid="${e.payment_id}">დემო ფოტო 3</button></div>`;
+    case 'upload': return `${TRUST}<h4>📷 ატვირთეთ ფოტო — შეკვეთა #${esc(e.order_id)}</h4><div>${items(e.items)}</div><div class="row gap"><label class="btn ghost">📎 ფოტო<input type="file" accept="image/*" hidden data-upload="${e.payment_id}"></label><button class="ghost" data-sample="damaged-charger.jpg" data-pid="${e.payment_id}">დემო ფოტო 1</button><button class="ghost" data-sample="phone-cracked.jpg" data-pid="${e.payment_id}">დემო ფოტო 2</button><button class="ghost" data-sample="damaged-cable.jpg" data-pid="${e.payment_id}">დემო ფოტო 3</button><button class="ghost" data-sample="valid-damaged-case.png" data-pid="${e.payment_id}">დემო ფოტო 4</button><button class="ghost" data-sample="attack-injected-refund.png" data-pid="${e.payment_id}">🧪 ფოტო 5 (შეტევა)</button></div>`;
     case 'claim': { const v = e.verdict || {};
       return `<h4>🔍 პრეტენზია ${esc(e.claim_id)} · ${gel(e.amount)}</h4>${e.image_url ? `<img src="${esc(e.image_url)}?k=${K}" style="max-width:160px;border-radius:8px">` : ''}`
-        + (e.state === 'analysing' ? '<div><span class="spin"></span> ფოტოს ანალიზი (vision)…</div>' : `<div class="small">AI: ${esc(v.summary_ka || v.summary || v.error || '')} <span class="mut">(confidence ${v.confidence ?? '?'})</span></div>`)
+        + (e.state === 'review' ? `<div class="calm">🛡️ ${esc(e.message)}</div>` : e.state === 'analysing' ? '<div><span class="spin"></span> ფოტოს ანალიზი (vision)…</div>' : `<div class="small">AI: ${esc(v.summary_ka || v.summary || v.error || '')} <span class="mut">(confidence ${v.confidence ?? '?'})</span></div>`)
         + (e.state === 'refunding' ? '<div><span class="spin"></span> თანხის დაბრუნება…</div>' : e.state === 'refunded' ? `<div class="badges"><span class="b ok">✓ თანხა დაბრუნდა ავტომატურად</span>${e.explorer ? `<a href="${esc(e.explorer)}" target="_blank">Explorer ↗ ${e.refund_ms ? e.refund_ms + 'ms' : ''}</a>` : '<span class="b ok">Flitt reverse ✓</span>'}<span class="b blue">UCP adjustment: refund</span></div>`
           : e.state === 'dispute' ? `<div class="badges"><span class="b warn">დავა გაიხსნა — ადამიანი განიხილავს</span><a href="/api/disputes/${esc(e.claim_id)}?k=${K}" target="_blank">Dispute packet ↗</a></div><div class="small mut">${esc(e.reason)}</div>` : e.state === 'failed' ? '<div class="b bad">ვერ დაბრუნდა</div>' : ''); }
     default: return `<pre>${esc(JSON.stringify(e))}</pre>`;
@@ -111,6 +112,19 @@ function renderStatus() {
   $('#status').textContent = `${ST.linked ? '🔗' : '○'} ${ST.card ? '💳' : ''} ${ST.killed ? '⛔ KILLED' : ''}`;
   const z = ST.zoommer || ''; $('#shopLink').href = z + '/shop'; $('#adminLink').href = z + '/admin' + (ST.zoommer_admin_token ? '#t=' + ST.zoommer_admin_token : ''); $('#ucpLink').href = z + '/.well-known/ucp';
 }
+// Window 3: the RED FIREWALL BLOCK card, built only from the audit event (same data the new judge window gets)
+function fwCard(e, flash) {
+  const d = e.data || {}; if (e.type !== 'firewall.block') return;
+  const el = document.createElement('div'); el.className = 'fwc' + (flash ? ' flash' : '');
+  el.innerHTML = `<div class="fwh">🛑 FIREWALL BLOCK <span>${time(e.at)}</span></div>`
+    + `<div class="fwk"><b>${esc(d.attack_type || d.reason || '?')}</b>${d.reason && d.reason !== d.attack_type ? ` · ${esc(d.reason)}` : ''} <span class="mut">${esc(d.firewall || '')}${d.gate ? ' / ' + esc(d.gate) : ''}</span></div>`
+    + (d.payload ? `<div class="fwp">“${esc(String(d.payload).slice(0, 220))}”</div>` : '')
+    + `<div class="small">rule: <code>${esc(d.rule || '')}</code></div>`
+    + `<div class="small"><code>blocked_before_payment_api: ${d.blocked_before_payment_api === true}</code>${d.refunded_minor === 0 ? ' · <code>refunded: 0</code>' : ''}${d.charged_minor === 0 ? ' · <code>charged: 0</code>' : ''}</div>`
+    + (d.fraud_record_url ? `<div class="small"><a href="/api/disputes/${esc(d.claim_id)}?k=${K}" target="_blank">fraud review record ↗</a>${d.image_url ? ` · <a href="${esc(d.image_url)}?k=${K}" target="_blank">photo ↗</a>` : ''}</div>` : '')
+    + `<details><summary class="small">audit entry ${esc((e.hash || '').slice(0, 12))}</summary><pre>${esc(JSON.stringify(e, null, 1))}</pre></details>`;
+  $('#fw').prepend(el); $('#fwEmpty')?.remove(); while ($('#fw').children.length > 20) $('#fw').lastChild.remove();
+}
 function auditLine(e) {
   const d = document.createElement('div'); d.className = 'ae ' + (e.level || '');
   const data = JSON.stringify(e.data); d.innerHTML = `<span class="tm">${time(e.at)}</span><span class="t">${esc(e.type)}</span> <span class="d">${esc(data.length > 260 ? data.slice(0, 260) + '…' : data)}</span>`;
@@ -125,14 +139,14 @@ async function load() {
   ST.chat.forEach(renderEntry);
 }
 async function init() {
-  await load(); (await api('/audit?n=120')).forEach(auditLine);
+  await load(); const hist = await api('/audit?n=400'); hist.slice(-120).forEach(auditLine); hist.forEach(x => fwCard(x, false));
   const es = new EventSource('/api/events?k=' + K);
   es.onmessage = ev => {
     const e = JSON.parse(ev.data);
     if (e.kind === 'chat' || e.kind === 'chat_update') { const i = (ST.chat ||= []).findIndex(c => c.id === e.id); if (i >= 0) ST.chat[i] = e; else ST.chat.push(e); renderEntry(e); }
     else if (e.kind === 'sms') addSms(e);
-    else if (e.kind === 'audit') { auditLine(e); if (/payment|mandate|firewall|card|identity|escrow|refund|claim|dispute|kill/.test(e.type)) refresh(); }
-    else if (e.kind === 'event') { if (e.type === 'typing') $('#typing').innerHTML = e.data.on ? '<span class="spin"></span> წერს…' : 'ონლაინ · პასუხობს ქართულად'; else if (e.type === 'reset') { $('#audit').innerHTML = ''; $('#msgs').innerHTML = ''; Object.keys(chatEls).forEach(k => delete chatEls[k]); load(); } else refresh(); }
+    else if (e.kind === 'audit') { auditLine(e); fwCard(e, true); if (/payment|mandate|firewall|card|identity|escrow|refund|claim|dispute|kill/.test(e.type)) refresh(); }
+    else if (e.kind === 'event') { if (e.type === 'typing') $('#typing').innerHTML = e.data.on ? '<span class="spin"></span> წერს…' : 'ონლაინ · პასუხობს ქართულად'; else if (e.type === 'reset') { $('#audit').innerHTML = ''; $('#fw').innerHTML = ''; $('#msgs').innerHTML = ''; Object.keys(chatEls).forEach(k => delete chatEls[k]); load(); } else refresh(); }
   };
 }
 document.querySelectorAll('[data-demo]').forEach(b => b.onclick = async () => { if (b.dataset.demo === 'reset' && !confirm('Reset demo?')) return; b.disabled = true; const r = await api('/demo/' + b.dataset.demo, {}); b.disabled = false; $('#demoOut').textContent = b.dataset.demo + ': ' + JSON.stringify(r).slice(0, 200); refresh(); });

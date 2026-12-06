@@ -34,3 +34,8 @@ HOST=127.0.0.1 ZOOMMER_URL=http://127.0.0.1:4300 ./run.sh   # control plane + UI
 - **Secrets never go in git:** `data/`, `.env` and `.demo-secrets.env` are gitignored.
 
 Built on branch `gaia-final` in two local repos; this `develop` branch is a fresh snapshot of both, plus the voice prototype and docs.
+
+**Latest (6 Dec, 11:55 Tbilisi):** `app/` now includes the customer-side firewall (`app/src/firewall/`: price/cart integrity, photo and
+text prompt-injection check with OCR, refund caps, caller check; `app/scripts/test-firewall.js` ran 32/32 live on the Flitt sandbox; see
+`app/REPORT.md` §8 and `docs/FIREWALL-BRIEF.md`). The OCR downloads its language data on first use (needs internet once).
+The 3-window customer UI (`docs/EXPERIENCE-BRIEF.md`, sketch `docs/experience.html`) is being finished and will land here next.

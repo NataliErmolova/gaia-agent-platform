@@ -69,14 +69,14 @@ export const S = {
   sms: [],
   chat: [],                // transcript for the UI (user/assistant/cards)
   orders: {},              // zoommer order id -> last UCP order snapshot seen via webhook / get_order
-  usedNonces: new Set(), intentUsed: new Set(),
+  usedNonces: new Set(), intentUsed: new Set(), guardUsed: new Set(),
   killed: false,
   raceOos: null,           // demo: product id whose last unit "another shopper" takes during our settlement
   counters: { mandate: 104 },
 };
 export function resetState() {
   Object.assign(S, { identity: null, pendingLink: null, mandates: {}, payments: {}, claims: {}, otps: {}, sms: [], chat: [],
-    orders: {}, usedNonces: new Set(), intentUsed: new Set(), killed: false, raceOos: null, counters: { mandate: 104 } });
+    orders: {}, usedNonces: new Set(), intentUsed: new Set(), guardUsed: new Set(), killed: false, raceOos: null, counters: { mandate: 104 } });
 }
 export function chat(entry) {
   const e = { id: rid('c_', 4), at: new Date().toISOString(), ...entry }; S.chat.push(e);

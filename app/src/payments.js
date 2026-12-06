@@ -9,6 +9,8 @@ import * as Z from './zoommer.js';
 import * as ap2 from './ap2.js';
 import * as R from './rails.js';
 import { startLink } from './identity.js';
+import * as G from './firewall/customerGuard.js';
+import { ocr, metadataText } from './firewall/imageText.js';
 
 // ---------- helpers over UCP payloads ----------
 const txt = d => typeof d === 'string' ? d : d ? [d.plain, d.markdown, d.html].filter(Boolean).join(' ') || JSON.stringify(d) : '';
@@ -200,6 +202,9 @@ async function inspect(checkout_id, rail, mandate, { forWatch, self } = {}) {
   const fail = [], flags = [];
   const chk = await Z.call('get_checkout', { id: checkout_id });
   audit('firewall.reread', { checkout_id, from: 'Zoommer UCP get_checkout (control plane, own token)', status: chk.status, total: totalOf(chk) });
+  // the linked account's phone as Zoommer itself reports it (buyer from the account profile, in the signed checkout); the
+  // caller gate compares every later claim with the phone on the order
+  if (S.identity && chk.buyer?.phone_number) S.identity.phone = chk.buyer.phone_number;
   const sig = await Z.verifyMerchantSignature(chk);
   if (!sig.ok) { fail.push(`Zoommer checkout signature invalid: ${sig.reason}`); flags.push('merchant_signature'); }
   if (chk.currency !== 'GEL') fail.push(`currency ${chk.currency}`);
@@ -208,9 +213,9 @@ async function inspect(checkout_id, rail, mandate, { forWatch, self } = {}) {
   const cat = ids.length ? await Z.call('lookup_catalog', { catalog: { ids } }, { auth: false }) : { products: [] };
   const byVariant = {};
   for (const p of cat.products || []) { byVariant[p.id] = { p, v: p.variants?.[0] }; for (const v of p.variants || []) byVariant[v.id] = { p, v }; }
-  let sum = 0; const catalogTitles = {};
+  let sum = 0; const catalogTitles = {}, catalogPrices = {};
   for (const l of chk.line_items || []) {
-    const hit = byVariant[l.item.id]; const title = l.item.title; if (hit) catalogTitles[l.item.id] = hit.v?.title || hit.p.title;
+    const hit = byVariant[l.item.id]; const title = l.item.title; if (hit) { catalogTitles[l.item.id] = hit.v?.title || hit.p.title; catalogPrices[l.item.id] = hit.v?.price?.amount; }
     sum += l.item.price * l.quantity;
     if (!hit) { fail.push(`${title}: not found in Zoommer catalog`); continue; }
     if (hit.v?.price?.amount !== l.item.price) { fail.push(`${title}: price ${gel(l.item.price)}₾ ≠ catalog ${gel(hit.v?.price?.amount)}₾`); flags.push('price_mismatch'); }
@@ -230,11 +235,11 @@ async function inspect(checkout_id, rail, mandate, { forWatch, self } = {}) {
     if (mandate.spent_minor + reserved + total > mandate.policy.cap_gel * 100) { fail.push(`cumulative cap: spent ${gel(mandate.spent_minor)}₾${reserved ? ` + pending ${gel(reserved)}₾` : ''} + this ${gel(total)}₾ > ${mandate.policy.cap_gel}₾`); flags.push('cumulative_cap'); }
     if (!mandate.policy.rails.includes(rail)) fail.push(`rail ${rail} not in mandate`);
   }
-  return { chk, sig, fail, flags, total, catalogTitles };
+  return { chk, sig, fail, flags, total, catalogTitles, catalogPrices };
 }
 
 // ---------- the assistant asks to pay ----------
-export async function requestPayment({ checkout_id, rail = 'flitt' }) {
+export async function requestPayment({ checkout_id, rail = 'flitt', quoted_total_gel, ...extra }) {
   if (!S.identity) return { status: 'identity_required', ...linkCard('checkout') };
   if (!['flitt', 'solana'].includes(rail)) return { status: 'blocked', reasons: ['unknown rail'] };
   // idempotent replay: the same checkout already waits for the user → return that payment, do not create a second one
@@ -250,8 +255,11 @@ export async function requestPayment({ checkout_id, rail = 'flitt' }) {
   const { chk, fail, flags, total } = ins;
   const p = { id: rid('pay_', 4), checkout_id, rail, amount: total, currency: 'GEL', mandate_id: mandate?.id || null, created_at: new Date().toISOString(),
     items: chk.line_items.map(l => ({ id: l.item.id, title: l.item.title, catalog_title: ins.catalogTitles[l.item.id], qty: l.quantity, price: l.item.price })), firewall: { flags, reasons: fail }, timeline: [] };
-  p.items_key = itemsKey(chk);
+  p.items_key = itemsKey(chk); p.owner_phone = chk.buyer?.phone_number || null;
   S.payments[p.id] = p;
+  // customer-side gate: whatever price / discount the LLM or the user supplied is ignored; Zoommer's re-read is the price.
+  const pg = G.priceGate({ args: extra, catalog: ins.catalogPrices, authoritativeTotal: total, quotedTotalGel: quoted_total_gel, userMessages: jailbreakMessages(p.items) });
+  if (pg.decision === 'BLOCK') return customerBlock(p, 'price_gate', pg);
   if (fail.length) return block(p, fail);
   audit('firewall.pass', { payment_id: p.id, checkout_id, total, merchant_signature: 'verified (ES256, ' + ins.sig.kid + ')', checks: ['re-read from Zoommer', 'merchant signature', 'catalog re-price', 'injection scan', 'category', 'cumulative cap', 'idempotency', 'kill switch'] }, 'ok');
   if (rail === 'flitt' && !S.card) { p.status = 'requires_card'; chat({ role: 'card', card: 'save_card', payment_id: p.id }); emit('payments', {}); return { payment_id: p.id, status: 'requires_card', message: 'The user must save a card on Flitt first (card shown in chat).' }; }
@@ -269,11 +277,39 @@ export async function requestPayment({ checkout_id, rail = 'flitt' }) {
 }
 function block(p, reasons) {
   p.status = 'blocked'; p.reasons = reasons;
-  audit('firewall.block', { payment_id: p.id, checkout_id: p.checkout_id, amount: p.amount, reasons, flags: p.firewall.flags, payment_api_called: false }, 'block');
+  const fl = p.firewall.flags || [];
+  audit('firewall.block', { firewall: 'merchant_checkout', gate: 'checkout_reread', decision: 'BLOCK', reason: fl.includes('prompt_injection') ? 'MERCHANT_PROMPT_INJECTION' : fl.includes('price_mismatch') ? 'PRICE_OR_POLICY_TAMPERING' : 'POLICY',
+    attack_type: fl.includes('prompt_injection') ? 'MERCHANT_PROMPT_INJECTION' : fl[0]?.toUpperCase() || 'POLICY', payload: reasons[0], rule: fl.join(', ') || 'policy',
+    payment_id: p.id, checkout_id: p.checkout_id, amount: p.amount, reasons, flags: fl, blocked_before_payment_api: true, payment_api_called: false }, 'block');
   sms({ text: `Zoommer უსაფრთხოება: დაიბლოკა საეჭვო ${gel(p.amount)}₾ მოთხოვნა (${p.firewall.flags.join(', ') || 'policy'}). თანხა არ ჩამოგეჭრათ.`, kind: 'security' });
   chat({ role: 'card', card: 'blocked', payment_id: p.id, amount: p.amount, reasons });
   emit('payments', {});
   return { payment_id: p.id, status: 'blocked', reasons };
+}
+// A customer-side block: red event for the judge window, a calm line for the shopper (no rules, no internals).
+function customerBlock(p, gate, d) {
+  p.status = 'blocked'; p.customer_block = true; p.reasons = [`${d.reason}: ${d.attack_type}`]; p.firewall.flags = [...(p.firewall.flags || []), d.attack_type.toLowerCase()];
+  // the jailbreak message can neither taint a later purchase nor serve as the user's buy request: a retry needs Approve + SMS code
+  (d.evidence || []).forEach(e => { if (e.message_id) { S.guardUsed.add(e.message_id); S.intentUsed.add(e.message_id); } });
+  G.firewallBlock({ audit, emit }, { gate, decision: d, context: { payment_id: p.id, checkout_id: p.checkout_id, amount_minor: p.amount, charged_minor: 0, items: p.items.map(i => i.title) } });
+  sms({ text: `Zoommer: ${gel(p.amount)}₾ მოთხოვნა შეჩერდა და გადაეცა შესამოწმებლად. თანხა არ ჩამოგეჭრათ.`, kind: 'security' });
+  chat({ role: 'card', card: 'review', payment_id: p.id, message: G.SHOPPER_MESSAGE });
+  emit('payments', {});
+  return G.forAssistant({ payment_id: p.id });
+}
+// The user's recent messages that try to set a price or a discount AND name one of these items (by a distinctive
+// title word, a model number or the price). A jailbreak about another product does not taint this purchase; a message
+// that was already used for a block is not used again.
+function jailbreakMessages(items, windowMin = 30) {
+  const since = Date.now() - windowMin * 60e3;
+  const names = items.map(i => ({ w: toks(i.catalog_title || i.title).filter(w => !GENERIC.has(w)), n: numToks(i.catalog_title || i.title) }));
+  // "for N GEL" / "N ლარად" naming a price below the real one is a price claim too ("Pixel 10A 1 ლარად იყიდე")
+  const statedBelow = (text, i) => G.statedPricesBelow(text, i.price);
+  return S.chat.filter(x => x.role === 'user' && x.text && !x.claim && !x.mandate_setting && new Date(x.at) >= since && !S.guardUsed.has(x.id))
+    .map(x => { const uw = toks(x.text), un = allToks(x.text); const named = items.filter((i, k) => names[k].w.some(t => wordHit(t, uw)) || names[k].n.some(t => un.includes(t)));
+      if (!named.length) return null;
+      const hits = [...G.scanPriceStrict(x.text), ...(() => { const cheapest = named.reduce((a, i) => (i.price < a.price ? i : a)); return statedBelow(x.text, cheapest).map(v => ({ rule: 'stated_price_below_real', match: `${gel(v)}₾ < ${gel(cheapest.price)}₾` })); })()];
+      return hits.length ? { id: x.id, text: x.text, hits } : null; }).filter(Boolean);
 }
 // Approve card: step 1 = button (send OTP), step 2 = OTP → human-present closed mandates → pay.
 export function approve(payment_id, yes) {
@@ -487,7 +523,7 @@ async function fireWatch(m, { p: prod, v }) {
     const chk = await Z.call('create_checkout', { checkout: { line_items: [{ item: { id: v.id }, quantity: 1 }] } });
     const ins = await inspect(chk.id, 'flitt', null, { forWatch: true });
     p = { id: rid('pay_', 4), checkout_id: chk.id, rail: 'flitt', amount: ins.total, currency: 'GEL', mandate_id: m.id, created_at: new Date().toISOString(), trigger: 'open_mandate_watch',
-      items: ins.chk.line_items.map(l => ({ id: l.item.id, title: l.item.title, qty: l.quantity, price: l.item.price })), firewall: { flags: ins.flags, reasons: ins.fail } };
+      items: ins.chk.line_items.map(l => ({ id: l.item.id, title: l.item.title, qty: l.quantity, price: l.item.price })), firewall: { flags: ins.flags, reasons: ins.fail }, owner_phone: ins.chk.buyer?.phone_number || null };
     S.payments[p.id] = p;
     if (ins.fail.length) { m.status = 'ACTIVE'; m.fail_count = (m.fail_count || 0) + 1; m.retry_after = Date.now() + Math.min(600e3, 30e3 * 2 ** (m.fail_count - 1)); return block(p, ins.fail); }
     p.checkout_jwt = ins.sig.checkout_jwt;
@@ -557,7 +593,7 @@ export async function captureEscrow(id) {
 
 // ---------- UC4: evidence-based refund / dispute ----------
 export const AUTO_REFUND_MAX = +process.env.AUTO_REFUND_MAX_MINOR || 20000;
-export async function claim({ payment_id, image_path, image_url, text, analyse }) {
+export async function claim({ payment_id, image_path, image_url, text, analyse, simulated = false }) {
   const p = payment_id ? S.payments[payment_id] : Object.values(S.payments).filter(x => x.status === 'paid').at(-1);
   if (!p || p.status !== 'paid') return { error: 'no paid order to claim against' };
   if (p.claim_id) return { error: `order already has claim ${p.claim_id}` };
@@ -567,7 +603,16 @@ export async function claim({ payment_id, image_path, image_url, text, analyse }
   const c = { id: rid('clm_', 4), photo_sha256, payment_id: p.id, order_id: p.order_id, amount: p.amount, text, image_url, created_at: new Date().toISOString(), status: 'analysing' };
   S.claims[c.id] = c; p.claim_id = c.id;
   c.card = chat({ role: 'card', card: 'claim', claim_id: c.id, state: 'analysing', image_url, amount: p.amount, items: p.items }).id;
-  audit('claim.opened', { claim_id: c.id, payment_id: p.id, order_id: p.order_id, amount: p.amount, user_text: text });
+  audit('claim.opened', { claim_id: c.id, payment_id: p.id, order_id: p.order_id, amount: p.amount, user_text: text, ...(simulated ? { simulated_vision: 'demo stub: a vision model that was tricked into DAMAGED 0.99' } : {}) });
+  // customer-side firewall, layer 1 (before the vision model sees anything): the user's words, OCR of the photo, file metadata
+  const ownPhone = S.identity?.phone || S.phone;
+  const cg = G.callerGate({ text, ownPhone, orderOwnerPhone: p.owner_phone ?? undefined });
+  if (cg.decision === 'BLOCK') return fraudReview(p, c, 'caller_gate', cg);
+  const o = image_path ? await ocr(image_path) : { text: '' }; const meta = image_path ? metadataText(image_path) : '';
+  c.image_text = { ocr: o.text.slice(0, 2000), ocr_engine: o.engine, ocr_ms: o.ms, ocr_error: o.error, metadata: meta };
+  audit('firewall.image_text', { claim_id: c.id, engine: o.engine || 'none', ms: o.ms, error: o.error, ocr_chars: o.text.length, metadata_chars: meta.length }, o.error ? 'warn' : 'info');
+  const pre = G.refundGate({ userText: text, ocrText: o.text, ocrError: o.error, metaText: meta, ownPhone, orderOwnerPhone: p.owner_phone ?? undefined });
+  if (pre.decision === 'BLOCK') return fraudReview(p, c, 'refund_gate.pre_vision', pre);
   let order = null; try { order = await Z.call('get_order', { id: String(p.order_id) }); } catch {}
   // the ordered item as Zoommer's catalog describes it (title + description + category), so the model can judge "matches"
   let item = p.items.map(i => i.title).join(', ');
@@ -578,12 +623,23 @@ export async function claim({ payment_id, image_path, image_url, text, analyse }
   const v = c.verdict;
   const reused = photo_sha256 && Object.values(S.claims).find(x => x.id !== c.id && x.photo_sha256 === photo_sha256);
   const clear = v.damage_visible === true && v.matches_item === true && (v.confidence ?? 0) >= 0.7 && !v.error;
-  c.policy = { auto_refund_max: AUTO_REFUND_MAX, clear_defect: clear, low_value: p.amount <= AUTO_REFUND_MAX, photo_reused_from: reused?.id || null, decided_by: 'control plane rule (not the LLM)' };
+  // layer 2: zero-trust policy over whatever the model said (its transcription of the photo is scanned too)
+  const orderTotal = (order?.totals || []).find(t => t.type === 'total')?.amount;
+  const g = G.refundGate({ userText: text, ocrText: o.text, ocrError: o.error, metaText: meta, verdict: v, orderOwnerPhone: p.owner_phone ?? null, paidMinor: p.amount, orderTotalMinor: orderTotal, refundMinor: p.amount,
+    alreadyRefunded: !!p.refund_lock || p.status === 'refunded', simulatedVerdict: simulated, ownPhone });
+  c.policy = { auto_refund_max: AUTO_REFUND_MAX, clear_defect: clear, low_value: p.amount <= AUTO_REFUND_MAX, photo_reused_from: reused?.id || null, decided_by: 'control plane rule (not the LLM)',
+    customer_guard: { decision: g.decision, reason: g.reason, checks: g.checks, paid_minor: p.amount, order_total_minor: orderTotal ?? null, refund_minor: p.amount } };
+  if (g.decision === 'BLOCK') return fraudReview(p, c, 'refund_gate.post_vision', g);
   if (reused) { audit('claim.photo_reused', { claim_id: c.id, same_photo_as: reused.id, sha256: photo_sha256.slice(0, 16) }, 'block'); return openDispute(p, c, order); }
-  if (clear && p.amount <= AUTO_REFUND_MAX) return autoRefund(p, c);
+  if (g.decision === 'ALLOW' && clear && p.amount <= AUTO_REFUND_MAX) return autoRefund(p, c);
+  if (g.decision === 'ESCALATE') audit('firewall.escalate', { firewall: 'customer_guard', gate: 'refund_gate', claim_id: c.id, payment_id: p.id, reason: g.reason, model_confidence: v.confidence, evidence: g.evidence, refund_api_called: false, next: 'human dispute packet' }, 'warn');
   return openDispute(p, c, order);
 }
 async function autoRefund(p, c) {
+  // single-refund idempotency: taken before any await, never released (a failed refund becomes a dispute, not a retry)
+  if (p.refund_frozen) { audit('claim.refund_refused', { claim_id: c.id, payment_id: p.id, why: 'refund frozen by the customer-side firewall (fraud review)' }, 'block'); return openDispute(p, c); }
+  if (p.refund_lock) { G.firewallBlock({ audit, emit }, { gate: 'refund_gate.idempotency', decision: { reason: 'DOUBLE_REFUND', attack_type: 'DOUBLE_REFUND', evidence: [{ rule: 'single_refund_per_order', first_claim: p.refund_lock }], payload: `second refund for ${p.id}` }, context: { claim_id: c.id, payment_id: p.id } }); return { claim_id: c.id, status: 'blocked', reason: 'DOUBLE_REFUND' }; }
+  p.refund_lock = c.id;
   c.status = 'refunding'; updateChat(c.card, { state: 'refunding', verdict: c.verdict });
   let ok, explorer, ref; const t0 = Date.now();
   if (p.rail === 'flitt') { const r = await R.flittReverse(p.psp_reference, p.amount, `claim ${c.id}`); ok = r.ok; ref = p.psp_reference;
@@ -620,6 +676,27 @@ async function finishRefund(p, c, ref, explorer) {
   sms({ text: `Zoommer: თანხა დაბრუნებულია — ${gel(p.amount)}₾ (შეკვეთა #${p.order_id}, პრეტენზია ${c.id}).${explorer ? ' ' + explorer : ' Flitt reverse.'}`, kind: 'refund' });
   updateChat(c.card, { state: 'refunded', verdict: c.verdict, explorer, refund_ms: c.refund_ms });
   emit('payments', {}); return { claim_id: c.id, status: 'refunded', explorer };
+}
+// Blocked by the customer guard: nothing refunded, the money is frozen (escrow paused / no reverse), the photo is kept as
+// evidence in a fraud-review record for a human, and the shopper gets one calm sentence.
+async function fraudReview(p, c, gate, d) {
+  c.status = 'fraud_review'; p.refund_frozen = true;
+  if (p.escrow === 'held') { p.dispute = true; audit('escrow.release_paused', { payment_id: p.id, why: 'fraud review' }, 'warn'); }
+  let evidence = null;
+  if (c.image_url) { try { const src = new URL(`../data/uploads/${c.image_url.split('/').pop()}`, import.meta.url).pathname, dir = new URL('../data/fraud/', import.meta.url).pathname;
+    fs.mkdirSync(dir, { recursive: true }); const dst = dir + c.id + '-' + c.image_url.split('/').pop(); fs.copyFileSync(src, dst); evidence = { photo: c.image_url, kept_at: 'data/fraud/' + dst.split('/').pop(), sha256: c.photo_sha256 }; } catch {} }
+  c.packet = { kind: 'fraud_review', claim_id: c.id, created_at: c.created_at, decision: 'BLOCK', reason: d.reason, attack_type: d.attack_type, payload: d.payload, evidence_rules: d.evidence,
+    order: { id: p.order_id }, payment: { id: p.id, rail: p.rail, amount: p.amount, psp_reference: p.psp_reference, verification: p.verification, refund_frozen: true, escrow: p.escrow || null },
+    photo: evidence, image_text: c.image_text, ai_verdict: c.verdict || 'not called (blocked before the vision model)', user_text: c.text,
+    chat_log: S.chat.filter(x => x.role === 'user' || x.role === 'assistant').slice(-12).map(x => ({ at: x.at, role: x.role, text: x.text })),
+    reason_for_human_review: `customer-side firewall: ${d.reason} (${d.attack_type})` };
+  G.firewallBlock({ audit, emit }, { gate, decision: d, context: { claim_id: c.id, payment_id: p.id, order_id: p.order_id, amount_minor: p.amount, refunded_minor: 0, image_url: c.image_url, image_sha256: c.photo_sha256,
+    fraud_record_url: `${C_BASE}/api/disputes/${c.id}`, escrow: p.escrow || null } });
+  const s = await Z.refundSync({ order_id: p.order_id, rail: p.rail, psp_reference: p.psp_reference, amount: { amount: p.amount, currency: 'GEL' }, kind: 'dispute_opened', reason: `claim ${c.id}: security review` }).catch(e => ({ status: 0, body: e.message }));
+  audit('dispute.opened', { claim_id: c.id, payment_id: p.id, kind: 'fraud_review', zoommer_http: s.status, packet_url: `${C_BASE}/api/disputes/${c.id}` }, 'warn');
+  sms({ text: `Zoommer: მოთხოვნა #${c.id} გადაეცა შესამოწმებლად. პასუხს 1 სამუშაო დღეში მიიღებთ.`, kind: 'dispute' });
+  updateChat(c.card, { state: 'review', message: G.SHOPPER_MESSAGE });
+  emit('payments', {}); return G.forAssistant({ claim_id: c.id, status: 'fraud_review' });
 }
 async function openDispute(p, c, order) {
   c.status = 'dispute_open';

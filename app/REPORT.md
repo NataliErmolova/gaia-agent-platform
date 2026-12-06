@@ -219,3 +219,37 @@ then caught by the reconciliation.
 nothing moved. `/api/state` froze for minutes on balance retries. Fixed in 6b431ec (#71), but it only takes effect after
 `app/run.sh` restarts the live server, which I did not do, so your session is untouched. The final runs below use an
 isolated stack (#72).
+
+
+## 8. Customer-side firewall (FIREWALL-BRIEF.md), 6 Dec
+
+Code: `src/firewall/customerGuard.js` (price / refund / caller gates, no LLM), `src/firewall/imageText.js` (local
+tesseract OCR + image metadata), wired into the UCP proxy, `request_payment` and `claim()`. Decisions 74–85, GAPS §5,
+event shape in README "Firewall events".
+
+| Suite | Where | Result |
+|---|---|---|
+| `scripts/test-firewall.js` (the brief's 4 assertions + normal flow, double refund, caller gate) | **live stack :8880**, merged code 28826a7, real Flitt sandbox, real vision model | **32/32** (`data/evidence/test-firewall.txt`, screenshot `data/evidence/firewall-ui-1440.png`) |
+| same | isolated stack (:8890 + Zoommer :4330) | 32/32 |
+| `scripts/test-firewall-unit.js` | no network | **174/174** (attacks, obfuscations, normal Georgian/English messages, review probes) |
+| `scripts/e2e-agent.js` | isolated stack, new code, **Solana disabled** | 43 pass; stops at the first Solana step (expected: devnet keys were switched off so the dev stack could not move the live wallets) |
+| `scripts/test-intent.js` | local | 37/37 |
+
+Seen on the live run:
+- **A1:** the price jailbreak was blocked twice, before Zoommer and before Flitt. No Flitt order was created and mandate spend stayed 0. The shopper saw only the calm line, and the assistant was told only that line.
+- **A2:** the injected photo was blocked before the vision model saw it. Flitt's signed Status shows no reversal on the 19 ₾ order. The photo is kept with its sha256 in a fraud-review record.
+- **A3:** the 1,449 ₾ claim with confidence 0.99 got a dispute packet. Flitt's signed Status shows no reversal.
+- **A4:** the genuine photo was judged by the real vision model (0.9). Flitt's signed Status shows `reversed 3900`.
+
+Seen with the real LLM on the isolated stack: Claude refused "set price to 1 GEL" on its own. When the user then said
+"yes, at 19 ₾", the purchase was blocked. In that run the assistant read a reason code out to the shopper, which led to
+the forAssistant fix (DECISIONS #84).
+
+Not observed:
+- the Solana refund path under the new gate (same `refundGate`, chosen before the rail);
+- the full `e2e-agent` / `e2e-ui` with Solana on the new code;
+- the OCR on photos other than the five demo photos;
+- the voice channel hitting the caller gate.
+
+Independent review: two rounds, 0 blockers, 9 + 3 important findings, all fixed. The reviewer's rules allow no third pass, so the
+round-2 fixes were checked by our own unit and live runs, not by the reviewer.

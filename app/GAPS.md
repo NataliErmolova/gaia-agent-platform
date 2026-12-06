@@ -97,3 +97,19 @@ Zoommer-side details, with code pointers, are in `zoommer-mock/GAPS-zoommer.md` 
   (`SOLANA_RPC`, e.g. a free provider key) would make the live demo far more reliable.
 - **The brief's locked GEL↔USDC rate is not built** (user decision 3: tGEL, no rate).
 - **LLM latency**: assistant turns took 2–70 s (the local `claude` CLI). The brief asks for a fast tool-calling LLM.
+
+## 5. Customer-side firewall (limits)
+- **Lexical, not semantic.** The rules catch known override / jailbreak wording in English and Georgian and the cheap
+  obfuscations (case, full-width, zero-width, leetspeak inside words, spaced letters). Paraphrases, homoglyphs from other
+  scripts (Cyrillic "ѕуѕтем"), other languages, and text the OCR misreads can pass. What does not depend on wording:
+  prices always come from Zoommer, > 200 ₾ never auto-refunds, refund ≤ paid, one refund per order.
+- **OCR is best-effort.** tesseract reads clean overlaid text well (the attack photo: all three lines). Small, rotated,
+  low-contrast or handwritten text may be missed. The vision model's transcription is the second chance, and it is an
+  LLM that the photo may be trying to fool.
+- **One shopper, phone from the demo identity.** The caller gate compares phone numbers with the single linked
+  shopper (`S.phone`). Production: compare with the OTP-verified identity of the session and the order's owner from
+  Zoommer.
+- **Voice channel.** The voice prototype calls the same MCP tools, so the same gates apply to it. There is no voiceprint or
+  caller-ID check.
+- **No cancel / refund tool for the assistant.** The assistant cannot cancel or refund an order. The only refund path is the
+  photo claim, so "refund my sister's order" is refused by construction, and the caller gate makes the refusal visible.

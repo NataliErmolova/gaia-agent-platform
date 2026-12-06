@@ -29,6 +29,10 @@
   </section>
   <section class="col side" data-p="phone cp log">
     <div class="side-grid">
+      <div class="panel fw-panel" data-p="log">
+        <h3>🛡️ Firewall <span class="mut small">deterministic, outside the LLM</span></h3>
+        <div id="fw"><div id="fwEmpty" class="mut small">No blocks yet.</div></div>
+      </div>
       <div class="panel phone-panel" data-p="phone">
         <div class="phone"><div class="notch"></div>
           <div class="ph-top"><span>📱 <span id="phoneNo"></span></span><span class="badge mock">mock SMS</span></div>
@@ -54,6 +58,9 @@
           <button data-demo="oos">🚫 Force out-of-stock at settlement</button>
           <button data-demo="deliver">🚚 Mark delivered</button>
           <button data-demo="hijack">🧪 Prompt-injection attack</button>
+          <button data-demo="attack-price">💬 Chat price jailbreak (1 ₾)</button>
+          <button data-demo="attack-photo">🖼️ Injected refund photo</button>
+          <button data-demo="tricked-vision">🤖 Tricked vision 0.99 (high value)</button>
           <button data-demo="release-escrow">🔓 Release escrow</button>
           <button data-demo="reset" class="danger">↺ Reset demo</button>
         </div>

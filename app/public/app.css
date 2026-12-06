@@ -83,3 +83,11 @@ ul.r{margin:4px 0 0;padding-left:18px}
   .side .panel{display:none}.side .panel.on{display:block}.admin .btns{grid-template-columns:1fr}.wallets{grid-template-columns:1fr 1fr}
   .sms-list{min-height:60vh}
 }
+
+/* customer-side firewall: calm card for the shopper, red block card for the judge panel */
+.cardm.calmc{border-color:var(--line);background:var(--field)}.calm{margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--field)}
+.fw-panel{border-color:var(--bad)}#fw{display:flex;flex-direction:column;gap:8px;max-height:420px;overflow:auto}
+.fwc{border:2px solid var(--bad);background:var(--bad-soft);border-radius:12px;padding:8px 10px;min-width:0;overflow-wrap:anywhere}
+.fwc.flash{animation:fwflash 1.2s ease-out 2}.fwh{display:flex;justify-content:space-between;font-weight:800;color:var(--bad);letter-spacing:.02em}.fwh span{font-weight:400;font-size:12px}
+.fwk{margin:2px 0}.fwp{font-family:var(--mono);font-size:12px;background:var(--card);border-radius:8px;padding:6px;margin:4px 0}.fwc pre{font-size:11px;max-height:220px;overflow:auto;white-space:pre-wrap}
+@keyframes fwflash{0%{box-shadow:0 0 0 0 var(--bad)}50%{box-shadow:0 0 0 6px transparent}100%{box-shadow:none}}

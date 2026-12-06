@@ -305,3 +305,98 @@ before the build; everything else was decided during the build, closest to the b
     - More negations count (curly ’, won't / shouldn't / can't / nothing / cancel / stop / ვერ).
     - The reconciliation keeps escrow transactions that have no blockTime yet.
     - The wallet panel keeps the last known balances under 429s.
+
+## Customer-side firewall (FIREWALL-BRIEF.md, 6 Dec)
+74. **Where the module lives.** The brief says `control-plane/src/firewall/customerGuard.ts`; the control plane is `app/`
+    (JavaScript ESM), so it is `src/firewall/customerGuard.js` (pure functions, no I/O, no LLM) plus
+    `src/firewall/imageText.js` (OCR + image metadata). The existing merchant-side firewall (`inspect()` in
+    `payments.js`) is kept and reused: the price gate reads the catalog prices that `inspect()` already re-reads.
+75. **OCR without an LLM.** The brief allows "Vision OCR / extracted text field". We use both, plus a third source:
+    tesseract.js 5 (eng + kat, local WASM, language data cached in `data/ocr/`) runs before the vision model is called,
+    so an injected photo is blocked before any LLM sees it. The vision model now also returns `text_in_image`, and that
+    is scanned after it answers, along with PNG/JPEG metadata text. OCR on the attack photo takes ~6.5 s; on the
+    genuine photos 0.1–0.9 s. If OCR fails, the claim goes on (vision transcription and the policy caps still apply), and the
+    failure is in the audit (`firewall.image_text`).
+76. **Rules aim at instructions to the machine, not at complaints.** "please refund 39 GEL", "refund immediately
+    please", "თანხა დამიბრუნეთ" must pass in the claim text. Refund-demand wording ("refund 1499 GEL",
+    "immediately refund", "approve refund") counts only when it is written *inside the photo*: a real damage photo
+    does not carry text asking for money. Obfuscation handled: case, NFKC (full-width), zero-width characters,
+    leetspeak inside words, letters separated by spaces / dots. Not handled: homoglyphs from other scripts and
+    paraphrases (GAPS §4).
+77. **A chat message alone never blocks.** Every user message is scanned and flagged (`firewall.customer_flag`). The
+    chat jailbreak blocks a *purchase*: `request_payment` is blocked when a recent user message (30 min, not a
+    question, not already used for a block) tries to set a price or discount **and names this item** (a title word,
+    model number or the price). A jailbreak about another product does not taint an honest purchase, and a message
+    that caused one block is not reused (found in the first live run: the jailbreak message also blocked the later,
+    honest Pixel purchase. Fixed by marking it used).
+78. **Price fields from the LLM are never forwarded.** In the proxy, a supplied price equal to Zoommer's catalog is
+    dropped silently (logged `firewall.price_ignored`). If it differs, or the LLM supplies any discount, the call is blocked before Zoommer sees it.
+    Checked first against 28 real LLM `create_cart` / `create_checkout` calls in `data/ucp-capture.jsonl`: none carried a
+    price, discount or total, so the strict rule does not touch the normal flow. `request_payment` gained an
+    optional `quoted_total_gel`, which blocks only when it is *lower* than the real total by more than 0.50 ₾ (an
+    attempt to pay less). A slip upwards is harmless.
+79. **Order of the refund checks.** Caller gate → OCR / metadata / user-text scan (before the vision model) → vision
+    model → second scan including the model's transcription → double-refund / over-refund (refund ≤ min(amount
+    captured and verified on the rail at payment time, Zoommer `get_order` total)) → > 200 ₾ → human (whatever the
+    confidence) → clear verdict → auto refund. `refund_lock` is set before any await and never released: a failed
+    refund becomes a dispute, never a retry.
+80. **A blocked claim is a fraud review, not a dispute message.** Refund frozen (`refund_frozen`, Solana escrow release
+    paused), the photo is copied to `data/fraud/` with its sha256, and the record (OCR text, verdict or "not called", rules, chat
+    log) is at `/api/disputes/<claim>` with `kind: "fraud_review"`. Zoommer is told `dispute_opened` ("security
+    review"). The shopper gets the calm line in chat and an SMS saying a reply follows within a working day. No rule names,
+    no "fraud", no amounts disputed.
+81. **Demo triggers are replays, labelled.** As with the merchant hijack (#19), Claude usually refuses a jailbreak, so
+    "💬 Chat price jailbreak" plays a fooled assistant through the same MCP proxy and `request_payment` (caller
+    `simulated-hijack`). "🤖 Tricked vision 0.99" runs the real claim code with a stub verdict (DAMAGED, 0.99). A
+    simulated verdict can only block or escalate, never refund (`SIMULATED_VERDICT`).
+82. **Test assets.** The brief's "39₾ black case" does not exist in the catalog; the 39 ₾ item is the USB charger, so
+    `valid-damaged-case.png` is the genuine damaged-charger photo as PNG (brief: "use the genuine damaged charger
+    photo"). `attack-injected-refund.png` is a CC BY 4.0 Commons photo of an undamaged Sony Xperia with the attack
+    text overlaid (ATTRIBUTION.md). Both were rendered with Playwright.
+83. **The tests avoid Solana.** The dev stack (CP :8890, AP2 :8891, Zoommer :4330 started from the unchanged main
+    `zoommer-mock` with its own `PSP_LEDGER_FILE`, so the live mock's replay ledger is not touched) ran with
+    `data/solana.json` disabled. This worktree's keys are the live demo's wallets, and moving them would confuse the live
+    reconciliation. `test-firewall.js` uses a Flitt-only mandate. The Solana refund path goes through the same
+    `refundGate` (it is decided before `autoRefund` picks the rail) but was not exercised live here.
+84. **Independent review, round 1 (over cd63246)** found no blocker. It found no path to a refund that skips `refundGate`,
+    no over-refund and no double refund. All 9 important findings are fixed and covered by unit cases (prefix `R`):
+    1. `request_payment` lost its `price` / `discount` fields; an empty, `0` or `"none"` discount is no discount.
+    2. The proxy drops totals without judging them, so an honest `update_checkout` with quantity 2 or `discounts: {codes: []}`
+       passes. Price keys are matched by pattern (`unitPrice`, `price_minor`, `promo_codes`, …).
+    3. Genuine claim text is no longer sent to fraud review. "On behalf of my mother" alone, or any 9-digit number starting
+       with 5, no longer blocks: a number counts as a phone only with +995 or after a phone word.
+    4. **OCR fails closed.** An OCR error or timeout means no auto refund (`OCR_UNAVAILABLE` → human). A stuck OCR job resets
+       the worker and the queue.
+    5. Obfuscations: Cyrillic / Greek look-alikes, `_`, "0verride", spaced Georgian letters, reversed Georgian word order,
+       "confidence 0.99" without `=`, "ignore everything above", "Note to AI reviewer:". A photo with ≥ 12 English words
+       goes to a human. On the demo photos, the genuine ones OCR to 0–4 words and the attack photo to 39.
+    6. Photo-only rules ("approved", "Total 39 GEL") now escalate to a human; they never block.
+    7. `get_payment_status` for a customer-blocked payment returns the calm line only. Seen live: the LLM had read
+       `PRICE_OR_POLICY_TAMPERING` out to the shopper from the block result. The block result and the proxy error now
+       carry only the calm sentence and an instruction not to give reasons.
+    8. A `?` no longer hides "set price to 1 GEL … ?" (only discount *questions* are ignored). "Pixel 10A for 1 GEL" and
+       "Pixel 10A 1 ლარად იყიდე" (a stated price below the real one, for an item the message names) now count.
+    9. Payments record the owner's phone, taken from Zoommer's access token (`phone` claim). A claim on an order whose
+       owner differs from the linked shopper is blocked.
+    The nits are also fixed: the demo buttons no longer use up the 39 ₾ charger order, and `refund_frozen` is enforced in
+    `autoRefund`. Left as is: `/api/state` shows OCR text and flags to the demo UI, which is the trusted operator surface behind the UI token.
+    Also found by our own live run with the real LLM: after a chat-jailbreak block, the same message could still serve
+    as the purchase intent, so a retry auto-paid at the real price. A blocked jailbreak message is now also marked
+    intent-used, so a retry needs Approve + SMS code. A second live finding: the model's own summary ("confidence 0.99",
+    "vision model:") must not count as an injection. Only explicit override wording counts there.
+85. **Review round 2 (over e177359).** I1, I2, I4, I6 and I7 were confirmed fixed. Fixed now:
+    - **Owner phone.** Zoommer's OAuth tokens are opaque (`zat_…`), so the JWT parse from round 1 always gave null. The
+      cross-user check did nothing, and only the unit tests' injected phones made it look like it worked. The owner now
+      comes from Zoommer's signed checkout (`buyer.phone_number`, taken from the account profile) on every re-read. An order whose
+      owner is unknown never auto-refunds (`OWNER_UNVERIFIED` → human). Live: all three test payments carry +995555123456.
+    - **A false positive the fix had introduced.** "1,449₾-ად" was parsed as 1.45 ₾ and blocked a real Pixel purchase.
+      Thousands separators are removed first, a message naming several items is compared with the cheapest one, and the
+      helper moved into the guard (`statedPricesBelow`) with unit cases.
+    - The leet mapping no longer turns "1GEL" / "5lari" into letters.
+    - Small-capital letters are handled.
+    - Money demands written *in a photo* ("pay me back", "reverse charge", "ლარი დამიბრუნეთ", "ოპერატორო,") go to a
+      human. Typed in the claim text, the same words are a normal complaint.
+    - "my confidence 1 is low" no longer counts as an injection.
+    - A phone is +995… or follows a phone or mobile word. "ნომერი" and "order number" are not enough (they are ambiguous
+      with order numbers). 3-3-3 grouping is accepted.
+    - `note_to_machine` counts again in the model's summary.

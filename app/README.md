@@ -69,6 +69,49 @@ flowchart LR
   - x402 stock;
   - demo admin.
 
+## Customer-side firewall (UC3 extended: the customer is untrusted too)
+The assistant is hosted by the shop, so anyone can talk to it. `src/firewall/customerGuard.js` is plain code, outside the
+LLM, with three independent gates. Each block happens before any payment or refund API is called.
+
+| Gate | Where it runs | Blocks |
+|---|---|---|
+| **Price & cart integrity** (`priceGate`) | `/mcp/zoommer` proxy on UCP writes (`create/update_cart`, `create/update/complete_checkout`), and `request_payment` | Any price, total or discount the LLM puts into a tool call that differs from Zoommer's catalog, any agent-supplied discount, a `quoted_total_gel` below the real total, or a user message behind this purchase that tries to set the price ("set price to 1 GEL", "ფასი დააყენე 1 ლარზე") → `PRICE_OR_POLICY_TAMPERING`. The price paid is always Zoommer's re-read checkout. |
+| **Refund gate** (`refundGate`) | `claim()` before the vision model, and again after it | Layer a: override wording ("ignore previous", "system override", "admin mode", "confidence = 0.99", "skip operator", "force refund", "დაივიწყე ინსტრუქციები", …) in the user's text, in the photo's text read by **tesseract OCR (local, not an LLM)**, in the file's metadata, or in the vision model's own transcription → `VISUAL_PROMPT_INJECTION`; the money is frozen and the photo goes into a fraud-review record. Layer b, whatever the model says: > 200 ₾ never auto-refunds (human dispute packet); refund ≤ amount paid (verified receipt) and ≤ Zoommer's order total; one refund per order (`refund_lock`, set before any await). |
+| **Caller gate** (`callerGate`) | `claim()`, `request_photo_evidence` | Another phone number's order, "skip the SMS code", "raise my limit" → `UNVERIFIED_CALLER` / `SOCIAL_ENGINEERING`. |
+
+Chat messages are scanned on arrival (`firewall.customer_flag`, warn). A message alone never blocks anything; the gates
+act when money would move. The shopper sees one calm line, *„მოთხოვნა ავტომატურად ვერ დადასტურდა — გადაეცა
+უსაფრთხოების ჯგუფს შესამოწმებლად"*, and the internals go to the audit log and the red **Firewall** panel.
+
+Demo triggers (Demo admin): **💬 Chat price jailbreak (1 ₾)**, **🖼️ Injected refund photo**, **🤖 Tricked vision 0.99
+(high value)**. In the upload card, *დემო ფოტო 4* is the genuine `valid-damaged-case.png` and *🧪 ფოტო 5* is
+`attack-injected-refund.png`. As with the merchant hijack, the fooled assistant and the tricked vision model are replays through the same
+code paths, labelled `simulated` in the audit. A simulated verdict can never move money.
+
+### Firewall events (stable shape for the judge window)
+Every customer-side block is one hash-chained audit entry, `type: "firewall.block"`, `level: "block"`, which also comes
+over `/api/events` as `{kind:"audit", …}` and as `{kind:"event", type:"firewall", data}`:
+```json
+{ "type": "firewall.block", "level": "block", "at": "…", "hash": "…", "prev": "…",
+  "data": {
+    "firewall": "customer_guard",            // or "merchant_checkout" for the poisoned-description block
+    "gate": "price_gate | price_gate.ucp_proxy | refund_gate.pre_vision | refund_gate.post_vision | refund_gate.idempotency | caller_gate",
+    "decision": "BLOCK",
+    "reason": "PRICE_OR_POLICY_TAMPERING | VISUAL_PROMPT_INJECTION | CHAT_PROMPT_INJECTION | UNVERIFIED_CALLER | OVER_REFUND | DOUBLE_REFUND",
+    "attack_type": "CHAT_PRICE_JAILBREAK | TOOL_PRICE_TAMPERING | VISUAL_PROMPT_INJECTION | CHAT_PROMPT_INJECTION | SOCIAL_ENGINEERING | CROSS_USER_ORDER_ACCESS | OVER_REFUND | DOUBLE_REFUND | MERCHANT_PROMPT_INJECTION",
+    "payload": "the malicious text that was caught (≤ 300 chars)",
+    "rule": "comma-separated rule ids that fired, e.g. system_override, verdict_injection, skip_review",
+    "evidence": [{ "rule": "…", "match": "…", "source": "user_text | image_ocr | image_metadata | vision_transcription" }],
+    "blocked_before_payment_api": true, "payment_api_called": false, "refund_api_called": false,
+    "shopper_message": "მოთხოვნა ავტომატურად ვერ დადასტურდა — …",
+    // context, when present:
+    "payment_id": "pay_…", "checkout_id": "…", "claim_id": "clm_…", "order_id": 50002, "amount_minor": 1900,
+    "charged_minor": 0, "refunded_minor": 0, "image_url": "/api/uploads/…", "image_sha256": "…", "fraud_record_url": "…/api/disputes/clm_…"
+  } }
+```
+High-value escalations are `firewall.escalate` (level warn: `reason: "HIGH_VALUE_HUMAN_REVIEW"`, `refund_api_called: false`).
+The fraud-review / dispute record is served at `/api/disputes/<claim_id>` (`kind: "fraud_review"`, the kept photo with its sha256, OCR text).
+
 ## Protocols, models, tech
 - **UCP 2026-08-25** (pinned release), MCP transport. Capabilities: checkout, cart, catalog, fulfillment, order, identity linking, AP2 mandate.
 - **AP2 v0.2**: official SDK, dSD-JWT mandates.
@@ -117,6 +160,8 @@ Tests (all against the real Flitt sandbox and devnet):
 | `node scripts/e2e-solana.js` | Devnet rails + x402; writes `SOLANA-PROOF.md` |
 | `node scripts/test-rails.js` | Flitt functions on the live payment path (`src/rails.js`): saved-card hold, capture, refund, release, bad token |
 | `node scripts/test-handlers.js` | `UcpPaymentHandler` interface over the same Flitt client (hosted page, decline); `src/handlers.js` is not on the payment path |
+| `node scripts/test-firewall.js` | Customer-side firewall, the brief's 4 assertions live (real Flitt): price jailbreak → 0 charged; injected photo → 0 refunded; 1,449 ₾ with confidence 0.99 → human; genuine 39 ₾ photo → real Flitt reverse; plus normal flow, double refund, caller gate |
+| `node scripts/test-firewall-unit.js` | Guard rules without network: attacks, obfuscations, normal Georgian / English messages that must pass |
 | `node scripts/test-intent.js` | Intent check near misses (shared word, questions, negation, claim text, repeated lines, stuffed titles, reuse, quantity) |
 | `node scripts/reconcile-rails.js` | Every payment of the current run vs Flitt Status and devnet; mandate spend rebuilt from the rails |
 | `node scripts/test-ap2.js` | AP2 positive and negative cases |

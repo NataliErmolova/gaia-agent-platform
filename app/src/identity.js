@@ -45,7 +45,7 @@ export async function callback({ code, state, iss, error }) {
   const t = await r.json().catch(() => ({}));
   if (!r.ok || !t.access_token) { audit('identity.link_failed', { status: r.status, error: t.error }, 'block'); return { ok: false, error: t.error || r.status }; }
   S.pendingLink = null;
-  S.identity = { access_token: t.access_token, refresh_token: t.refresh_token, scope: t.scope, expires_at: Date.now() + (t.expires_in || 3600) * 1e3, linked_at: new Date().toISOString() };
+  S.identity = { access_token: t.access_token, refresh_token: t.refresh_token, scope: t.scope, expires_at: Date.now() + (t.expires_in || 3600) * 1e3, linked_at: new Date().toISOString(), phone: null };   // phone: from Zoommer's signed checkout buyer (payments.js inspect)
   audit('identity.linked', { scope: t.scope, expires_in: t.expires_in, token_type: t.token_type, pkce: 'S256 verified by Zoommer' }, 'ok');
   emit('identity', { linked: true, scope: t.scope });
   return { ok: true };
