@@ -351,7 +351,8 @@ app.post('/api/claim', async (q, s) => {
 async function cardCheck() {
   if (!S.cardPending) return { saved: !!S.card, masked: S.card?.masked };
   const r = await flitt.status(S.cardPending);
-  if (r.order_status === 'approved' && r.rectoken && flitt.verify(r)) {
+  // verification orders (1 GEL) are reversed by Flitt right after approval: a reversed order still carries the rectoken
+  if (['approved', 'reversed'].includes(r.order_status) && r.rectoken && flitt.verify(r)) {
     S.card = { rectoken: r.rectoken, masked: r.masked_card }; S.cardPending = null;
     audit('card.saved', { masked_card: r.masked_card, sha1_signature: 'verified', rectoken: 'stored in control plane vault only' }, 'ok');
     chat({ role: 'system', text: `💳 ბარათი ${r.masked_card} შენახულია Flitt-ზე (მხოლოდ ტოკენი, კონტროლის სისტემაში).` }); emit('card', {}); P.onCardSaved();
@@ -360,7 +361,10 @@ async function cardCheck() {
 }
 app.post('/api/card/start', async (q, s) => {
   // one onboarding at a time: reopening the panel (or re-rendering a card) reuses the open Flitt page for 15 minutes
-  if (S.cardPending && S.cardPendingUrl && Date.now() - (S.cardPendingAt || 0) < 15 * 60e3) return s.json({ checkout_url: S.cardPendingUrl, reused: true });
+  if (S.cardPending && S.cardPendingUrl && Date.now() - (S.cardPendingAt || 0) < 15 * 60e3) {
+    const c = await cardCheck().catch(() => ({}));   // reuse only a page that is still open (not paid, declined or expired)
+    if (S.cardPending && ['created', 'processing', undefined].includes(c.order_status)) return s.json({ checkout_url: S.cardPendingUrl, reused: true });
+  }
   const order_id = `gaia-cp-card-${Date.now()}`; S.cardPending = order_id; S.cardPendingAt = Date.now(); S.cardPendingUrl = null;
   const r = await flitt.checkoutUrl({ order_id, order_desc: 'Zoommer assistant: save card (1 GEL verification)', amount: 100, required_rectoken: 'Y', verification: 'Y', response_url: `${C_BASE}/card-done` });
   if (S.cardPending === order_id) S.cardPendingUrl = r.checkout_url || null; audit('card.onboarding', { order_id, response_status: r.response_status }); s.json({ checkout_url: r.checkout_url });

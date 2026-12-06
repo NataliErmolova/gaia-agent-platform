@@ -198,10 +198,10 @@ function wireReserve(box, p, max) {
 // ---------- card sheet: the shopper adds a card on Flitt's own page (the assistant never sees it) ----------
 const brand = m => /^4/.test(m || '') ? 'Visa' : /^5/.test(m || '') ? 'Mastercard' : 'ბარათი';
 const cardChip = c => `<span class="cardchip">${brand(c.masked)} •••• ${esc(String(c.masked || '').slice(-4))} <small>შენახულია ✓</small></span>`;
-let sheetUrl = null, sheetAt = 0;
+let sheetUrl = null;
 async function openCardSheet() {
   $('#sheetBody').innerHTML = '<div style="padding:40px;text-align:center"><span class="spin"></span></div>'; $('#sheetbg').classList.add('open');
-  const r = sheetUrl && Date.now() - sheetAt < 14 * 60e3 ? { checkout_url: sheetUrl } : await api('/card/start', {}); if (r.checkout_url && r.checkout_url !== sheetUrl) sheetAt = Date.now(); if (!r.checkout_url) { $('#sheetBody').innerHTML = '<div class="err" style="padding:20px">გვერდი ვერ გაიხსნა — სცადეთ ხელახლა.</div>'; return; }
+  const r = await api('/card/start', {}); if (!r.checkout_url) { $('#sheetBody').innerHTML = '<div class="err" style="padding:20px">გვერდი ვერ გაიხსნა — სცადეთ ხელახლა.</div>'; return; }
   sheetUrl = r.checkout_url; $('#sheetBody').innerHTML = `<div class="sz"><iframe src="${esc(r.checkout_url)}" title="Flitt — ბარათის დამატება" allow="payment"></iframe></div>`; fitSheet();
 }
 // Flitt's card form needs ~720 px of height for its Pay button to show. The frame is scaled down (to 60 % at most) so the
