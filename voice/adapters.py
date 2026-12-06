@@ -885,8 +885,8 @@ async def on_cp_event(e: dict):
         if in_window(phone, "system"):
             say(phone, re.sub(r"^[^\w\[]+", "", e.get("text", ""))[:240])
     elif e.get("role") == "assistant" and e.get("kind") == "chat" and e.get("text", "").startswith("🔔"):  # watcher fired (no LLM)
-        m = re.search(r"#(AP2-\d+)", e["text"])
-        if m and m.group(1) in load(phone)["owned"]:
+        m = e.get("mandate_id") or (re.search(r"#(AP2-\d+)", e["text"]) or [None, None])[1]   # the CP sends the watch id beside the text
+        if m and (m in load(phone)["owned"] or (SESSIONS.get(phone) or {}).get("call_id")):   # same shopper: an active call hears watch news from any channel
             say(phone, e["text"][1:].strip()[:260])
 
 

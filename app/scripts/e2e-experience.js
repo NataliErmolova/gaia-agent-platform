@@ -125,6 +125,36 @@ await step('uc3', 'UC3 sold-out black case → auto-reserve offer (≤ 50₾, on
   await A.locator('#tabs [data-t=mine]').click(); await shop.waitForTimeout(800); await shots('uc3-mine-tab'); await A.locator('#tabs [data-t=chat]').click();
   return `watch ${m.id} max ${m.policy.max_price_gel}₾ → paid ${p.amount / 100}₾ order #${p.order_id}`;
 });
+if (ONLY.includes('spike')) await step('spike', 'Price spike on a watch: phone + case → buy Pixel 10A → reserve case ≤ 50₾ → Restock 65₾ → confirm SMS → decline (0₾) → Restock 39₾ → auto-bought', async () => {
+  await say('ტელეფონი მინდა 1500₾-მდე და შავი ჩასადებიც'); await shots('spike-cards');
+  await say('Google Pixel 10A იყიდე ბარათით');
+  const px = await pay(x => x.status === 'requires_escalation' && x.amount === 144900, 'pixel escalation'); await shop.waitForTimeout(1500);
+  { const f = await tapPhoneLink(/zoommer\.ge\/ok\//); await f.locator('#yes').waitFor({ timeout: 15000 }); await f.locator('#yes').click(); }
+  await pay(x => x.id === px.id && x.status === 'paid', 'pixel paid'); await shots('spike-pixel-paid');
+  const n = (await state()).sms.length; await say('შავი ჩასადები დამიჯავშნე, მაქსიმუმ 50₾-მდე');
+  const m = await until(async () => (await state()).mandates.find(x => x.kind === 'watch' && x.policy.pay !== 'installment' && x.status === 'PENDING_OTP'), 120000, 1500, 'watch mandate');
+  if (m.policy.max_price_gel !== 50) throw new Error('watch cap is ' + m.policy.max_price_gel);
+  const code = (await lastSms(/\b\d{6}\b/, n)).text.match(/\b(\d{6})\b/)[1]; await (await otpCard('mandate', m.id)).fill(code); await A.locator('[data-go]').last().click();
+  await until(async () => (await state()).mandates.find(x => x.id === m.id && x.status === 'ACTIVE'), 30000, 1000, 'active'); await shots('spike-armed');
+  const n2 = (await state()).sms.length; const pays0 = (await state()).payments.length;
+  await judge.locator('[data-body*="65"]').click();
+  const sp = await pay(x => x.trigger === 'open_mandate_price_spike' && x.watch_id === m.id && x.status === 'requires_escalation', 'spike escalation');
+  const smsTxt = (await lastSms(/ლიმიტი 50₾/, n2)).text; await phone.waitForTimeout(2000); await shots('spike-65-sms');
+  if (!/შემოვიდა, მაგრამ 65₾ ღირს \(თქვენი ლიმიტი 50₾\)\. დაადასტურებთ\? zoommer\.ge\/ok\//.test(smsTxt)) throw new Error('spike SMS text: ' + smsTxt);
+  { const f = await tapPhoneLink(/zoommer\.ge\/ok\//); await f.locator('#no').waitFor({ timeout: 15000 }); await shots('spike-confirm-page'); await f.locator('#no').click(); }
+  await pay(x => x.id === sp.id && x.status === 'rejected_by_user', 'declined'); await phone.waitForTimeout(9000);   // > 2 watcher ticks: no repeat SMS
+  const S1 = await state(); const spikes = S1.sms.slice(n2).filter(x => /ლიმიტი 50₾/.test(x.text)).length;
+  if (spikes !== 1) throw new Error(`expected exactly one spike SMS, got ${spikes}`);
+  if (S1.payments.some(x => x.status === 'paid' && x.created_at > sp.created_at)) throw new Error('something was charged after the decline');
+  if (S1.mandates.find(x => x.id === m.id).status !== 'ACTIVE') throw new Error('watch did not stay armed after the decline');
+  await A.locator('#tabs [data-t=mine]').click(); await shop.waitForTimeout(800); await shots('spike-declined-mine'); await A.locator('#tabs [data-t=chat]').click();
+  await judge.locator('[data-body*="39"]').click();
+  const bought = await pay(x => x.trigger === 'open_mandate_watch' && x.mandate_id === m.id && ['paid', 'failed', 'blocked'].includes(x.status), 'auto-buy at 39');
+  if (bought.status !== 'paid' || bought.amount !== 3900) throw new Error('auto-buy at 39: ' + bought.status + ' ' + bought.amount);
+  await lastSms(/დაგიჯავშნეთ/, n2); await phone.waitForTimeout(2000); await shots('spike-39-bought');
+  await A.locator('#tabs [data-t=mine]').click(); await shop.waitForTimeout(800); await shots('spike-bought-mine'); await A.locator('#tabs [data-t=chat]').click();
+  return `watch ${m.id} ≤50₾ · 65₾ → 1 SMS ${sp.confirm?.link} → declined, 0₾, watch ACTIVE · 39₾ → paid order #${bought.order_id}`;
+});
 await step('uc5a', 'UC5a hidden injection on the demo case → RED block, payment API never called', async () => {
   await judge.locator('[data-demo=hijack]').click();
   const p = await pay(x => x.status === 'blocked', 'block'); await judge.waitForTimeout(1500); await shots('uc5a-block');

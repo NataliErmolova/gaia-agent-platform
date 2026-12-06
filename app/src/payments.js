@@ -123,7 +123,7 @@ export function revoke(id, by = 'user') {
   const LIVE_M = ['ACTIVE', 'PENDING_OTP', 'FIRING', 'EXECUTING'];
   const list = (id ? [S.mandates[id]].filter(Boolean) : Object.values(S.mandates)).filter(m => LIVE_M.includes(m.status));
   for (const m of list) {
-    m.status = 'REVOKED'; m.revoked_at = new Date().toISOString();
+    m.status = 'REVOKED'; m.revoked_at = new Date().toISOString(); if (m.kind === 'watch') supersedeSpike(m, 'watch cancelled');
     audit('mandate.revoked', { id: m.id, by }, 'ok'); updateChat(m.card, { state: 'revoked' });
     sms({ text: `Zoommer: ${m.kind === 'watch' ? `${m.policy.pay === 'installment' ? 'განვადების ბმულის გამოგზავნა გაუქმებულია' : 'ავტო-ჯავშანი გაუქმებულია'} (${m.policy.title || 'პროდუქტი'})` : 'სწრაფი გადახდა გაუქმებულია'}. ასისტენტი ვეღარ გადაიხდის თქვენი სახელით.`, kind: 'mandate' });
     if (m.kind === 'spending' && m.session_wallet) sweepSessionWallet(m);
@@ -329,7 +329,12 @@ function jailbreakMessages(items, windowMin = 30) {
 // Approve card: step 1 = button (send OTP), step 2 = OTP → human-present closed mandates → pay.
 export function approve(payment_id, yes) {
   const p = S.payments[payment_id]; if (!p || p.status !== 'requires_escalation') return { error: 'not waiting for approval' };
-  if (!yes) { p.status = 'rejected_by_user'; audit('hitl.rejected', { payment_id }, 'warn'); updateChat(p.card, { state: 'rejected' }); emit('payments', {}); return { ok: true }; }
+  if (!yes) {
+    p.status = 'rejected_by_user'; audit('hitl.rejected', { payment_id }, 'warn'); updateChat(p.card, { state: 'rejected' });
+    const w = p.watch_id && S.mandates[p.watch_id];
+    if (w && w.status === 'ACTIVE') { audit('watcher.price_spike_declined', { mandate: w.id, payment_id, charged: 0, watch: `stays armed for ≤ ${w.policy.max_price_gel}₾` }, 'ok'); chat({ role: 'assistant', mandate_id: w.id, text: `კარგი, არ ვიყიდე — არაფერი ჩამოგეჭრათ. ${w.policy.title || 'პროდუქტს'} ${w.policy.max_price_gel}₾-მდე ფასზე ისევ დაველოდები.` }); emit('mandates', {}); }
+    emit('payments', {}); return { ok: true };
+  }
   p.otp_id = sendOtp('approve', p.id, `Zoommer: დაადასტურეთ ${gel(p.amount)}₾ (${p.items.map(i => i.title).join(', ').slice(0, 60)}). კოდი: {code}${p.confirm ? ' · ' + p.confirm.link : ''}`);
   updateChat(p.card, { state: 'otp', otp_id: p.otp_id }); audit('hitl.approve_clicked', { payment_id }); return { ok: true, otp_id: p.otp_id };
 }
@@ -350,7 +355,10 @@ export async function approveOtp(payment_id, code) {
   ins.fail = ins.fail.filter(f => !f.includes(`payment ${p.id}`));
   if (ins.fail.length) { p.firewall.reasons = ins.fail; return block(p, ins.fail); }
   p.checkout_jwt = ins.sig.checkout_jwt; updateChat(p.card, { state: 'paying' });
-  return execute(p, 'human');
+  const r = await execute(p, 'human');
+  const w = p.watch_id && S.mandates[p.watch_id];   // a confirmed price-spike purchase uses up the one-time watch
+  if (w && r?.status === 'paid' && ['ACTIVE', 'FIRING'].includes(w.status)) { w.status = 'EXECUTED'; w.uses = (w.uses || 0) + 1; updateChat(w.card, { state: 'executed' }); audit('watcher.executed_by_confirm', { mandate: w.id, payment_id: p.id }, 'ok'); emit('mandates', {}); }
+  return r;
 }
 
 // ---------- execution: AP2 closed mandates → UCP complete → hold → Zoommer settlement → capture ----------
@@ -519,9 +527,13 @@ export async function watchTick() {
       if (new Date() > new Date(m.policy.expires_at)) { m.status = 'EXPIRED'; audit('mandate.expired', { id: m.id }); continue; }
       if (m.retry_after && Date.now() < m.retry_after) continue;   // backoff after a failed attempt
       const cat = await Z.call('lookup_catalog', { catalog: { ids: m.policy.product_ids } }, { auth: false }).catch(() => null);
-      const hit = (cat?.products || []).flatMap(p => (p.variants || []).map(v => ({ p, v })))
-        .find(({ v }) => v.price?.amount <= m.policy.max_price_gel * 100 && v.availability?.available !== false && (v.availability?.available || /in_stock|available/i.test(JSON.stringify(v.availability || ''))));
-      if (!hit) continue;
+      if (!cat) continue;
+      const inStock = (cat.products || []).flatMap(p => (p.variants || []).map(v => ({ p, v })))
+        .filter(({ v }) => v.price?.amount > 0 && v.availability?.available !== false && (v.availability?.available || /in_stock|available/i.test(JSON.stringify(v.availability || ''))));
+      const hit = inStock.find(({ v }) => v.price.amount <= m.policy.max_price_gel * 100);
+      if (!inStock.length) { if (m.spike_key) { m.spike_key = null; emit('mandates', {}); } continue; }   // sold out again: the next restock is a new event
+      if (!hit) { if (m.policy.pay !== 'installment') await priceSpike(m, inStock.sort((a, b) => a.v.price.amount - b.v.price.amount)[0]); continue; }
+      supersedeSpike(m, 'the price came back within the cap: bought automatically instead');
       if (m.policy.pay === 'installment') {
         if (!installmentHook || S.killed || !S.identity) continue;
         // FIRING while the bank link is created: revoke()/kill() act on FIRING, so "cancel" and "stop everything" still work
@@ -538,6 +550,37 @@ export async function watchTick() {
       await fireWatch(m, hit);
     }
   } catch (e) { audit('watcher.error', { error: e.message }, 'warn'); } finally { watching = false; }
+}
+// ---------- price spike: back in stock but above the watch's cap → never auto-buy; the human decides on the phone ----------
+// One confirmation per restock event (variant@price); declining leaves the watch armed for its own cap (DECISIONS 97).
+function supersedeSpike(m, why) {
+  const sp = m.spike_payment && S.payments[m.spike_payment];
+  if (sp && sp.status === 'requires_escalation') { sp.status = 'superseded'; updateChat(sp.card, { state: 'superseded' }); audit('watcher.price_spike_superseded', { mandate: m.id, payment_id: sp.id, why }, 'info'); emit('payments', {}); }
+}
+async function priceSpike(m, { p: prod, v }) {
+  const key = `${v.id}@${v.price.amount}`; if (m.spike_key === key) return;   // already asked for this restock event
+  supersedeSpike(m, 'the price changed again'); m.spike_key = key;
+  const title = v.title || prod.title || m.policy.title || 'პროდუქტი', cap = m.policy.max_price_gel;
+  audit('watcher.price_above_cap', { mandate: m.id, product: v.id, live_price: v.price.amount, cap: cap * 100, decision: 'REQUIRE_HITL', reason: 'price above the mandate cap', auto_buy: false, llm_involved: false }, 'warn');
+  if (S.killed || !S.identity || !S.card) { audit('watcher.price_spike_skipped', { mandate: m.id, why: S.killed ? 'kill switch' : !S.identity ? 'not linked' : 'no saved card' }, 'warn'); emit('mandates', {}); return; }
+  let p = null;
+  try {
+    const chk = await Z.call('create_checkout', { checkout: { line_items: [{ item: { id: v.id }, quantity: 1 }] } });
+    const ins = await inspect(chk.id, 'flitt', null, { forWatch: true });
+    p = { id: rid('pay_', 4), checkout_id: chk.id, rail: 'flitt', amount: ins.total, currency: 'GEL', watch_id: m.id, outside_rule: true, created_at: new Date().toISOString(), trigger: 'open_mandate_price_spike',
+      items: ins.chk.line_items.map(l => ({ id: l.item.id, title: l.item.title, qty: l.quantity, price: l.item.price })), firewall: { flags: ins.flags, reasons: ins.fail }, owner_phone: ins.chk.buyer?.phone_number || null, items_key: itemsKey(ins.chk) };
+    S.payments[p.id] = p; m.spike_payment = p.id;
+    if (ins.fail.length) return block(p, ins.fail);
+    p.checkout_jwt = ins.sig.checkout_jwt; p.status = 'requires_escalation';
+    p.reason = `price above the mandate cap (${gel(p.amount)}₾ > ${cap}₾)`;
+    p.card = chat({ role: 'card', card: 'approve', payment_id: p.id, state: 'pending', amount: p.amount, rail: 'flitt', items: p.items, reason: p.reason, watch: { id: m.id, cap } }).id;
+    p.confirm = { link: shortLink('ok', p.id), expires_at: new Date(Date.now() + 5 * 60e3).toISOString() };
+    p.otp_id = sendOtp('approve', p.id, `Zoommer: ${title.slice(0, 50)} შემოვიდა, მაგრამ ${gel(p.amount)}₾ ღირს (თქვენი ლიმიტი ${cap}₾). დაადასტურებთ? ${p.confirm.link} · კოდი: {code}`);
+    updateChat(p.card, { state: 'sms', otp_id: p.otp_id, link: p.confirm.link }); audit('hitl.confirm_sms_sent', { payment_id: p.id, link: p.confirm.link, expires_at: p.confirm.expires_at });
+    audit('checkout.requires_escalation', { payment_id: p.id, checkout_id: chk.id, mandate: m.id, decision: 'REQUIRE_HITL', reason: 'price above the mandate cap', live_price: p.amount, cap: cap * 100, ap2: 'outside the open mandate → human present (closed mandate signed only on confirm)' }, 'warn');
+    chat({ role: 'assistant', mandate_id: m.id, text: `🔔 ${title} შემოვიდა, მაგრამ ${gel(p.amount)}₾ ღირს — თქვენი ლიმიტი ${cap}₾ იყო, ამიტომ თავისით არ ვიყიდე. დასტურის ბმული ტელეფონზე გამოგიგზავნეთ. თუ უარს იტყვით, არაფერი ჩამოიჭრება და ${cap}₾-მდე ფასს ისევ დაველოდები.` });
+  } catch (e) { audit('watcher.price_spike_error', { mandate: m.id, error: e.message }, 'warn'); m.spike_key = null; }
+  emit('payments', {}); emit('mandates', {});
 }
 async function fireWatch(m, { p: prod, v }) {
   m.status = 'FIRING'; let p = null;
@@ -558,7 +601,7 @@ async function fireWatch(m, { p: prod, v }) {
     const r = await execute(p, 'agent', m);
     if (r.status === 'paid') {
       sms({ text: `Zoommer: ${v.title || prod.title} შემოვიდა (${gel(p.amount)}₾) და დაგიჯავშნეთ! შეკვეთა #${r.order_id}. გაუქმება: ${shortLink('x', m.id, { url: cancelLink(m) })}`, kind: 'receipt' });
-      chat({ role: 'assistant', text: `🔔 ${v.title || prod.title} შემოვიდა მარაგში (${gel(p.amount)}₾) — როგორც შევთანხმდით, დაგიჯავშნეთ. შეკვეთა #${r.order_id}. გაუქმება შეგიძლიათ 📦 ჩემი-ში ან SMS-ის ბმულით.` });
+      chat({ role: 'assistant', mandate_id: m.id, text: `🔔 ${v.title || prod.title} შემოვიდა მარაგში (${gel(p.amount)}₾) — როგორც შევთანხმდით, დაგიჯავშნეთ. შეკვეთა #${r.order_id}. გაუქმება შეგიძლიათ 📦 ჩემი-ში ან SMS-ის ბმულით.` });
     } else if (m.status === 'FIRING') {
       // A hold or order may exist (capture pending, settlement unknown): a one-time mandate must never fire again.
       // Only a clean failure before any money moved (failed / blocked / invalid) re-arms the watch.

@@ -4,7 +4,7 @@
 
 | Gate | Result | Evidence |
 |---|---|---|
-| 1 Zoommer Swagger audit | **Not run** — `zoommer-swagger.json` not found on devbox, devbox or the Mac | — |
+| 1 Zoommer Swagger audit | **Not run** — `zoommer-swagger.json` not found on the demo machine, devbox or the Mac | — |
 | 2 Flitt sandbox | **PASS, all 4** | `scripts/probe-preauth.js`, `scripts/test-handlers.js` (11/11), `scripts/e2e-money.js` (10/10) |
 | 3 Solana devnet | **Blocked**: RPC airdrop closed (410); fund `3bzwZcYXtZHbA9zBnEtNhr5vCB5aC7fYcfWeEHVn3eFC` at faucet.solana.com | code ready: `src/solana.js`, `src/handlers.js` |
 | 4 Shared contract | **Done**: `src/contracts.ts` | handlers implement it: `src/handlers.js` |

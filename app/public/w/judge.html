@@ -49,7 +49,7 @@ details summary{cursor:pointer;color:var(--blue);font-size:11px;margin-top:4px}p
 <div class="grid">
   <div class="panel"><h2>Live audit stream <span class="s" style="text-transform:none;letter-spacing:0">click a line for the raw object</span></h2><div id="audit"></div></div>
   <div class="col">
-    <div class="panel" id="blocksP"><h2 style="color:#ff7b72">🛑 Firewall blocks (outside the LLM)</h2><div id="blocks"><div class="empty">none yet</div></div></div>
+    <div class="panel" id="blocksP"><h2 style="color:#ff7b72">🛑 Firewall blocks · human confirms (outside the LLM)</h2><div id="blocks"><div class="empty">none yet</div></div></div>
     <div class="panel"><h2>AP2 mandates (closed + open)</h2><div id="mandates"></div></div>
     <div class="panel"><h2>Payments · verification</h2><div id="payments"></div></div>
     <div class="panel"><h2>Solana devnet · x402 · escrow</h2><div id="wallets" class="wal"></div><div id="x402" style="margin-top:8px"></div></div>
@@ -58,7 +58,7 @@ details summary{cursor:pointer;color:var(--blue);font-size:11px;margin-top:4px}p
   </div>
 </div>
 <div class="bar">
-  <button data-demo="restock">📦 Restock</button><button data-demo="oos">🚫 Force out-of-stock</button><button data-demo="deliver">🚚 Mark delivered</button><button data-demo="reset" class="red">🔄 Reset</button>
+  <button data-demo="restock">📦 Restock</button><button data-demo="restock" data-body='{"productId":900005,"price":65}'>📦 Restock black case at 65₾</button><button data-demo="restock" data-body='{"productId":900005,"price":39}'>📦 Restock black case at 39₾</button><button data-demo="oos">🚫 Force out-of-stock</button><button data-demo="deliver">🚚 Mark delivered</button><button data-demo="reset" class="red">🔄 Reset</button>
   <button class="sm" data-demo="hijack" title="replays a hijacked assistant through the same MCP path">🧪 hijack replay</button><button class="sm" data-demo="release-escrow">🔓 release escrow</button><button class="sm" id="card">💳 card</button>
   <span id="out"></span>
 </div>
@@ -80,15 +80,16 @@ function auditLine(e, live) {
   d.onclick = () => { d.classList.toggle('open'); const s = $('.d', d); s.textContent = d.classList.contains('open') ? JSON.stringify(e, null, 2) : ''; if (!d.classList.contains('open')) s.innerHTML = `<b>${esc(e.type)}</b> ${esc(summary(e))}`; };
   $('#audit').prepend(d); while ($('#audit').children.length > 400) $('#audit').lastChild.remove();
   if (e.type === 'demo.reset') { BLOCKS.length = 0; $('#blocks').innerHTML = '<div class="empty">none since the last reset</div>'; }
-  if (e.level === 'block') addBlock(e);
+  if (e.level === 'block' || (e.type === 'watcher.price_above_cap' && e.data?.decision === 'REQUIRE_HITL')) addBlock(e);
 }
 const BLOCKS = [];
 function addBlock(e) {
   if (e.type === 'sms.sent') return; BLOCKS.unshift(e); const d = e.data || {};
   $('#blocks').innerHTML = BLOCKS.slice(0, 6).map(b => { const x = b.data || {};
-    const rows = [['event', b.type], ['gate', x.gate], ['reason', x.reason], ['attack type', x.attack_type || x.attack || x.kind || (x.flags || []).join(', ')], ['payload', x.payload || x.excerpt || x.text], ['amount charged / refunded', x.charged_minor != null || x.refunded_minor != null ? `${gel(x.charged_minor || 0)} / ${gel(x.refunded_minor || 0)}` : null], ['rule', x.rule || x.rules || (x.reasons || []).join('; ')],
+    const rows = [['event', b.type], ['decision', x.decision], ['gate', x.gate], ['live price / mandate cap', x.live_price != null && x.cap != null ? `${gel(x.live_price)} > ${gel(x.cap)} → no auto-buy, SMS confirm on the phone` : null], ['mandate', x.mandate], ['reason', x.reason], ['attack type', x.attack_type || x.attack || x.kind || (x.flags || []).join(', ')], ['payload', x.payload || x.excerpt || x.text], ['amount charged / refunded', x.charged_minor != null || x.refunded_minor != null ? `${gel(x.charged_minor || 0)} / ${gel(x.refunded_minor || 0)}` : null], ['rule', x.rule || x.rules || (x.reasons || []).join('; ')],
       ['amount', x.amount != null ? gel(x.amount) : x.amount_minor != null ? gel(x.amount_minor) : null], ['refund_api_called', x.refund_api_called], ['blocked_before_payment_api', x.blocked_before_payment_api ?? (x.payment_api_called === false ? true : x.payment_api_called === true ? false : null)], ['audit entry', `${b.at} · ${String(b.hash || '').slice(0, 16)}…`]].filter(r => r[1] != null && r[1] !== '');
-    return `<div class="blk"><h3>🛑 BLOCK · ${esc(b.type)}</h3><dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd class="${k === 'blocked_before_payment_api' ? 'mono' : ''}">${esc(typeof v === 'object' ? JSON.stringify(v) : String(v))}</dd>`).join('')}</dl></div>`; }).join('');
+    const hitl = x.decision === 'REQUIRE_HITL';
+    return `<div class="blk"${hitl ? ' style="border-color:#d4a72c;background:rgba(212,167,44,.10)"' : ''}><h3${hitl ? ' style="color:#e3b341"' : ''}>${hitl ? '🟠 REQUIRE_HITL' : '🛑 BLOCK'} · ${esc(b.type)}</h3><dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd class="${k === 'blocked_before_payment_api' ? 'mono' : ''}">${esc(typeof v === 'object' ? JSON.stringify(v) : String(v))}</dd>`).join('')}</dl></div>`; }).join('');
 }
 function renderMandates() {
   $('#mandates').innerHTML = (ST.mandates || []).slice().reverse().map(m => { const p = m.policy, sp = m.kind === 'spending';
@@ -127,7 +128,7 @@ function renderTop() {
 async function voice() { const v = await api('/w/voice-state'); if (!v || v.configured === false) return; $('#voice').className = ''; $('#voice').innerHTML = v.error ? `<div class="empty">voice server: ${esc(v.error)}</div>` : `<pre>${esc(JSON.stringify(v, null, 2))}</pre>`; }
 let rt; const refresh = () => { clearTimeout(rt); rt = setTimeout(load, 200); };
 async function load() { const s = await api('/state'); if (s.error) return needToken(); ST = s; renderTop(); renderMandates(); renderPayments(); renderWallets(); renderClaims(); }
-$$('[data-demo]').forEach(b => b.onclick = async () => { if (b.dataset.demo === 'reset' && !confirm('Reset demo?')) return; b.disabled = true; const r = await api('/demo/' + b.dataset.demo, {}); b.disabled = false; $('#out').textContent = b.dataset.demo + ': ' + JSON.stringify(r).slice(0, 220); refresh(); });
+$$('[data-demo]').forEach(b => b.onclick = async () => { if (b.dataset.demo === 'reset' && !confirm('Reset demo?')) return; b.disabled = true; const r = await api('/demo/' + b.dataset.demo, b.dataset.body ? JSON.parse(b.dataset.body) : {}); b.disabled = false; $('#out').textContent = b.dataset.demo + ': ' + JSON.stringify(r).slice(0, 220); refresh(); });
 $('#card').onclick = async () => { if (ST.card) { if (confirm('Remove the saved Flitt card?')) await api('/card/forget', {}); return refresh(); } const w = window.open('about:blank', '_blank'); const r = await api('/card/start', {}); if (w) w.location = r.checkout_url; };
 (async () => {
   if (!K) return needToken(); await load(); (await api('/audit?n=250')).forEach(e => auditLine(e)); voice(); setInterval(voice, 4000);
