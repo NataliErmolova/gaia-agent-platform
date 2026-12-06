@@ -5,7 +5,9 @@
 .env
 .demo-secrets.env
 node_modules/
-data/
+/app/data/
+/zoommer-mock/data/
+/voice/data/
 *.log
 *.pid
 *.pem
