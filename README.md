@@ -114,6 +114,8 @@ Solana is a working part of the agent's payment flow, not a separate button:
 - **Why Solana:** instant, cheap and programmable money movement lets us hold funds in escrow, refund in seconds, and
   charge per-request x402 fees. Georgian card rails can't do any of these today.
 
+Pitch deck: [`docs/pitch/SOLANA-DECK.pdf`](docs/pitch/SOLANA-DECK.pdf).
+
 Devnet proof (`app/SOLANA-PROOF.md`; tGEL mint `9WUQzaBF7nebQ71GVwcCZMJfPpt9dXuXhyv4WVZgUuGn`):
 - [escrow hold](https://explorer.solana.com/tx/41XFpGTfnKSS4ZWnVSFn1u3asbWEzmM4BbWzCHGLJ1ZrEodqG7pTpDD54UG9xiWjLrCPSKcgZfNwrMp7d13j2UFF?cluster=devnet)
 - [escrow capture](https://explorer.solana.com/tx/2Yv4xC44VFCZC1jKnWHHxJicFp971DFnbSjrPxWYzRi5yJxQ2gvE41y445xyBFibke3tQhRYTLFbte1mKxU4hLwG?cluster=devnet)

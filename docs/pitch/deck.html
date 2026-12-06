@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Zoommer Agent Pay</title>
+<style>
+@page{size:1280px 720px;margin:0}
+*{box-sizing:border-box}body{margin:0;font:22px/1.4 -apple-system,"Segoe UI",Inter,system-ui,sans-serif;color:#15141a;background:#fff}
+.s{width:1280px;height:720px;padding:64px 80px;position:relative;page-break-after:always;overflow:hidden;display:flex;flex-direction:column}
+.s:last-child{page-break-after:auto}
+.k{font:600 15px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;color:#7b3fe4;margin-bottom:18px}
+h1{font-size:64px;line-height:1.05;margin:0 0 20px;letter-spacing:-.02em}h2{font-size:42px;line-height:1.1;margin:0 0 28px;letter-spacing:-.01em}
+p{margin:0 0 14px}ul{margin:0;padding-left:26px}li{margin:0 0 10px}
+.m{color:#5c5a66}.sm{font-size:17px}.foot{position:absolute;bottom:28px;left:80px;right:80px;display:flex;justify-content:space-between;font-size:14px;color:#8a8794}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:28px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.c{border:1.5px solid #e4e1ec;border-radius:14px;padding:20px 22px;background:#faf9fc}.c b{display:block;font-size:22px;margin-bottom:6px}.c p{font-size:18px;color:#45434d;margin:0}
+.dark{background:#14121a;color:#f4f2f8}.dark .m{color:#b3afc0}.dark .k{color:#b794ff}.dark .foot{color:#8f8a9e}
+.flow{display:flex;align-items:stretch;gap:10px;margin:8px 0 22px}.flow div{flex:1;border-radius:12px;padding:14px 14px;font-size:17px;background:#f1ecfc;border:1.5px solid #d9cbf7}.flow i{align-self:center;font-style:normal;color:#7b3fe4;font-size:24px}
+.flow div b{display:block;font-size:18px;margin-bottom:4px}
+.sol{background:#e9fbf3!important;border-color:#9fe3c4!important}
+table{border-collapse:collapse;width:100%;font-size:17px}td,th{border-bottom:1px solid #e4e1ec;padding:9px 10px;text-align:left;vertical-align:top}th{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:#7b3fe4}
+code{font:15px ui-monospace,Menlo,monospace;background:#f1eff5;padding:1px 5px;border-radius:5px;word-break:break-all}
+a{color:#5b2bd1}
+.big{font-size:30px;line-height:1.35}
+</style></head><body>
+
+<section class="s dark">
+  <div class="k">Solana Track · GAIA National AI Hackathon 2026</div>
+  <h1 style="margin-top:110px">Zoommer Agent Pay</h1>
+  <p class="big m" style="max-width:900px">A Georgian shopping assistant that <b style="color:#fff">cannot overspend</b>. The AI may only ask. An independent control plane decides, pays on Solana devnet escrow, and refunds on chain in seconds.</p>
+  <div class="foot"><span>github.com/NataliErmolova/gaia-agent-platform</span><span>Gaioz Tabatadze · Natali Ermolova</span></div>
+</section>
+
+<section class="s">
+  <div class="k">Problem</div>
+  <h2>AI agents can shop, but they stop at payment</h2>
+  <div class="g3">
+    <div class="c"><b>The LLM can be steered</b><p>Hidden instructions in a product description can push an agent to buy the wrong thing or pay the wrong party.</p></div>
+    <div class="c"><b>The LLM can be wrong</b><p>It can overspend, or say "paid" when nothing was paid. Nobody can let a chatbot hold a card.</p></div>
+    <div class="c"><b>Georgian rails aren't agent-ready</b><p>Georgian shoppers pay by card in GEL and log in with phone + SMS. A saved card token charges any amount, and there are no capped agent permissions.</p></div>
+  </div>
+  <p class="m" style="margin-top:30px">After the purchase it gets worse: there is no standard for automatic refunds, damage disputes or checking what the agent did.</p>
+  <div class="foot"><span>Target users: Georgian online shoppers and the retailers that sell to them (electronics first)</span><span>2</span></div>
+</section>
+
+<section class="s">
+  <div class="k">Solution</div>
+  <h2>The assistant asks. A control plane decides and pays.</h2>
+  <ul class="big" style="font-size:24px">
+    <li><b>Mandates, not trust.</b> The customer's rules ("accessories up to 200₾, 3,000₾ budget, 30 days"; "reserve this case, max 50₾") become signed <b>AP2</b> mandates, confirmed by SMS code.</li>
+    <li><b>Firewall outside the LLM.</b> Every checkout is re-read from the shop over <b>UCP/MCP</b>, re-priced, scanned for injection and matched to what the customer asked for in chat.</li>
+    <li><b>Human at the right moment.</b> Above the limit, outside the rule or above a reservation's cap, the customer confirms on the phone. The AI never sees the code.</li>
+    <li><b>Money verified, not believed.</b> Solana RPC and Flitt Status API confirmation, signed merchant webhooks and a hash-chained audit log.</li>
+  </ul>
+  <div class="foot"><span>Georgian-language chat and voice · Claude Sonnet (MCP tool calling) · Gemini Live</span><span>3</span></div>
+</section>
+
+<section class="s">
+  <div class="k">Solana integration: inside the agent's workflow, not a pay button</div>
+  <h2>Where Solana does the work</h2>
+  <div class="flow">
+    <div class="sol"><b>1 · x402</b>Agent pays a 0.01 tGEL fee to the shop's x402 endpoint for a signed stock answer</div><i>→</i>
+    <div><b>2 · Firewall + AP2</b>Checkout re-read, mandate verified, HITL if needed</div><i>→</i>
+    <div class="sol"><b>3 · Escrow</b>Price in tGEL (SPL, 1₾ = 1) into escrow, AP2 hash in memo</div><i>→</i>
+    <div class="sol"><b>4 · Verify</b>Control plane confirms over RPC before "paid"</div><i>→</i>
+    <div class="sol"><b>5 · Capture or refund</b>Delivered → merchant. Damage photo → refund on chain</div>
+  </div>
+  <div class="g2">
+    <div class="c"><b>On-chain spending cap</b><p>The agent's session wallet holds exactly the mandate cap, so it physically cannot pay more. Revoke empties it back to the customer.</p></div>
+    <div class="c"><b>Programmable escrow for AI purchases</b><p>Funds are protected until delivery. A damage claim under 200₾ is refunded in seconds; above that, the escrow pauses and a human gets a dispute packet.</p></div>
+  </div>
+  <div class="foot"><span>Test funds only: tGEL mint 9WUQzaBF7nebQ71GVwcCZMJfPpt9dXuXhyv4WVZgUuGn (devnet)</span><span>4</span></div>
+</section>
+
+<section class="s">
+  <div class="k">Why Solana</div>
+  <h2>What Georgian card rails can't do today</h2>
+  <table>
+    <tr><th>Need of an agent purchase</th><th>Card rails today</th><th>Solana</th></tr>
+    <tr><td>Hard spending cap per agent</td><td>Saved token charges any amount</td><td>Session wallet funded with exactly the cap</td></tr>
+    <tr><td>Hold funds until delivery</td><td>Preauth expires; no third-party escrow</td><td>Escrow account, release or refund on a rule</td></tr>
+    <tr><td>Refund in seconds after a damage check</td><td>Days, manual</td><td>One transfer, confirmed in seconds</td></tr>
+    <tr><td>Pay per request (agent → merchant API)</td><td>Minimum fees make it impossible</td><td>x402 micro-payments</td></tr>
+    <tr><td>Proof of what was paid and why</td><td>Bank statement</td><td>Public tx + AP2 mandate hash in the memo</td></tr>
+  </table>
+  <div class="foot"><span>Card (Flitt sandbox) stays as the default; Solana is "🛡 protected pay" in the same checkout</span><span>5</span></div>
+</section>
+
+<section class="s">
+  <div class="k">Security and failure scenarios</div>
+  <h2>Shown in the demo, logged in the audit</h2>
+  <div class="g2">
+    <ul style="font-size:20px">
+      <li>Prompt injection in merchant text → blocked before any transaction</li>
+      <li>Hijacked agent replay → blocked, security SMS to the customer</li>
+      <li>Price above the mandate cap → nothing bought, the customer is asked</li>
+      <li>Replayed x402 signature → refused</li>
+    </ul>
+    <ul style="font-size:20px">
+      <li>Out of stock during payment → hold reversed, 0 charged</li>
+      <li>Damage claim, unclear or high value → escrow paused, dispute packet for a human</li>
+      <li>Photo with injected text → refused by the customer-side firewall</li>
+      <li>🔴 Kill switch → all mandates revoked, session wallet emptied</li>
+    </ul>
+  </div>
+  <p class="m sm" style="margin-top:22px">The firewall is deterministic code, not an LLM: same input, same answer. Tests: 174 unit and 32 live firewall checks, 58 agent end-to-end checks, and a Playwright run across all 3 windows.</p>
+  <div class="foot"><span>AP2 v0.2 (SD-JWT ES256) · UCP 2026-08-25 · x402 v2 · OAuth PKCE · JWS ES256 webhooks</span><span>6</span></div>
+</section>
+
+<section class="s">
+  <div class="k">Market</div>
+  <h2>Agent-ready checkout for Georgian online retail</h2>
+  <div class="g2">
+    <div>
+      <p><b>Who pays first:</b> Georgian online retailers. We built against the real catalog of an electronics retailer (Zoommer) and scraped Alta, iStore and Apple City, so the problem is already real.</p>
+      <p><b>Who benefits:</b> shoppers who want "buy it for me" in Georgian, by chat, voice or phone, without handing an AI their card.</p>
+    </div>
+    <div class="c"><b>Why now</b><p>Global agent standards (AP2, UCP, ACP) assume Stripe, Visa and Mastercard. Georgian shops run on local acquirers and SMS login. Whoever bridges them first owns the "agent-ready Georgian merchant" layer, and stablecoin escrow gives that layer refund and dispute guarantees that cards can't.</p></div>
+  </div>
+  <div class="foot"><span>Expansion: other categories, other Georgian merchants (multi-shop agent), then the region</span><span>7</span></div>
+</section>
+
+<section class="s">
+  <div class="k">Business model</div>
+  <h2>Merchants pay for agent sales they can trust</h2>
+  <div class="g3">
+    <div class="c"><b>Per agent order</b><p>A small fee on each order the control plane approves and verifies: mandate, firewall, HITL and audit included.</p></div>
+    <div class="c"><b>Protected-pay escrow</b><p>A fee on escrowed orders. It covers instant refunds and dispute packets that cut support cost.</p></div>
+    <div class="c"><b>x402 merchant APIs</b><p>Merchants earn per-request fees from agents (stock, price, delivery checks); we take a share as the facilitator.</p></div>
+  </div>
+  <p class="m" style="margin-top:28px">Integration is one UCP/MCP endpoint for the shop. The control plane, rails and audit are hosted SaaS.</p>
+  <div class="foot"><span>Proposal; not yet validated with merchants</span><span>8</span></div>
+</section>
+
+<section class="s">
+  <div class="k">On-chain proof (Solana devnet, finalized)</div>
+  <h2>Verify it yourself</h2>
+  <table class="sm">
+    <tr><td>Escrow hold (AP2 memo)</td><td><a href="https://explorer.solana.com/tx/41XFpGTfnKSS4ZWnVSFn1u3asbWEzmM4BbWzCHGLJ1ZrEodqG7pTpDD54UG9xiWjLrCPSKcgZfNwrMp7d13j2UFF?cluster=devnet"><code>41XFpGTfnKSS4ZWnVSFn1u3asbWEzmM4BbWzCHGLJ1ZrEodqG7pTpDD54UG9xiWjLrCPSKcgZfNwrMp7d13j2UFF</code></a></td></tr>
+    <tr><td>Escrow capture</td><td><a href="https://explorer.solana.com/tx/2Yv4xC44VFCZC1jKnWHHxJicFp971DFnbSjrPxWYzRi5yJxQ2gvE41y445xyBFibke3tQhRYTLFbte1mKxU4hLwG?cluster=devnet"><code>2Yv4xC44VFCZC1jKnWHHxJicFp971DFnbSjrPxWYzRi5yJxQ2gvE41y445xyBFibke3tQhRYTLFbte1mKxU4hLwG</code></a></td></tr>
+    <tr><td>Escrow refund</td><td><a href="https://explorer.solana.com/tx/4eXvRu6GFBfCqn9skGpnUFc5cZ7Pd7x3tyeHFYLP7yS9vHa6kBLXpg8AHDw7bWh6TCx7HYTvKJDg7ef83XSqwswy?cluster=devnet"><code>4eXvRu6GFBfCqn9skGpnUFc5cZ7Pd7x3tyeHFYLP7yS9vHa6kBLXpg8AHDw7bWh6TCx7HYTvKJDg7ef83XSqwswy</code></a></td></tr>
+    <tr><td>x402 fee</td><td><a href="https://explorer.solana.com/tx/5sBBHxRKKxd4GXjSUcd8KxPYGkWdLMEWrf1krvkdqfg9bu3zxpQ7WTq3UhTPPft3CU9YFmTe35YHL7umKLgHKRyD?cluster=devnet"><code>5sBBHxRKKxd4GXjSUcd8KxPYGkWdLMEWrf1krvkdqfg9bu3zxpQ7WTq3UhTPPft3CU9YFmTe35YHL7umKLgHKRyD</code></a></td></tr>
+    <tr><td>Protected pay (from the UI)</td><td><a href="https://explorer.solana.com/tx/fmmKBw5vHidAcFkRbXmfNAAmgDqZMigGFxUQ58UuC98Ew2jeV4aaK1gRWHjbEfS5se1VMP2WAF5CGFMuRNzJbq5?cluster=devnet"><code>fmmKBw5vHidAcFkRbXmfNAAmgDqZMigGFxUQ58UuC98Ew2jeV4aaK1gRWHjbEfS5se1VMP2WAF5CGFMuRNzJbq5</code></a></td></tr>
+  </table>
+  <p class="m sm" style="margin-top:16px">More in <code>app/SOLANA-PROOF.md</code>: wallets, mint and the script that produced them (<code>node scripts/e2e-solana.js</code>).</p>
+  <div class="foot"><span>Explorer: cluster=devnet</span><span>9</span></div>
+</section>
+
+<section class="s dark">
+  <div class="k">Team and links</div>
+  <h2>Built in two days at GAIA 2026</h2>
+  <ul style="font-size:24px">
+    <li><b>Gaioz Tabatadze</b>: product; control plane, payment firewall, AP2/UCP, Flitt and Solana rails, 3-window experience, voice</li>
+    <li><b>Natali Ermolova</b>: shop and assistant UX, card-first mandates and the Flitt card page, run scripts, repository</li>
+  </ul>
+  <p style="margin-top:36px">Code: <a style="color:#c9b0ff" href="https://github.com/NataliErmolova/gaia-agent-platform">github.com/NataliErmolova/gaia-agent-platform</a></p>
+  <p class="m">README: architecture, Solana integration, setup &amp; run, real vs mock.</p>
+  <div class="foot"><span>Test funds only · devnet · Flitt sandbox</span><span>10</span></div>
+</section>
+</body></html>
