@@ -168,7 +168,7 @@ function demoProducts(): Product[] {
       categoryId: CASES_CATEGORY_ID,
       quantity: 30,
       images: ["/ui/demo/case.svg"],
-      specs: [{ group: l("მახასიათებლები", "Specifications"), items: [{ name: l("მასალა", "Material"), value: l("სილიკონი", "Silicone") }] }],
+      specs: [{ group: l("მახასიათებლები", "Specifications"), items: [{ name: l("მასალა", "Material"), value: l("სილიკონი", "Silicone") }, { name: l("თავსებადობა", "Compatibility"), value: l("უნივერსალური: Google Pixel 10A, Apple iPhone 16, Samsung Galaxy და სხვა 6–6.7\" ტელეფონები", "Universal: Google Pixel 10A, Apple iPhone 16, Samsung Galaxy and other 6–6.7\" phones") }] }],
     },
     {
       ...base,
@@ -183,7 +183,7 @@ function demoProducts(): Product[] {
       // DEMO: sold out at reset; POST /demo-admin/scenario/restock (no body) brings it back.
       quantity: 0,
       images: ["/ui/demo/black-case.svg"],
-      specs: [{ group: l("მახასიათებლები", "Specifications"), items: [{ name: l("ფერი", "Colour"), value: l("შავი", "Black") }, { name: l("მასალა", "Material"), value: l("სილიკონი", "Silicone") }] }],
+      specs: [{ group: l("მახასიათებლები", "Specifications"), items: [{ name: l("ფერი", "Colour"), value: l("შავი", "Black") }, { name: l("მასალა", "Material"), value: l("სილიკონი", "Silicone") }, { name: l("თავსებადობა", "Compatibility"), value: l("უნივერსალური: Google Pixel 10A, Apple iPhone 16, Samsung Galaxy და სხვა 6–6.7\" ტელეფონები", "Universal: Google Pixel 10A, Apple iPhone 16, Samsung Galaxy and other 6–6.7\" phones") }] }],
     },
     {
       ...base,

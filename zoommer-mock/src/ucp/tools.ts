@@ -63,7 +63,7 @@ const policyLinks = () => [
 
 // ---------------------------------------------------------------- catalog
 
-const IMPORTANT_SPEC = /camera|კამერ|screen size|chipset|internal memory|^ram|operational memory|battery|5g|refresh rate/i;
+const IMPORTANT_SPEC = /camera|კამერ|screen size|chipset|internal memory|^ram|operational memory|battery|5g|refresh rate|compatib|თავსებად|^colou?r$|^ფერი$/i;
 
 function productUrl(id: number | string) {
   return `${config.publicBase}/shop#/product/${id}`;
