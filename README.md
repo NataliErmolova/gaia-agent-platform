@@ -13,6 +13,7 @@ A shopping assistant that buys from Zoommer for the user. Every payment goes thr
 | `app/` | Control plane + chat UI + AP2 sidecar. **Start with `app/README.md`**, then `app/REPORT.md` (what works, evidence, what was not observed), `app/DEMO.md` (demo script), `app/DECISIONS.md`, `app/GAPS.md` |
 | `zoommer-mock/` | Zoommer as a UCP 2026-08-25 merchant (MCP + REST, OAuth AS, order webhooks, x402 stock endpoint, demo back office) |
 | `voice/` | Phone-call prototype (Gemini Live) on the same control plane |
+| `catalog/` | Real phone catalogs scraped from zoommer.ge (used by `zoommer-mock`), Alta, iStore, Apple City: `<shop>/phones.jsonl` (schema `catalog/SCHEMA.md`) + the scrapers. Raw page dumps are not included (re-run the scrapers) |
 | `docs/` | `FINAL-BRIEF.md` (the spec we built to), `HANDOFF.md`, `COMMERCE-FLOW.md`, background and task PDF |
 | `research/` | Notes on Flitt, Solana/x402, Georgian shops' assistants, UCP/AP2 inventories |
 
