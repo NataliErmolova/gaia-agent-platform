@@ -101,15 +101,57 @@ app.post('/mcp/zoommer', async (q, s) => {
       const call = calls.find(c => c?.method === 'tools/call');
       audit('ucp.identity_required', { tool: call?.params?.name, www_authenticate: r.headers.get('www-authenticate') }, 'warn');
       P.showLogin(call?.params?.name || 'checkout');
-      const msg = { ucp: { version: Z.UCP_VERSION, status: 'error' }, messages: [{ type: 'error', code: 'identity_required', severity: 'requires_buyer_input', content: 'The user must log in to Zoommer first. A login card (phone + SMS code) is now shown in the chat; ask the user to complete it, then retry.' }] };
+      const msg = { ucp: { version: Z.UCP_VERSION, status: 'error' }, messages: [{ type: 'error', code: 'identity_required', severity: 'requires_buyer_input', content: 'The user must log in to Zoommer first. A sign-in panel (phone + SMS code; not a bank card) is now shown in the chat. Tell the user in one line to enter the SMS code there; the platform resumes this request by itself after sign-in (do not ask them to repeat it).' }] };
       const out = { jsonrpc: '2.0', id: call?.id ?? null, result: { content: [{ type: 'text', text: JSON.stringify(msg) }], structuredContent: msg, isError: true } }; Z.capture(`assistant-proxy (platform 401 → identity_required): ${callerOf(q)}`, body, 200, JSON.stringify(out), original);
       return s.json(out);
     }
     s.status(r.status); for (const h of ['content-type', 'mcp-session-id']) if (r.headers.get(h)) s.set(h, r.headers.get(h));
     const buf = Buffer.from(await r.arrayBuffer()); if (calls.some(c => c?.method === 'tools/call')) Z.capture(`assistant-proxy: ${callerOf(q)}`, body, r.status, buf.toString(), original); s.send(buf);
+    trackCart(calls, buf.toString());
   } catch (e) { s.status(502).json({ jsonrpc: '2.0', id: calls[0]?.id ?? null, error: { code: -32000, message: 'Zoommer unreachable: ' + e.message } }); }
 });
 app.get('/mcp/zoommer', (q, s) => s.status(405).end());
+// Customer view of the cart (📦 ჩემი + add-to-cart animation): read from Zoommer's own UCP cart responses as they pass
+// the proxy. Display only; prices come from Zoommer's response, never from the LLM. Nothing here decides money.
+function rpcResults(text) {
+  const out = []; const take = j => (Array.isArray(j) ? j : [j]).forEach(x => x && out.push(x));
+  try { take(JSON.parse(text)); } catch { for (const l of text.split('\n')) if (l.startsWith('data:')) { try { take(JSON.parse(l.slice(5))); } catch {} } }
+  return out;
+}
+function trackCart(calls, text) {
+  const byId = new Map(calls.filter(c => c?.method === 'tools/call').map(c => [c.id, c]));
+  for (const res of rpcResults(text)) {
+    const call = byId.get(res.id); const name = call?.params?.name; const sc = res.result?.structuredContent;
+    if (!sc || res.result?.isError) continue;
+    if (['create_cart', 'update_cart', 'get_cart'].includes(name) && sc.id && Array.isArray(sc.line_items)) {
+      const before = new Map((S.cart?.id === sc.id ? S.cart.items : []).map(i => [i.id, i.qty]));
+      const items = sc.line_items.map(l => ({ id: String(l.item?.id), title: l.item?.title || '', price: l.item?.price ?? 0, qty: l.quantity || 1, image: l.item?.image_url || null }));
+      const added = items.filter(i => i.qty > (before.get(i.id) || 0)).map(i => ({ id: i.id, title: i.title, qty: i.qty - (before.get(i.id) || 0) }));
+      const total = (sc.totals || []).find(t => t.type === 'total')?.amount ?? items.reduce((a, i) => a + i.price * i.qty, 0);
+      const changed = items.length !== before.size || items.some(i => before.get(i.id) !== i.qty);
+      S.cart = { id: sc.id, items, total, checkout_id: S.cart?.id === sc.id ? S.cart.checkout_id : null, updated_at: new Date().toISOString() };
+      if (changed) audit('experience.cart', { who: 'assistant', cart_id: sc.id, items: items.map(i => `${i.id}×${i.qty}`), added: added.map(a => a.id), added_titles: added.map(a => a.title), total });
+      emit('cart', { cart: cartView(), added });
+    } else if (name === 'create_checkout' && S.cart && call.params.arguments?.checkout?.cart_id === S.cart.id && sc.id) { S.cart.checkout_id = sc.id; emit('cart', { cart: cartView(), added: [] }); }
+  }
+}
+function cartView() {
+  const c = S.cart; if (!c) return null;
+  const paid = c.checkout_id && Object.values(S.payments).some(p => p.checkout_id === c.checkout_id && ['paid', 'refunded'].includes(p.status));
+  if (paid || !c.items.length) return null;
+  return { id: c.id, items: c.items, total: c.total, count: c.items.reduce((a, i) => a + i.qty, 0), checking_out: !!c.checkout_id };
+}
+onEvent(e => { if (e.kind === 'event' && e.type === 'reset') S.cart = null; });
+// After the sign-in or the card the user's pending request continues by itself (no "კი, დამიჯავშნე" again).
+onEvent(e => {
+  if (e.kind !== 'audit' || !S.pending) return;
+  const kind = e.type === 'identity.linked' ? 'identity' : e.type === 'card.saved' ? 'card' : null;
+  if (!kind || (S.pending.kind !== kind && !(kind === 'identity' && S.pending.kind === 'card'))) return;
+  const p = S.pending; S.pending = null; if (Date.now() - Date.parse(p.at) > 30 * 60e3) return;
+  audit('experience.resume', { after: kind, request: p.text.slice(0, 200), msg_id: p.msg_id });
+  chat({ role: 'system', text: kind === 'identity' ? '✅ Zoommer-ის ანგარიში დაკავშირებულია — ვაგრძელებ.' : '✅ ბარათი დამატებულია — ვაგრძელებ.' });
+  setTimeout(() => { queue.push(`[platform: resume] ${kind === 'identity' ? 'The user just signed in to Zoommer.' : 'The user just saved a card on Flitt.'} Continue their pending request now: "${p.text.replace(/"/g, "'")}"`); drain(); }, 600);
+});
 
 // ---------- control-plane MCP for the assistant (ask-only) ----------
 // who is calling the MCP endpoints (audit label): the chat assistant sends x-mcp-caller: assistant; other local clients
@@ -140,7 +182,7 @@ function payServer(who = 'assistant (LLM)') {
       const p = Object.values(S.payments).filter(x => x.status === 'paid' && (!a.order_id || String(x.order_id) === String(a.order_id))).at(-1);
       if (!p && a.order_id && Object.values(S.payments).every(x => String(x.order_id) !== String(a.order_id))) audit('firewall.customer_flag', { firewall: 'customer_guard', kinds: ['unknown_order'], order_id: a.order_id, action: 'refused: not an order of the linked shopper' }, 'warn');
       if (!p) return { error: 'no paid order found' }; chat({ role: 'card', card: 'upload', payment_id: p.id, order_id: p.order_id, items: p.items }); const link = sendReturnLink(p); return { status: 'upload_card_shown', order_id: p.order_id, sms_upload_link_sent: link }; });
-  tool('link_zoommer_account', 'Show the Zoommer login card (phone + SMS code, OAuth) — e.g. to look up the user\'s orders.', {}, () => (S.identity ? { linked: true } : (P.showLogin('orders'), { status: 'login_card_shown' })));
+  tool('link_zoommer_account', 'Show the Zoommer sign-in panel (phone + SMS code, OAuth; not a bank card) — e.g. to look up the user\'s orders.', {}, () => (S.identity ? { linked: true } : (P.showLogin('orders'), { status: 'login_card_shown' })));
   return s;
 }
 app.post('/mcp/pay', async (q, s) => { const srv = payServer(callerOf(q)); const t = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true }); s.on('close', () => { t.close(); srv.close(); }); await srv.connect(t); await t.handleRequest(q, s, q.body); });
@@ -176,6 +218,24 @@ app.post('/ucp/webhooks/order', async (q, s) => {
     sent.push(ev.type); sms({ text: `Zoommer: შეკვეთა #${o.id} ${ev.type === 'delivered' ? 'მიწოდებულია' : 'გზაშია'}.`, kind: 'info' });
   } else if (ev && ['shipped', 'delivered'].includes(ev.type)) audit('webhook.sms_deduplicated', { order_id: o.id, webhook_id: q.get('webhook-id'), state: ev.type }, 'info');
   P.onOrderEvent(o); emit('orders', {}); s.json({ ok: true });
+});
+
+// ---------- Zoommer website activity (what the shopper does on the shop site itself) ----------
+// Signed by Zoommer's ES256 key (detached JWS over JCS, same as the order webhooks); unsigned, stale or replayed events
+// are refused. Only the fields below are kept, so the shop cannot inject arbitrary audit types.
+const SHOP_TYPES = new Set(['shop.search', 'shop.product_view', 'shop.order_view', 'shop.cart_update', 'shop.otp_requested', 'shop.login', 'shop.checkout', 'shop.payment_start', 'shop.payment_result', 'shop.order_cancel', 'shop.order_return', 'shop.promo_code', 'shop.address_saved']);
+const seenShop = new Map();
+app.post('/shop-events', async (q, s) => {
+  const keys = await Z.zoommerKeys().catch(() => []);
+  const v = await verifyDetached(q.get('x-merchant-signature'), q.body, keys);
+  const b = q.body || {}, age = Math.abs(Date.now() - Date.parse(b.at || 0));
+  if (!v.ok) { audit('shop.rejected', { reason: v.reason, type: String(b.type || '').slice(0, 40) }, 'block'); return s.status(401).json({ error: v.reason }); }
+  if (!SHOP_TYPES.has(b.type) || !(age < 5 * 60e3)) return s.status(400).json({ error: 'unknown type or stale event' });
+  if (seenShop.has(b.id)) return s.json({ ok: true, duplicate: true });
+  seenShop.set(b.id, Date.now()); if (seenShop.size > 2000) seenShop.delete(seenShop.keys().next().value);
+  const d = typeof b.data === 'object' && b.data ? b.data : {};
+  audit(b.type, { ...d, who: 'shopper (website)', source: 'zoommer website', event_id: b.id, signature: 'verified (Zoommer ES256)' }, d.ok === false || d.result === 'failed' ? 'warn' : 'info');
+  s.json({ ok: true });
 });
 
 // ---------- Flitt server callback (only reachable with a public URL); never trusted for money: re-read status ----------
@@ -231,7 +291,7 @@ async function wallets() {
 }
 app.get('/api/state', async (q, s) => s.json({
   phone: S.phone, linked: !!S.identity, identity: S.identity && { scope: S.identity.scope, linked_at: S.identity.linked_at, expires_at: S.identity.expires_at },
-  card: S.card ? { masked: S.card.masked } : null, killed: S.killed, zoommer_admin_token: process.env.DEMO_ADMIN_TOKEN || undefined,  // UI-token holders only (presenter runs the merchant back office)
+  card: S.card ? { masked: S.card.masked } : null, cart: cartView(), killed: S.killed, zoommer_admin_token: process.env.DEMO_ADMIN_TOKEN || undefined,  // UI-token holders only (presenter runs the merchant back office)
   mandates: Object.values(S.mandates).map(P.view), payments: Object.keys(S.payments).map(P.paymentView),
   claims: Object.values(S.claims).map(({ card, packet, ...c }) => ({ ...c, has_packet: !!packet })),
   sms: S.sms.slice(-40), chat: S.chat.slice(-80), audit: verifyChain(), wallets: await wallets(), zoommer: Z_BASE, raceOos: S.raceOos }));
@@ -250,7 +310,10 @@ async function drain() {
   if (busy) return; busy = true;
   while (queue.length) {
     const msg = queue.shift(); emit('typing', { on: true });
-    try { const reply = await runAgent([], platformNotes() + msg, `http://${HOST}:${PORT}`); lastSeen = S.chat.length; chat({ role: 'assistant', text: reply }); }
+    try { const reply = await runAgent([], platformNotes() + msg, `http://${HOST}:${PORT}`); lastSeen = S.chat.length;
+      // written before a sign-in finished: never tell a signed-in user to sign in (the resume turn continues the request)
+      if (S.identity && /Zoommer-ში შესვლ|შესვლაა საჭირო|შესვლა საჭიროა|შედით|შესვლის ფანჯარ|ტელეფონის ნომერი და SMS კოდი/.test(reply) && !/^\s*(შესული ხართ|ბარათი დამატებულია)/.test(reply)) audit('agent.reply_superseded', { why: 'asked to sign in, but the account is linked already', text: reply.slice(0, 200) });
+      else chat({ role: 'assistant', text: reply }); }
     catch (e) { audit('agent.error', { error: e.message.slice(0, 300) }, 'warn'); chat({ role: 'system', text: 'ასისტენტი დროებით მიუწვდომელია: ' + e.message.slice(0, 120) }); }
     emit('typing', { on: false });
   }
@@ -259,7 +322,7 @@ async function drain() {
 app.post('/api/chat', (q, s) => {
   const text = String(q.body.message || '').slice(0, 2000).trim(); if (!text) return s.status(400).json({ error: 'empty' });
   // no_reply: record what the user said without running the assistant (deterministic test suite; same trusted UI token)
-  const u = chat({ role: 'user', text }); audit('chat.user', { text, ...(q.body.no_reply ? { no_reply: true } : {}) });
+  const u = chat({ role: 'user', text, ...(/^[a-z0-9]{4,16}$/.test(q.body.client_id || '') ? { client_id: q.body.client_id } : {}) }); audit('chat.user', { text, ...(q.body.no_reply ? { no_reply: true } : {}) });
   // customer-side firewall: a message alone never blocks anything; it is flagged, and the gates use it when money moves
   const f = G.scanCustomerMessage(text, S.phone); if (f.flagged) { u.guard_hits = f.hits; audit('firewall.customer_flag', { firewall: 'customer_guard', message_id: u.id, kinds: [...new Set(f.hits.map(h => h.kind))], hits: f.hits, action: 'flagged; enforced at payment / refund time' }, 'warn'); } if (!q.body.no_reply) { queue.push(text); drain(); } s.status(202).json({ ok: true });
 });
@@ -270,6 +333,8 @@ app.post('/api/otp', async (q, s) => {
 });
 app.post('/api/approve', (q, s) => s.json(P.approve(q.body.payment_id, q.body.approve !== false)));
 app.post('/api/mandate/revoke', (q, s) => s.json(P.revoke(q.body.id, 'user via UI')));
+app.post('/api/mandate/update', (q, s) => s.json(P.proposeRulesUpdate(q.body.id)));   // re-sign for the saved card (SMS code on the card)
+app.post('/api/mandate/resume', (q, s) => s.json(P.resumeWatch(q.body.id)));
 app.post('/api/kill', (q, s) => s.json(P.kill(!!q.body.on)));
 app.post('/api/identity/start', async (q, s) => { try { const l = await ID.startLink('ui'); chat({ role: 'card', card: 'login', url: l.url, reason: 'ui' }); s.json({ ok: true }); } catch (e) { s.status(502).json({ error: e.message }); } });
 app.post('/api/identity/unlink', async (q, s) => { audit('identity.unlink_requested', { from: q.socket.remoteAddress, ua: String(q.get('user-agent') || '').slice(0, 80) }); s.json(await ID.unlink()); });
@@ -286,20 +351,26 @@ app.post('/api/claim', async (q, s) => {
 async function cardCheck() {
   if (!S.cardPending) return { saved: !!S.card, masked: S.card?.masked };
   const r = await flitt.status(S.cardPending);
-  if (r.order_status === 'approved' && r.rectoken && flitt.verify(r)) {
+  // verification orders (1 GEL) are reversed by Flitt right after approval: a reversed order still carries the rectoken
+  if (['approved', 'reversed'].includes(r.order_status) && r.rectoken && flitt.verify(r)) {
     S.card = { rectoken: r.rectoken, masked: r.masked_card }; S.cardPending = null;
     audit('card.saved', { masked_card: r.masked_card, sha1_signature: 'verified', rectoken: 'stored in control plane vault only' }, 'ok');
-    chat({ role: 'system', text: `💳 ბარათი ${r.masked_card} შენახულია Flitt-ზე (მხოლოდ ტოკენი, კონტროლის სისტემაში).` }); emit('card', {});
+    chat({ role: 'system', text: `💳 ბარათი ${r.masked_card} შენახულია Flitt-ზე (მხოლოდ ტოკენი, კონტროლის სისტემაში).` }); emit('card', {}); P.onCardSaved();
   }
   return { saved: !!S.card, masked: S.card?.masked, order_status: r.order_status };
 }
 app.post('/api/card/start', async (q, s) => {
-  const order_id = `gaia-cp-card-${Date.now()}`; S.cardPending = order_id;
+  // one onboarding at a time: reopening the panel (or re-rendering a card) reuses the open Flitt page for 15 minutes
+  if (S.cardPending && S.cardPendingUrl && Date.now() - (S.cardPendingAt || 0) < 15 * 60e3) {
+    const c = await cardCheck().catch(() => ({}));   // reuse only a page that is still open (not paid, declined or expired)
+    if (S.cardPending && ['created', 'processing', undefined].includes(c.order_status)) return s.json({ checkout_url: S.cardPendingUrl, reused: true });
+  }
+  const order_id = `gaia-cp-card-${Date.now()}`; S.cardPending = order_id; S.cardPendingAt = Date.now(); S.cardPendingUrl = null;
   const r = await flitt.checkoutUrl({ order_id, order_desc: 'Zoommer assistant: save card (1 GEL verification)', amount: 100, required_rectoken: 'Y', verification: 'Y', response_url: `${C_BASE}/card-done` });
-  audit('card.onboarding', { order_id, response_status: r.response_status }); s.json({ checkout_url: r.checkout_url });
-  const poll = setInterval(async () => { const c = await cardCheck().catch(() => ({})); if (c.saved || S.cardPending !== order_id) clearInterval(poll); }, 3000); setTimeout(() => clearInterval(poll), 10 * 60e3);
+  if (S.cardPending === order_id) S.cardPendingUrl = r.checkout_url || null; audit('card.onboarding', { order_id, response_status: r.response_status }); s.json({ checkout_url: r.checkout_url });
+  const poll = setInterval(async () => { const c = await cardCheck().catch(() => ({})); if (S.cardPending !== order_id) clearInterval(poll); }, 3000);   // not c.saved: replacing a card must keep polling setTimeout(() => clearInterval(poll), 10 * 60e3);
 });
-app.all('/card-done', (q, s) => s.type('html').send('<!doctype html><meta charset=utf-8><body style="font:16px system-ui;padding:24px">✅ დაბრუნდით Zoommer-ის ჩატში. <script>setTimeout(()=>window.close(),1500)</script>'));
+app.all('/card-done', (q, s) => cardCheck().catch(() => {}) && s.type('html').send('<!doctype html><meta charset=utf-8><body style="font:16px system-ui;padding:24px">✅ დაბრუნდით Zoommer-ის ჩატში. <script>setTimeout(()=>window.close(),1500)</script>'));
 app.post('/api/card/check', async (q, s) => s.json(await cardCheck()));
 app.post('/api/card/forget', (q, s) => { S.card = null; audit('card.removed', {}); emit('card', {}); s.json({ ok: true }); });
 

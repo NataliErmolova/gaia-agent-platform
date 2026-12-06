@@ -103,6 +103,19 @@ h3.sec{font-size:19px;font-weight:800;margin:56px 0 28px}
 @media (max-width:640px){.za-launch{right:16px;bottom:16px;height:56px;padding:0 16px 0 4px;font-size:14px}.za-av{width:46px;height:46px}.za-box{width:92vw;height:92vh;height:92dvh;border-radius:14px}}
 @media (max-width:1100px){.grid{grid-template-columns:repeat(3,1fr)}.hero{grid-template-columns:1fr}.cats{display:none}.two,.pd{grid-template-columns:1fr}.top nav{display:none}.logo{width:auto}}
 @media (max-width:640px){.grid{grid-template-columns:repeat(2,1fr);gap:20px}.head .wrap{flex-wrap:wrap;height:auto;padding:10px 16px}.search{order:5;flex-basis:100%}.hbtn span,.btn-or span{display:none}.slider{height:260px}.slide img{height:200px}.slide h2{font-size:24px}.cartrow{grid-template-columns:60px 1fr;}}
+/* basket pop-up after the site's own "add to cart": under the cart button, the new line slides in, 5 s (paused on hover/touch) */
+.bask{position:fixed;right:max(12px,calc((100vw - 1290px)/2));top:150px;width:min(380px,calc(100vw - 24px));z-index:70;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 16px 44px rgba(0,0,0,.18);overflow:hidden;
+  transform-origin:calc(100% - 30px) 0;transform:translateY(-10px) scale(.96);opacity:0;visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .28s,visibility 0s .28s}
+.bask.on{transform:none;opacity:1;visibility:visible;transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .28s}
+.bask .bh{display:flex;align-items:center;gap:8px;padding:12px 14px 8px}.bask .bh b{flex:1;font-size:15px}.bask .bh .x{width:30px;height:30px;border:0;background:var(--field);border-radius:50%;cursor:pointer}
+.bask .bl{max-height:min(260px,40vh);overflow:auto;padding:0 14px}
+.bask .bi{display:flex;gap:10px;align-items:center;padding:7px 6px;border-radius:10px;margin:0 -6px}.bask .bi img{width:44px;height:44px;object-fit:contain;border-radius:9px;border:1px solid var(--line);flex:none;background:#fafafa}
+.bask .bi .g{flex:1;min-width:0}.bask .bi .g b{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bask .bi .g span{font-size:12px;color:var(--mut)}
+.bask .bi.new{animation:bdrop .45s cubic-bezier(.2,.8,.2,1) both,bhl 1.8s ease-out .3s both}@keyframes bdrop{from{transform:translateY(-14px);opacity:0}}@keyframes bhl{from{background:var(--or-soft)}to{background:transparent}}
+.bask .bt{display:flex;align-items:center;gap:10px;padding:10px 14px 12px;border-top:1px solid var(--line);margin-top:4px}.bask .bt span{flex:1;font-size:14px}.bask .bt a{background:var(--or);color:#fff;border-radius:10px;padding:8px 14px;font-weight:700;font-size:13px}
+.bask .bp{height:3px;background:var(--line)}.bask .bp i{display:block;height:100%;background:var(--or);transform-origin:0 0}.bask.on .bp i{animation:bcount 5s linear forwards}.bask.hold .bp i{animation-play-state:paused}@keyframes bcount{to{transform:scaleX(0)}}
+@media (max-width:600px){.bask{top:76px;right:12px}}
+@media (prefers-reduced-motion:reduce){.bask,.bask.on{transition:opacity .15s}.bask .bi.new{animation:bhl 1.8s ease-out both}}
 </style>
 </head>
 <body>
@@ -127,6 +140,7 @@ h3.sec{font-size:19px;font-weight:800;margin:56px 0 28px}
   <div class="za-box"><div class="za-bar"><span class="za-av"><svg width="20" height="20" viewBox="0 0 48 48" fill="none" stroke="#e0683c" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M10 14 38 34M8 22l28 18M14 8l28 20M24 4 4 30M34 6 8 40M42 14 18 44"/></svg></span>ზუმერის ასისტენტი<button class="za-x" id="zaClose" type="button" aria-label="დახურვა">✕</button></div></div>
 </div>
 <div id="modal"></div>
+<div class="bask" id="bask" role="status" aria-live="polite"><div class="bh"><b>🛒 კალათა</b><button class="x" id="baskX" aria-label="დახურვა">✕</button></div><div class="bl" id="baskL"></div><div class="bt"><span id="baskT"></span><a href="#/cart" id="baskGo">კალათა</a></div><div class="bp"><i></i></div></div>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -143,6 +157,17 @@ async function api(method, path, body) {
   if (!r.ok) throw Object.assign(new Error(j.userMessage || j.error || r.statusText), { status: r.status, body: j });
   return j;
 }
+function showBasket(newId) {
+  const b = $("#bask"); if (!cart?.items?.length) return;
+  const r = $("#cartBtn").getBoundingClientRect(); if (r.bottom > 0 && innerWidth > 600) b.style.top = r.bottom + 8 + "px";
+  $("#baskL").innerHTML = cart.items.map(i => `<div class="bi${i.productId === newId ? " new" : ""}"><img src="${esc(i.imageUrl)}" alt=""><div class="g"><b>${esc(i.productName)}</b><span>${i.quantity} × ${gel(i.price)}</span></div><b>${gel(i.price * i.quantity)}</b></div>`).join("");
+  $("#baskT").innerHTML = `სულ <b>${gel(cart.totalPrice)}</b> · ${cart.totalCount} ნივთი`;
+  $("#baskL .new")?.scrollIntoView({ block: "nearest" });
+  const bar = b.querySelector(".bp i"); bar.style.animation = "none"; void bar.offsetWidth; bar.style.animation = "";
+  b.classList.remove("hold"); b.classList.add("on");
+  const n = $("#cartBtn .n"); n?.classList.remove("bump"); void n?.offsetWidth; n?.classList.add("bump");
+}
+const hideBasket = () => $("#bask").classList.remove("on");
 function toast(m) { const t = document.createElement("div"); t.className = "toast"; t.textContent = m; document.body.append(t); setTimeout(() => t.remove(), 2600); }
 
 // ---------- login (demo OTP; no real credentials are ever collected) ----------
@@ -182,7 +207,7 @@ function paintCartCount() {
 async function addToCart(id) {
   if (!(await ensureLogin())) return;
   const cur = cart?.items?.find(i => i.productId === id)?.quantity || 0;
-  try { await api("POST", "/v1/Cart", { productId: id, quantity: cur + 1 }); await refreshCart(); toast("დაემატა კალათაში"); }
+  try { await api("POST", "/v1/Cart", { productId: id, quantity: cur + 1 }); await refreshCart(); showBasket(id); }
   catch (e) { toast(e.message); }
 }
 
@@ -476,6 +501,10 @@ addEventListener("keydown", e => { if (e.key === "Escape" && $("#zaBack").classL
 const zaWanted = () => location.hash === "#assistant" || new URLSearchParams(location.search).get("assistant") === "1";
 addEventListener("hashchange", e => { if (location.hash === "#assistant") { za.prevHash = new URL(e.oldURL).hash || "#/"; zaOpen(); } });
 if (zaWanted()) zaOpen();
+$("#bask .bp i").addEventListener("animationend", hideBasket);
+["mouseenter", "touchstart", "focusin"].forEach(t => $("#bask").addEventListener(t, () => $("#bask").classList.add("hold"), { passive: true }));
+["mouseleave", "touchend", "focusout"].forEach(t => $("#bask").addEventListener(t, () => $("#bask").classList.remove("hold"), { passive: true }));
+$("#baskX").onclick = hideBasket; $("#baskGo").onclick = hideBasket;
 </script>
 </body>
 </html>

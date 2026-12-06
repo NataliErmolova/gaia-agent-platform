@@ -34,14 +34,55 @@ const instrumentFor = rail => rail === 'solana'
   ? { id: `solana-tgel-${R.sol.ready() ? R.sol.pub('agent').slice(0, 8) : 'na'}`, type: 'solana_spl', description: 'Capped Solana devnet session wallet (tGEL)' }
   : { id: `flitt-card-${(S.card?.masked || 'none').slice(-4)}`, type: 'card', description: `Flitt saved card ${S.card?.masked || ''}` };
 
+// The card instrument a signed open mandate allows (AP2 payment.allowed_payment_instruments), or null if it allows no card.
+const cardInstrumentOf = m => (m.ap2?.open_payment_payload?.constraints || []).find(c => c.type === 'payment.allowed_payment_instruments')?.allowed?.find(i => i.type === 'card') || null;
+const needsCard = m => m.kind === 'spending' ? m.policy.rails.includes('flitt') : m.policy.pay !== 'installment';
+// A live mandate signed for another card (or for none) cannot pay by card: the AP2 check would refuse it. It is never
+// weakened; instead the shopper re-signs it for the saved card (rulesUpdate) and until then no card payment is attempted.
+export const staleCard = m => !!(m && m.ap2 && needsCard(m) && S.card && cardInstrumentOf(m)?.id !== instrumentFor('flitt').id);
+const cardLabel = () => `${/^4/.test(S.card?.masked || '') ? 'Visa' : /^5/.test(S.card?.masked || '') ? 'Mastercard' : 'ბარათი'} •••• ${(S.card?.masked || '').slice(-4)}`;
+function cardFirst(kind, extra) {   // rules that pay by card are never signed without a card: the card panel comes first
+  notePending('card');
+  const c = chat({ role: 'card', card: 'save_card', for: kind, ...extra });
+  audit('mandate.card_required', { kind, why: 'no saved card: a mandate signed now would name no card instrument' }, 'info');
+  return { status: 'requires_card', card_id: c.id, message: 'No card saved yet. The card panel is shown in chat; nothing was proposed. After the user saves the card, propose the same rules again.' };
+}
+/** Called when a card is saved or replaced: live mandates signed for another card are offered for re-signing. */
+export function onCardSaved() {
+  for (const m of Object.values(S.mandates).filter(x => ['ACTIVE', 'EXECUTED'].includes(x.status) && x.status === 'ACTIVE' && staleCard(x))) {
+    if (m.update_card && S.chat.find(c => c.id === m.update_card && c.state === 'offer' && c.instrument === instrumentFor('flitt').id)) continue;
+    m.update_card = chat({ role: 'card', card: 'rules_update', mandate_id: m.id, kind: m.kind, state: 'offer', policy: m.policy, instrument: instrumentFor('flitt').id, card_label: cardLabel(), old_instrument: cardInstrumentOf(m)?.id || null }).id;
+    audit('mandate.instrument_stale', { id: m.id, signed_for: cardInstrumentOf(m)?.id || null, saved_card: instrumentFor('flitt').id, action: 'offered re-signing; no card payment attempted under it until then' }, 'warn');
+  }
+}
+/** The shopper taps "update my rules": a copy of the rules for the saved card, signed only after the SMS code. */
+export function proposeRulesUpdate(id) {
+  const old = S.mandates[id]; if (!old || old.status !== 'ACTIVE' || !staleCard(old)) return { error: 'nothing to update' };
+  if (old.replacement && S.mandates[old.replacement]?.status === 'PENDING_OTP') return { ok: true, mandate_id: old.replacement };
+  const m = { id: newMandateId(), kind: old.kind, status: 'PENDING_OTP', created_at: new Date().toISOString(), nonce: rid('n_', 8), cancel_token: rid('', 12),
+    policy: JSON.parse(JSON.stringify(old.policy)), replaces: old.id, uses: 0, ...(old.kind === 'spending' ? { spent_minor: old.spent_minor || 0, payments: [] } : {}) };
+  delete m.policy.acceptable; S.mandates[m.id] = m; old.replacement = m.id;
+  m.otp_id = sendOtp('mandate', m.id, `Zoommer: კოდი {code} — წესების განახლება ბარათზე ${cardLabel()} (${m.kind === 'watch' ? `${m.policy.title || 'ჯავშანი'}, მაქს. ${m.policy.max_price_gel}₾` : quickText(m)}). არ გაუზიაროთ სხვას.`);
+  m.card = old.update_card || chat({ role: 'card', card: 'rules_update', mandate_id: old.id, kind: old.kind, policy: old.policy }).id;
+  updateChat(m.card, { state: 'otp', new_mandate_id: m.id, otp_id: m.otp_id, card_label: cardLabel() });
+  audit('mandate.proposed', { id: m.id, kind: `${m.kind} (re-sign of ${old.id} for ${instrumentFor('flitt').id})`, replaces: old.id, policy: m.policy });
+  emit('mandates', {}); return { ok: true, mandate_id: m.id };
+}
+
+// The user's request that is waiting for a sign-in or a card: the platform resumes it by itself afterwards (server.js).
+export function notePending(kind) {
+  const u = [...S.chat].reverse().find(c => c.role === 'user' && !c.claim && !/^\[platform/.test(c.text || ''));
+  if (u) S.pending = { kind, text: u.text, at: new Date().toISOString(), msg_id: u.id };
+}
 // ---------- mandates (AP2 v0.2 open mandates, signed after SMS OTP on the trusted surface) ----------
 function newMandateId() { return `AP2-${S.counters.mandate++}`; }
 export function proposeSpending({ auto_limit_gel = 200, cap_gel = 3000, categories = ['phones', 'accessories'], days = 30, rails = ['flitt', 'solana'] } = {}) {
-  if (!S.identity) return { status: 'identity_required', message: 'Link the Zoommer account first (login card shown in chat).', ...linkCard('mandate') };
+  if (!S.identity) return { status: 'identity_required', message: 'Link the Zoommer account first (sign-in panel shown in chat; it is not a bank card). The request resumes by itself after sign-in.', ...linkCard('mandate') };
   const a = Number(auto_limit_gel), c = Number(cap_gel), d = Number(days);
   if (!(a > 0 && c > 0 && a <= c && c <= 10000 && d > 0 && d <= 90)) return { status: 'invalid', message: 'need 0 < auto_limit ≤ cap ≤ 10000 GEL and 1–90 days' };
   const cats = [...new Set((categories || []).map(x => String(x).toLowerCase()).filter(x => CATS[x] && x !== 'gift_cards'))];
   if (!cats.length) return { status: 'invalid', message: `categories must be among: phones, accessories` };
+  if (rails.includes('flitt') && !S.card) return cardFirst('spending', { policy: { auto_limit_gel: a, cap_gel: c, categories: cats, days: d } });
   const m = { id: newMandateId(), kind: 'spending', status: 'PENDING_OTP', created_at: new Date().toISOString(), nonce: rid('n_', 8), cancel_token: rid('', 12),
     policy: { auto_limit_gel: a, cap_gel: c, categories: cats, rails: rails.filter(r => ['flitt', 'solana'].includes(r)), expires_at: new Date(Date.now() + d * 864e5).toISOString() },
     spent_minor: 0, uses: 0, payments: [] };
@@ -59,6 +100,7 @@ export function proposeWatch({ product_ids = [], max_price_gel, days = 30, title
   const p = Number(max_price_gel), d = Number(days);
   if (!product_ids.length || !(p > 0) || !(d > 0 && d <= 90)) return { status: 'invalid', message: 'need product_ids, max_price_gel > 0, days 1–90' };
   if (pay === 'installment' && p < 50) return { status: 'invalid', message: 'installments start at 50₾' };
+  if (pay !== 'installment' && !S.card) return cardFirst('watch', { policy: { product_ids: product_ids.slice(0, 20), title, max_price_gel: p, days: d } });
   const m = { id: newMandateId(), kind: 'watch', status: 'PENDING_OTP', created_at: new Date().toISOString(), nonce: rid('n_', 8), cancel_token: rid('', 12),
     policy: { product_ids: product_ids.slice(0, 20), title, max_price_gel: p, condition: `in stock AND price ≤ ${p}₾`, rail: 'flitt', pay: pay === 'installment' ? 'installment' : 'card', expires_at: new Date(Date.now() + d * 864e5).toISOString() }, uses: 0 };
   S.mandates[m.id] = m; markMandateMessage([p]);
@@ -71,6 +113,7 @@ export function proposeWatch({ product_ids = [], max_price_gel, days = 30, title
 export async function confirmMandate(id, code) {
   const m = S.mandates[id]; if (!m || m.status !== 'PENDING_OTP') return { error: 'nothing to confirm' };
   const err = checkOtp(m.otp_id, code, 'mandate', id); if (err) return { error: err };
+  if (needsCard(m) && !S.card) return { error: 'ჯერ ბარათი დაამატეთ — წესები ბარათის გარეშე არ ხელმოიწერება.' };   // never sign a card mandate with no card instrument
   const exp = Math.floor(new Date(m.policy.expires_at) / 1000);
   let body;
   if (m.kind === 'spending') {
@@ -102,6 +145,18 @@ export async function confirmMandate(id, code) {
   Object.assign(m, { status: 'ACTIVE', activated_at: new Date().toISOString(), ap2: t });
   audit('ap2.open_mandate.signed', { id: m.id, kind: m.kind, vct: ['mandate.checkout.open.1', 'mandate.payment.open.1'], issuer_kid: t.issuer_kid, cnf_kid: t.cnf_kid,
     open_checkout_hash: t.open_checkout_hash, constraints: t.open_payment_payload.constraints.map(c => c.type) }, 'ok');
+  if (m.replaces) {   // re-signed for the new card: the old signature is revoked (no "cancelled" SMS: the rules continue)
+    const old = S.mandates[m.replaces];
+    if (old && ['ACTIVE', 'PENDING_OTP'].includes(old.status)) { old.status = 'REVOKED'; old.revoked_at = new Date().toISOString(); old.replaced_by = m.id; audit('mandate.revoked', { id: old.id, by: `replaced by ${m.id} (re-signed for ${instrumentFor('flitt').id})` }, 'ok'); }
+    if (old?.session_wallet && m.kind === 'spending') m.session_wallet = old.session_wallet;
+    audit('mandate.resigned', { old: m.replaces, new: m.id, instrument: instrumentFor('flitt').id, open_payment_hash: t.open_payment_hash }, 'ok');
+    if (m.kind === 'watch' && old?.card) { const oc = S.chat.find(c => c.id === old.card); if (oc) { m.card = old.card; updateChat(old.card, { mandate_id: m.id }); } }
+    updateChat(old?.update_card, { state: 'done', new_mandate_id: m.id });
+    chat({ role: 'system', text: `✅ წესები განახლდა ბარათზე ${cardLabel()} (${m.id}).` });
+    Object.assign(m, { status: 'ACTIVE', activated_at: new Date().toISOString(), ap2: t }); delete m.replaces_pending;
+    updateChat(m.card, { state: 'active', ap2: { open_checkout_hash: t.open_checkout_hash, open_payment_hash: t.open_payment_hash } }); emit('mandates', {});
+    return { ok: true, mandate: view(m) };
+  }
   updateChat(m.card, { state: 'active', ap2: { open_checkout_hash: t.open_checkout_hash, open_payment_hash: t.open_payment_hash } });
   if (m.kind === 'spending') {
     for (const w of Object.values(S.payments).filter(x => x.status === 'requires_escalation' && !x.mandate_id && !x.otp_id)) {
@@ -143,6 +198,7 @@ function sweepSessionWallet(m, attempt = 1) {
 export function kill(on) { S.killed = !!on; audit('kill_switch', { on: S.killed }, on ? 'block' : 'ok'); if (on) revoke(null, 'kill switch'); emit('mandates', {}); return { killed: S.killed }; }
 export function view(m) { if (!m) return null; const { otp_id, cancel_token, ap2: a, card, ...rest } = m; return { ...rest, ap2: a && { open_checkout_hash: a.open_checkout_hash, open_payment_hash: a.open_payment_hash, open_payment_payload: a.open_payment_payload, open_checkout_payload: a.open_checkout_payload }, cancel_url: cancelLink(m) }; }
 function linkCard(reason) {
+  notePending('identity');
   startLink(reason).then(l => chat({ role: 'card', card: 'login', url: l.url, reason })).catch(e => audit('identity.error', { error: e.message }, 'warn'));
   return { login_card_shown: true };
 }
@@ -259,6 +315,10 @@ export async function requestPayment({ checkout_id, rail = 'flitt', quoted_total
     return { payment_id: waiting.id, status: waiting.status, idempotent_replay: true, message: waiting.status === 'requires_card' ? 'Still waiting for the user to save a card (card shown in chat).' : 'Already waiting for the user\'s approval: the Approve card with SMS code is in chat.', continue_url: `${C_BASE}/#approve/${waiting.id}` };
   }
   let mandate = activeSpending(), outsideRule = false;
+  if (rail === 'flitt' && staleCard(mandate)) {   // signed for another card: AP2 would refuse it, so nothing is attempted
+    onCardSaved(); audit('payment.not_attempted', { checkout_id, mandate: mandate.id, why: `mandate allows ${cardInstrumentOf(mandate)?.id || 'no card'}, saved card is ${instrumentFor('flitt').id}` }, 'warn');
+    return { status: 'requires_rules_update', mandate_id: mandate.id, message: 'The quick-pay rules were signed for a different card. A card in chat offers the one-tap update (SMS code). Nothing was charged; tell the user in one Georgian line: "ეს ბარათი შენს წესებში არ არის — განვაახლოთ?"' };
+  }
   let ins; try { ins = await inspect(checkout_id, rail, mandate);
     // the quick-pay rule only covers what it names (e.g. accessories ≤ 200 ₾): anything else is not blocked by it, it is
     // judged without it and goes to the customer's phone for confirmation (gift cards, injection, kill switch still block)
@@ -274,7 +334,7 @@ export async function requestPayment({ checkout_id, rail = 'flitt', quoted_total
   if (pg.decision === 'BLOCK') return customerBlock(p, 'price_gate', pg);
   if (fail.length) return block(p, fail);
   audit('firewall.pass', { payment_id: p.id, checkout_id, total, merchant_signature: 'verified (ES256, ' + ins.sig.kid + ')', checks: ['re-read from Zoommer', 'merchant signature', 'catalog re-price', 'injection scan', 'category', 'cumulative cap', 'idempotency', 'kill switch'] }, 'ok');
-  if (rail === 'flitt' && !S.card) { p.status = 'requires_card'; chat({ role: 'card', card: 'save_card', payment_id: p.id }); emit('payments', {}); return { payment_id: p.id, status: 'requires_card', message: 'The user must save a card on Flitt first (card shown in chat).' }; }
+  if (rail === 'flitt' && !S.card) { notePending('card'); p.status = 'requires_card'; chat({ role: 'card', card: 'save_card', payment_id: p.id }); emit('payments', {}); return { payment_id: p.id, status: 'requires_card', message: 'The user must save a card on Flitt first (card shown in chat).' }; }
   p.checkout_jwt = ins.sig.checkout_jwt;
   const intent = mandate && total <= mandate.policy.auto_limit_gel * 100 ? intentCheck(p.items) : { miss: [], use: [] }; const intentMiss = intent.miss;
   if (intentMiss.length) audit('firewall.intent_mismatch', { payment_id: p.id, reasons: intentMiss, result: 'human approval required' }, 'warn');
@@ -509,14 +569,36 @@ function review(p, reason) {
 function fail(p, reason, code = 'payment_failed', notified = false) {
   if (p.intent) { p.intent.forEach(k => S.intentUsed.delete(k)); p.intent_released = true; }   // nothing was bought: the request still stands
   p.status = code === 'out_of_stock' ? 'failed_out_of_stock' : 'failed'; p.reason = reason;
-  audit('payment.failed', { payment_id: p.id, reason, code, marked_paid: false }, 'block');
+  p.code = code; audit('payment.failed', { payment_id: p.id, reason, code, marked_paid: false }, 'block');
+  // a reservation attempt notifies nobody by itself: the watcher tells the shopper once, when it pauses (see pauseWatch)
+  if (p.trigger === 'open_mandate_watch') { emit('payments', {}); return { payment_id: p.id, status: p.status, reason, code }; }
   if (!notified) sms({ text: `Zoommer: გადახდა ${gel(p.amount)}₾ ვერ შესრულდა. თანხა არ ჩამოგეჭრათ.`, kind: 'refund' });
   if (p.card) updateChat(p.card, { state: 'failed', reason });
   chat({ role: 'card', card: 'failed', payment_id: p.id, amount: p.amount, reason, reversal: p.reversal });
   emit('payments', {});
-  return { payment_id: p.id, status: p.status, reason };
+  return { payment_id: p.id, status: p.status, reason, code };
 }
 export function paymentView(id) { const p = S.payments[id]; if (!p) return null; const { checkout_jwt, otp_id, card, ...v } = p; return v; }
+
+const PERMANENT = /not in allowed list|allowed_payment_instruments|budget|amount_range|cap reached|cumulative cap|no longer active|revoked|mandate check failed/i;
+/** Stop retrying a reservation and tell the shopper ONCE, with the one-tap fix. */
+function pauseWatch(m, why, kind) {
+  if (m.paused) return; m.paused = { why: String(why || '').slice(0, 300), kind, at: new Date().toISOString() }; m.retry_after = null;
+  audit('watcher.paused', { mandate: m.id, kind, why: m.paused.why, attempts: m.fail_count || 1, resumes: kind === 'needs_fix' ? 'only after the shopper fixes it (re-sign / card)' : 'only when the shopper taps retry' }, 'warn');
+  const cardIssue = staleCard(m) || /allowed list|instrument/i.test(m.paused.why);
+  if (cardIssue) onCardSaved();
+  if (kind === 'identity' && !S.chat.some(c => c.card === 'login' && c.reason === 'watch_relink' && c.state !== 'done')) linkCard('watch_relink');
+  updateChat(m.card, { state: 'paused', pause_kind: cardIssue ? 'card' : kind });
+  m.paused.notified = true;
+  sms({ text: `Zoommer: ${m.policy.title || 'პროდუქტი'} შემოვიდა, მაგრამ ჯავშანი ვერ შესრულდა${cardIssue ? ' — ბარათი თქვენს წესებში არ არის' : kind === 'identity' ? ' — Zoommer-ის ანგარიში ხელახლა უნდა დააკავშიროთ' : ''}. თანხა არ ჩამოგეჭრათ. ჩატში ერთი შეხებით გამოასწორებთ.`, kind: 'info' });
+  emit('mandates', {});
+}
+export function resumeWatch(id) {
+  const m = S.mandates[id]; if (!m || m.status !== 'ACTIVE' || !m.paused) return { error: 'nothing to resume' };
+  if (staleCard(m)) return { error: 'card', message: 're-sign the rules for the saved card first' };
+  audit('watcher.resumed', { mandate: m.id, after: m.paused.kind, by: 'shopper' }, 'ok'); delete m.paused; m.fail_count = 0; m.retry_after = null;
+  updateChat(m.card, { state: 'active' }); emit('mandates', {}); return { ok: true };
+}
 
 // ---------- async open mandate watcher (no LLM; the chat session can be gone) ----------
 let watching = false;
@@ -525,6 +607,8 @@ export async function watchTick() {
   try {
     for (const m of Object.values(S.mandates).filter(m => m.kind === 'watch' && m.status === 'ACTIVE')) {
       if (new Date() > new Date(m.policy.expires_at)) { m.status = 'EXPIRED'; audit('mandate.expired', { id: m.id }); continue; }
+      if (m.paused?.kind === 'identity' && S.identity && new Date(S.identity.linked_at || 0) > new Date(m.paused.at)) { audit('watcher.resumed', { mandate: m.id, after: 'identity', by: 'account re-linked' }, 'ok'); delete m.paused; m.fail_count = 0; updateChat(m.card, { state: 'active' }); }
+      if (m.paused) continue;   // paused after a failure that won't fix itself: only the shopper's fix / re-sign resumes it
       if (m.retry_after && Date.now() < m.retry_after) continue;   // backoff after a failed attempt
       const cat = await Z.call('lookup_catalog', { catalog: { ids: m.policy.product_ids } }, { auth: false }).catch(() => null);
       if (!cat) continue;
@@ -591,24 +675,43 @@ async function fireWatch(m, { p: prod, v }) {
     const lv = (live.product?.variants || []).find(x => x.id === v.id) || live.product?.variants?.[0];
     if (!lv || lv.price.amount > m.policy.max_price_gel * 100) { m.status = 'ACTIVE'; audit('watcher.recheck_failed', { mandate: m.id, live: lv?.price }, 'warn'); return; }
     if (!S.card) { m.status = 'ACTIVE'; audit('watcher.no_card', { mandate: m.id }, 'warn'); return; }
+    if (staleCard(m)) { m.status = 'ACTIVE'; audit('watcher.instrument_stale', { mandate: m.id, signed_for: cardInstrumentOf(m)?.id || null, saved_card: instrumentFor('flitt').id, action: 'not attempted; paused until the shopper re-signs' }, 'warn'); pauseWatch(m, 'card not in the signed rules', 'needs_fix'); return; }
     const chk = await Z.call('create_checkout', { checkout: { line_items: [{ item: { id: v.id }, quantity: 1 }] } });
     const ins = await inspect(chk.id, 'flitt', null, { forWatch: true });
     p = { id: rid('pay_', 4), checkout_id: chk.id, rail: 'flitt', amount: ins.total, currency: 'GEL', mandate_id: m.id, created_at: new Date().toISOString(), trigger: 'open_mandate_watch',
       items: ins.chk.line_items.map(l => ({ id: l.item.id, title: l.item.title, qty: l.quantity, price: l.item.price })), firewall: { flags: ins.flags, reasons: ins.fail }, owner_phone: ins.chk.buyer?.phone_number || null };
     S.payments[p.id] = p;
-    if (ins.fail.length) { m.status = 'ACTIVE'; m.fail_count = (m.fail_count || 0) + 1; m.retry_after = Date.now() + Math.min(600e3, 30e3 * 2 ** (m.fail_count - 1)); return block(p, ins.fail); }
+    if (ins.fail.length) { m.status = 'ACTIVE'; m.fail_count = (m.fail_count || 0) + 1; const r = block(p, ins.fail); pauseWatch(m, ins.fail.join('; '), 'blocked'); return r; }
     p.checkout_jwt = ins.sig.checkout_jwt;
     const r = await execute(p, 'agent', m);
     if (r.status === 'paid') {
+      updateChat(m.card, { state: 'executed', order_id: r.order_id, amount: p.amount, product_id: v.id || prod.id });   // the reservation card shows the outcome
       sms({ text: `Zoommer: ${v.title || prod.title} შემოვიდა (${gel(p.amount)}₾) და დაგიჯავშნეთ! შეკვეთა #${r.order_id}. გაუქმება: ${shortLink('x', m.id, { url: cancelLink(m) })}`, kind: 'receipt' });
       chat({ role: 'assistant', mandate_id: m.id, text: `🔔 ${v.title || prod.title} შემოვიდა მარაგში (${gel(p.amount)}₾) — როგორც შევთანხმდით, დაგიჯავშნეთ. შეკვეთა #${r.order_id}. გაუქმება შეგიძლიათ 📦 ჩემი-ში ან SMS-ის ბმულით.` });
     } else if (m.status === 'FIRING') {
       // A hold or order may exist (capture pending, settlement unknown): a one-time mandate must never fire again.
       // Only a clean failure before any money moved (failed / blocked / invalid) re-arms the watch.
-      if (['failed', 'blocked', 'failed_out_of_stock', 'invalid_mandate'].includes(r.status)) { m.status = 'ACTIVE'; m.fail_count = (m.fail_count || 0) + 1; m.retry_after = Date.now() + Math.min(600e3, 30e3 * 2 ** (m.fail_count - 1)); }   // failed = nothing held or the hold provably undone; back off
+      if (['failed', 'blocked', 'failed_out_of_stock', 'invalid_mandate'].includes(r.status)) {
+        m.status = 'ACTIVE'; m.fail_count = (m.fail_count || 0) + 1;
+        const permanent = r.code === 'invalid_mandate' || r.status === 'blocked' || PERMANENT.test(r.reason || '');
+        if (permanent) pauseWatch(m, r.reason, 'needs_fix');                       // will not fix itself: never retried on a timer
+        else if (m.fail_count >= 3) pauseWatch(m, r.reason, 'retries_exhausted');  // transient (rail timeout …): 3 tries, then pause
+        else m.retry_after = Date.now() + Math.min(600e3, 30e3 * 2 ** (m.fail_count - 1));
+      }   // failed = nothing held or the hold provably undone; back off
       else { m.status = 'EXECUTING'; audit('watcher.executing', { mandate: m.id, payment_id: p.id, status: r.status, note: 'one-time mandate locked until this payment settles' }, 'warn'); }
     }
-  } catch (e) { if (m.status === 'FIRING') { m.status = p?.psp_reference ? 'EXECUTING' : 'ACTIVE'; audit(p?.psp_reference ? 'watcher.locked_after_error' : 'watcher.rearmed_after_error', { mandate: m.id, payment_id: p?.id }, 'warn'); } audit('watcher.error', { mandate: m.id, error: e.message }, 'warn'); }
+  } catch (e) {
+    audit('watcher.error', { mandate: m.id, error: e.message }, 'warn');
+    if (m.status === 'FIRING') {
+      m.status = p?.psp_reference ? 'EXECUTING' : 'ACTIVE'; audit(p?.psp_reference ? 'watcher.locked_after_error' : 'watcher.rearmed_after_error', { mandate: m.id, payment_id: p?.id }, 'warn');
+      if (m.status === 'ACTIVE') {
+        m.fail_count = (m.fail_count || 0) + 1;
+        if (e.code === 'identity_required' || /identity_required|not linked|invalid_token|unauthori[sz]ed/i.test(e.message)) pauseWatch(m, 'Zoommer account link expired', 'identity');   // won't fix itself
+        else if (m.fail_count >= 3) pauseWatch(m, e.message, 'retries_exhausted');
+        else m.retry_after = Date.now() + Math.min(600e3, 30e3 * 2 ** (m.fail_count - 1));
+      }
+    }
+  }
   emit('mandates', {});
 }
 

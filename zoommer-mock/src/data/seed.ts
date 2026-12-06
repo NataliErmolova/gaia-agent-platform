@@ -36,6 +36,8 @@ export const DEMO_IDS = {
   cable: 900004,
   /** Black phone case 39 ₾ (ours): UC3 auto-reserve — sold out at reset, back in stock on the body-less Restock. */
   blackCase: 900005,
+  /** Black case made for the Google Pixel 10A: in stock (the generic black case stays sold out for the reservation path). */
+  pixelCase: 900006,
   /** Google Pixel 10A 5G 8/128GB Obsidian — real zoommer.ge price 1,449 ₾ (closest real phone to ~1,499 ₾ with a good camera). */
   cameraPhone: 52563,
   /** Apple iPhone 16 | 128GB Ultramarine — real price 2,399 ₾ (> 2,300 ₾); out of stock at reset. */
@@ -182,6 +184,20 @@ function demoProducts(): Product[] {
       quantity: 0,
       images: ["/ui/demo/black-case.svg"],
       specs: [{ group: l("მახასიათებლები", "Specifications"), items: [{ name: l("ფერი", "Colour"), value: l("შავი", "Black") }, { name: l("მასალა", "Material"), value: l("სილიკონი", "Silicone") }] }],
+    },
+    {
+      ...base,
+      id: DEMO_IDS.pixelCase,
+      barCode: String(DEMO_IDS.pixelCase),
+      route: "shavi-qeisi-google-pixel-10a",
+      brand: "Zoommer",
+      name: l("შავი ქეისი Google Pixel 10A-სთვის", "Black case for Google Pixel 10A"),
+      description: l("შავი მქრქალი სილიკონის ქეისი Google Pixel 10A-სთვის, ამოწეული კიდეები კამერის დასაცავად.", "Matte black silicone case for Google Pixel 10A, raised edges to protect the camera."),
+      price: 39,
+      categoryId: CASES_CATEGORY_ID,
+      quantity: 10,
+      images: ["/ui/demo/black-case.svg"],
+      specs: [{ group: l("მახასიათებლები", "Specifications"), items: [{ name: l("ფერი", "Colour"), value: l("შავი", "Black") }, { name: l("თავსებადობა", "Compatibility"), value: l("Google Pixel 10A", "Google Pixel 10A") }] }],
     },
     {
       ...base,

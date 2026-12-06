@@ -80,11 +80,11 @@ export function resetState() {
     orders: {}, usedNonces: new Set(), intentUsed: new Set(), guardUsed: new Set(), killed: false, raceOos: null, counters: { mandate: 104 }, links: {}, notified: {} });
 }
 export function chat(entry) {
-  const e = { id: rid('c_', 4), at: new Date().toISOString(), ...entry }; S.chat.push(e);
+  const e = { id: rid('c_', 4), at: new Date().toISOString(), v: 0, ...entry }; S.chat.push(e);
   listeners.forEach(f => { try { f({ kind: 'chat', ...e }); } catch {} }); return e;
 }
 export function updateChat(id, patch) {
-  const e = S.chat.find(x => x.id === id); if (!e) return; Object.assign(e, patch);
+  const e = S.chat.find(x => x.id === id); if (!e) return; Object.assign(e, patch); e.v = (e.v || 0) + 1;   // version: a UI never lets an older snapshot overwrite a newer update
   listeners.forEach(f => { try { f({ kind: 'chat_update', ...e }); } catch {} });
 }
 
