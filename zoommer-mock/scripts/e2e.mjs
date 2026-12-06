@@ -24,7 +24,7 @@ async function buyFirst(nameRe) {
     await page.fill("#lp", "555123456"); await page.click("#lb");
     await page.waitForFunction(() => /^\d{6}$/.test(document.querySelector("#lc")?.value ?? "")); await page.click("#lb"); // random OTP, prefilled from demoOtp
   }
-  await page.waitForSelector(".toast");
+  await page.waitForSelector("#bask.on");   // the basket pop-up replaced the "added" toast
   await page.click("#cartBtn"); await page.waitForSelector(".cartrow");
   await page.getByText("ყიდვა", { exact: true }).click();
   await page.waitForSelector("text=შეკვეთის დეტალები");
