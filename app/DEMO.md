@@ -68,6 +68,7 @@ Open the windows on **one hostname** (all `100.80.255.1` or all `nairos-devbox`;
 | UC2 TBC | on a ≥ 50₾ card: ყიდვა → "4 ნაწილად 0%-ით" → გადახდა | the bank's page opens in a new tab (Flitt sandbox Demo Bank) | after bank approval: SMS | installment.opened / status |
 | UC4 | "Google Pixel 10A იყიდე ბარათით" | "confirm on your phone" card → paid | SMS with code + zoommer.ge/ok/… → tap → დადასტურება | REQUIRE_HITL, closed mandate on confirm |
 | UC3 | "შავი ქეისი მინდა" → "კი, დამიჯავშნე" → SMS code → ③ Restock | reservation card; 📦 ჩემი shows it → bought | code, "შემოვიდა და დაგიჯავშნეთ" + cancel link | watch mandate, watcher fires, no LLM |
+| UC3 TBC | "iPhone 16 მინდა 4 ნაწილად, TBC განვადებით" → "კი, შემოსვლისას ბმული გამომიგზავნე" → SMS code → ③ Restock | says it cannot sign a loan; card "შემოსვლისას — განვადების ბმული"; nothing is bought | code, then "შემოვიდა (2,250₾) … zoommer.ge/tbc/…" → tap → Flitt installments page (Demo Bank, test mode) in a new tab | `watcher.installment_link_sent` money_moved:false, ai_can_approve:false |
 | UC5a | ③ 🧪 hijack replay (or the firewall session's chat/photo attacks) | grey "საეჭვო მოთხოვნა დაიბლოკა" line | security SMS | RED block card |
 | UC5c | ③ 🚫 then "კიდევ ერთი USB დამტენი 18W იყიდე ბარათით" | "მარაგი ამოიწურა — თანხა არ ჩამოჭრილა" | same SMS | 409 → hold reversed |
 | UC6 | ③ 🚚, then "დამტენი დაზიანებული მოვიდა" → SMS link zoommer.ge/ret/… → photo `demo-assets/damaged-charger.jpg` | refund card | upload page in the phone → refund SMS | vision verdict, Flitt reverse |

@@ -92,7 +92,7 @@ function addBlock(e) {
 }
 function renderMandates() {
   $('#mandates').innerHTML = (ST.mandates || []).slice().reverse().map(m => { const p = m.policy, sp = m.kind === 'spending';
-    return `<div class="card"><div class="hd"><b>${esc(m.id)} · ${sp ? 'open mandate (spending / quick pay)' : 'open mandate (watch → auto-reserve)'}</b><span class="st ${esc(m.status)}">${esc(m.status)}</span></div>`
+    return `<div class="card"><div class="hd"><b>${esc(m.id)} · ${sp ? 'open mandate (spending / quick pay)' : (m.policy?.pay === 'installment' ? 'open mandate (watch → SMS bank installment link · no payment, AI cannot sign credit)' : 'open mandate (watch → auto-reserve)')}</b><span class="st ${esc(m.status)}">${esc(m.status)}</span></div>`
       + (sp ? `<div>amount_range ≤ ${p.auto_limit_gel}₾ · budget ${p.cap_gel}₾ · ${esc(p.categories.join(', '))} · rails ${esc(p.rails.join('+'))} · exp ${esc(p.expires_at.slice(0, 10))}</div><div class="hash">spent_so_far ${gel(m.spent_minor || 0)} / ${p.cap_gel}₾ · uses ${m.uses}</div>`
         : `<div>${esc(p.title)} · ${esc(p.condition)} · ids ${esc(p.product_ids.join(','))} · exp ${esc(p.expires_at.slice(0, 10))}</div>`)
       + `<div class="hash">nonce ${esc(m.nonce)}${m.ap2 ? ` · open_payment_hash ${esc(m.ap2.open_payment_hash)}` : ''}</div>`
