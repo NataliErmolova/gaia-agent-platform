@@ -174,8 +174,8 @@ function demoProducts(): Product[] {
       barCode: String(DEMO_IDS.blackCase),
       route: "shavi-qeisi-demo",
       brand: "Zoommer",
-      name: l("შავი ქეისი (DEMO)", "Black phone case (DEMO)"),
-      description: l("შავი მქრქალი ქეისი, რბილი სილიკონი, მიკროფიბრის შიდა ზედაპირი, ამოწეული კიდეები კამერის დასაცავად.", "Matte black case, soft silicone, microfibre lining, raised edges to protect the camera."),
+      name: l("Google Pixel 10A ქეისი, შავი (DEMO)", "Google Pixel 10A case, black (DEMO)"),
+      description: l("Google Pixel 10A-ს თავსებადი ქეისი. შავი მქრქალი ქეისი, რბილი სილიკონი, მიკროფიბრის შიდა ზედაპირი, ამოწეული კიდეები კამერის დასაცავად.", "Matte black case, soft silicone, microfibre lining, raised edges to protect the camera."),
       price: 39,
       categoryId: CASES_CATEGORY_ID,
       // DEMO: sold out at reset; POST /demo-admin/scenario/restock (no body) brings it back.
