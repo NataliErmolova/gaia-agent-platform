@@ -76,7 +76,7 @@ flowchart LR
   CP -- "signed settlement / refund" --> Z
   Z -- "signed order webhooks" --> CP
   U -- "SMS code / confirm link" --> CP
-  CP -. "every event" .-> J["③ Judges' window<br/>hash-chained audit log"]
+  CP -.->|every event| J["③ Judges' window<br/>hash-chained audit log"]
 ```
 Details: `app/README.md` → Architecture, and `docs/CONTRACT.md`.
 
@@ -104,11 +104,11 @@ Details: `app/README.md` → Architecture, and `docs/CONTRACT.md`.
 
 ## Solana integration (Solana track)
 Solana is a working part of the agent's payment flow, not a separate button:
-- **x402 paid stock check:** before buying, the agent pays a 1 tGEL micro-fee to Zoommer's x402 endpoint and gets a
+- **x402 paid stock check:** before buying, the agent pays a 0.01 tGEL micro-fee to Zoommer's x402 endpoint and gets a
   signed, verified stock answer.
 - **Protected pay ("დაცული გადახდა"):** the price in tGEL (an SPL token, 1₾ = 1 test lari) goes into **escrow**. It is
   captured to the merchant after delivery, or refunded on chain after a damage photo.
-- **Spending cap on chain:** the quick-pay rule's budget is mirrored as a capped session wallet.
+- **Spending cap on chain:** the agent's session wallet is funded with exactly the mandate cap, so it physically cannot pay more; on revoke it is emptied back to the customer.
 - **Verification:** every transfer carries an AP2 / x402 memo and is confirmed over Solana RPC by the control plane
   before it counts as paid.
 - **Why Solana:** instant, cheap and programmable money movement lets us hold funds in escrow, refund in seconds, and
@@ -168,5 +168,4 @@ token), ② `http://<host>:8880/w/phone.html`, ① `http://<host>:4300/shop#assi
 | Name | Contribution |
 |---|---|
 | Gaioz Tabatadze | Product and demo; control plane, payment firewall, AP2 / UCP integration, Flitt and Solana rails, 3-window experience, voice |
-| Natali Ermolova | Shop and assistant UX flow (reservation offer, card sheet, basket, phone notifications, judge activity feed), repository |
-| Giorgi Kochlamazashvili | Agent build guide (tool-calling loop, request-to-mandate design) |
+| Natali Ermolova | Shop and assistant UX (reservation offer, card sheet, basket pop-up, phone notifications, judges' activity feed), card-first mandates and the Flitt card page, run scripts, the repository |
