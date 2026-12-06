@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zoommer Assistant · Control Plane</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="demo-bar">DEMO — not zoommer.ge · hackathon prototype (GAIA 2026). Zoommer name used for a demo; no real shop, real Flitt <b>sandbox</b> and Solana <b>devnet</b>.</div>
+<header class="top">
+  <div class="brand"><span class="logo">zoommer</span><span class="sub">ჩატ-ასისტენტი</span></div>
+  <div class="std">UCP 2026-08-25 · AP2 v0.2 · MCP</div>
+  <div class="status" id="status"></div>
+</header>
+<nav class="tabs" id="tabs"><button data-t="chat" class="on">ჩატი</button><button data-t="phone">📱 SMS</button><button data-t="cp">კონტროლი</button><button data-t="log">აუდიტი</button></nav>
+<main class="grid">
+  <section class="col chat-col" data-p="chat">
+    <div class="chat-head"><div class="av">Z</div><div><b>Zoommer ასისტენტი</b><div class="mut small" id="typing">ონლაინ · პასუხობს ქართულად</div></div></div>
+    <div class="msgs" id="msgs"></div>
+    <div class="suggest" id="suggest"></div>
+    <form class="composer" id="composer">
+      <label class="clip" title="ფოტოს მიმაგრება"><input type="file" accept="image/*" id="file" hidden>📎</label>
+      <input id="msg" autocomplete="off" placeholder="მოგწერეთ…">
+      <button class="send" aria-label="send">➤</button>
+    </form>
+  </section>
+  <section class="col side" data-p="phone cp log">
+    <div class="side-grid">
+      <div class="panel phone-panel" data-p="phone">
+        <div class="phone"><div class="notch"></div>
+          <div class="ph-top"><span>📱 <span id="phoneNo"></span></span><span class="badge mock">mock SMS</span></div>
+          <div class="sms-list" id="sms"></div>
+        </div>
+      </div>
+      <div class="panel" data-p="cp">
+        <h3>AP2 მანდატები <span class="mut small">ღია მანდატები ხელმოწერილია SMS კოდის შემდეგ</span></h3>
+        <div id="mandates" class="stack"></div>
+        <div class="row gap">
+          <button class="btn danger" id="kill">⛔ Kill switch</button>
+          <span id="identity" class="pill"></span><span id="card" class="pill"></span>
+        </div>
+        <h3>გადახდები და ვერიფიკაცია</h3>
+        <div id="payments" class="stack"></div>
+        <h3>Solana devnet <span class="mut small">tGEL (test SPL, 2 decimals)</span></h3>
+        <div id="wallets" class="wallets"></div>
+      </div>
+      <div class="panel admin" data-p="cp">
+        <h3>Demo admin</h3>
+        <div class="btns">
+          <button data-demo="restock">📦 Restock / price drop iPhone 16</button>
+          <button data-demo="oos">🚫 Force out-of-stock at settlement</button>
+          <button data-demo="deliver">🚚 Mark delivered</button>
+          <button data-demo="hijack">🧪 Prompt-injection attack</button>
+          <button data-demo="release-escrow">🔓 Release escrow</button>
+          <button data-demo="reset" class="danger">↺ Reset demo</button>
+        </div>
+        <div class="mut small" id="demoOut"></div>
+        <div class="links small"><a id="shopLink" target="_blank">Zoommer website (baseline checkout)</a> · <a id="adminLink" target="_blank">Zoommer back-office</a> · <a id="ucpLink" target="_blank">/.well-known/ucp</a></div>
+      </div>
+      <div class="panel log-panel" data-p="log">
+        <h3>აუდიტის ჟურნალი <span id="chain" class="pill"></span></h3>
+        <div id="audit" class="audit"></div>
+      </div>
+    </div>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

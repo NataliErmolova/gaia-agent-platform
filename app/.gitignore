@@ -1,0 +1,5 @@
+node_modules
+data
+.env
+ap2-sidecar/.venv
+__pycache__

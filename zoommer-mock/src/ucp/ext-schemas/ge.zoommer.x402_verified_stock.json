@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "{{BASE}}/ucp/schemas/ge.zoommer.x402_verified_stock.json",
+  "name": "ge.zoommer.x402_verified_stock",
+  "title": "Zoommer x402 verified stock (extension)",
+  "description": "[EXTENSION, not UCP] GET /ext/x402/verified-stock/{productId}. x402 v2 on Solana devnet: 402 + PAYMENT-REQUIRED base64(payment_required); retry with PAYMENT-SIGNATURE base64(payment_signature); 200 + PAYMENT-RESPONSE base64(payment_response) and verified_stock body.",
+  "$defs": {
+    "payment_required": {
+      "type": "object",
+      "required": ["x402Version", "accepts"],
+      "properties": {
+        "x402Version": { "const": 2 },
+        "accepts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["scheme", "network", "asset", "amount", "payTo", "resource", "maxTimeoutSeconds"],
+            "properties": {
+              "scheme": { "const": "exact" },
+              "network": { "const": "solana-devnet" },
+              "asset": { "type": "string", "description": "SPL mint (tGEL, 2 decimals)." },
+              "amount": { "type": "string", "description": "Raw units." },
+              "payTo": { "type": "string", "description": "Wallet owner that must receive the tokens." },
+              "resource": { "type": "string", "format": "uri" },
+              "maxTimeoutSeconds": { "type": "integer" }
+            }
+          }
+        },
+        "error": { "type": "string" }
+      }
+    },
+    "payment_signature": {
+      "type": "object",
+      "required": ["x402Version", "scheme", "network", "payload"],
+      "properties": {
+        "x402Version": { "const": 2 },
+        "scheme": { "const": "exact" },
+        "network": { "const": "solana-devnet" },
+        "payload": { "type": "object", "required": ["signature"], "properties": { "signature": { "type": "string" } } }
+      }
+    },
+    "payment_response": {
+      "type": "object",
+      "required": ["success", "transaction", "network"],
+      "properties": { "success": { "type": "boolean" }, "transaction": { "type": "string" }, "network": { "type": "string" }, "payer": { "type": "string" } }
+    },
+    "verified_stock": {
+      "type": "object",
+      "required": ["productId", "verified_in_stock", "quantity", "price", "checked_at"],
+      "properties": {
+        "productId": { "type": "string" },
+        "verified_in_stock": { "type": "boolean" },
+        "quantity": { "type": "integer" },
+        "price": { "type": "object", "required": ["amount", "currency"], "properties": { "amount": { "type": "integer" }, "currency": { "const": "GEL" } } },
+        "checked_at": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}

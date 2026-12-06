@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ზუმერი — DEMO mock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--or:#e0683c;--or2:#ec8a63;--or-soft:#fdeee8;--ink:#1d1d1f;--mut:#6b6b70;--line:#ececec;--field:#f2f2f2;--bg:#fff;--ok:#16834f;--bad:#c4320a}
+*{box-sizing:border-box}html,body{margin:0}
+body{font:14px/1.4 "Noto Sans Georgian",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+a{color:inherit;text-decoration:none}button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}
+.demo{background:#1d1d1f;color:#fff;font-size:11px;text-align:center;padding:3px 8px;letter-spacing:.3px}
+.wrap{max-width:1368px;margin:0 auto;padding:0 16px}
+.top{background:var(--or);color:#fff}.top .wrap{display:flex;align-items:center;height:68px;gap:24px}
+.top .ph{display:flex;align-items:center;gap:10px;font-weight:600;font-size:13px}.top .ph i{width:24px;height:24px;background:#fff;border-radius:6px;display:grid;place-items:center;color:var(--or);font-style:normal;font-size:13px}
+.top nav{margin-left:auto;display:flex;gap:24px;font-size:13px;font-weight:500}
+.flag{width:56px;height:44px;background:#fff;border-radius:10px;display:grid;place-items:center}
+.head{background:#f2f2f2}.head .wrap{display:flex;align-items:center;height:82px;gap:24px}
+.logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:25px;color:var(--or);letter-spacing:1px;width:270px}
+.btn-or{background:var(--or);color:#fff;border-radius:10px;height:46px;padding:0 18px;display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px}
+.search{flex:1;height:50px;border:1.5px solid #f0b9a5;border-radius:10px;background:#fff;display:flex;align-items:center;gap:12px;padding:0 16px}
+.search input{border:0;outline:0;flex:1;font-size:15px;background:none}
+.hbtn{background:#fff;border-radius:10px;height:52px;padding:0 22px;display:flex;align-items:center;gap:10px;font-weight:700;position:relative}
+.hbtn .n{position:absolute;top:-6px;right:-6px;background:var(--or);color:#fff;border-radius:10px;font-size:11px;min-width:20px;height:20px;display:grid;place-items:center;padding:0 5px}
+.pct{width:56px;height:52px;border-radius:10px;background:var(--or);color:#fff;font-weight:800;font-size:22px;display:grid;place-items:center}
+main{min-height:60vh;padding-bottom:60px}
+.hero{display:grid;grid-template-columns:288px 1fr;gap:36px;margin-top:36px}
+.cats{background:#fff;border-radius:10px;box-shadow:0 2px 14px rgba(0,0,0,.08);padding:4px 12px}
+.cats a{display:flex;align-items:center;gap:16px;height:50px;border-bottom:1px solid var(--line);padding:0 8px;font-weight:500}.cats a:last-child{border:0}.cats a:hover{color:var(--or)}
+.cats svg{width:20px;height:20px;stroke:#333;fill:none;stroke-width:1.5}
+.slider{position:relative;border-radius:10px;overflow:hidden;height:398px;background:linear-gradient(135deg,#a85a63,#d79a95 60%,#b46c73);color:#fff}
+.slide{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:40px;opacity:0;transition:opacity .5s}.slide.on{opacity:1}
+.slide h2{font-size:38px;margin:0 0 10px;font-weight:800}.slide .tag{background:var(--or);padding:3px 10px;border-radius:4px;font-weight:700}
+.slide img{height:330px;mix-blend-mode:multiply;filter:drop-shadow(0 20px 30px rgba(0,0,0,.25))}
+.arr{position:absolute;top:50%;transform:translateY(-50%);width:58px;height:58px;border-radius:50%;background:#fff;color:#333;font-size:22px;box-shadow:0 2px 10px rgba(0,0,0,.15);z-index:2}.arr.l{left:12px}.arr.r{right:12px}
+h3.sec{font-size:19px;font-weight:800;margin:56px 0 28px}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:28px 40px}
+.card{display:flex;flex-direction:column}
+.card .im{height:160px;display:grid;place-items:center;margin-bottom:12px}.card .im img{max-height:150px;max-width:100%}
+.badge{align-self:flex-start;background:var(--or2);color:#fff;font-size:10px;font-weight:700;border-radius:14px;padding:6px 10px;margin-bottom:6px}
+.price{display:flex;align-items:baseline;gap:10px}.price b{font-size:18px;font-weight:800}.price b.sale{color:var(--or)}.price s{color:#555;font-size:13px}
+.monthly{font-size:10px;color:#555;margin:4px 0 6px}.monthly span{color:var(--or)}
+.card .nm{font-weight:600;font-size:14px;line-height:1.5;height:42px;overflow:hidden}
+.card .act{display:flex;gap:10px;margin-top:14px}
+.cmp{width:46px;height:46px;border-radius:6px;background:#f2f2f2;color:#777;font-size:16px}
+.add{flex:1;height:46px;border-radius:6px;background:var(--or2);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px}.add:hover{background:var(--or)}
+.add:disabled{background:#ccc;cursor:not-allowed}
+.float{position:fixed;right:34px;display:grid;place-items:center;border-radius:50%}
+.float.cmpf{bottom:140px;width:56px;height:56px;background:#8fa9d9;color:#fff;font-size:22px}
+.float.chat{bottom:40px;width:56px;height:56px;background:#fde3d6;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.15);font-size:26px}
+.float.chat:after{content:"";position:absolute;right:-2px;bottom:-2px;width:14px;height:14px;border-radius:50%;background:#3bc45a;border:2px solid #fff}
+/* pages */
+.ptitle{font-size:28px;font-weight:800;margin:40px 0 24px;padding-bottom:28px;border-bottom:1px solid var(--line)}
+.two{display:grid;grid-template-columns:1fr 468px;gap:64px}
+.back{display:flex;align-items:center;gap:8px;font-weight:600}
+.row{display:flex;align-items:center;justify-content:space-between;margin:24px 0}
+.lbl{font-weight:800;font-size:15px;margin:24px 0 18px}
+.pill{height:42px;padding:0 16px;border-radius:12px;background:#f2f2f2;color:#666;font-size:13px;font-weight:600;min-width:180px}
+.pill.on{background:var(--or-soft);border:1.5px solid var(--or);color:var(--ink)}
+.field{background:var(--field);border-radius:10px;padding:10px 24px;margin-bottom:12px;position:relative}
+.field label{display:block;font-size:12px;color:#888}.field input,.field select{border:0;outline:0;background:none;width:100%;font-weight:600;font-size:15px;padding:2px 0}
+.field.big{padding:30px 24px}.field.big select{font-weight:700;font-size:16px;appearance:none;cursor:pointer}
+.field.big:after{content:"⌄";position:absolute;right:46px;top:24px;font-size:22px}
+.plus{display:flex;align-items:center;gap:14px;font-weight:700;font-size:16px;margin:24px 0}.plus i{width:36px;height:36px;border-radius:50%;background:var(--or);color:#fff;font-style:normal;display:grid;place-items:center;font-size:20px}
+.sum{background:#f2f2f2;border-radius:12px;overflow:hidden}
+.sum .it{display:flex;justify-content:space-between;gap:20px;padding:22px 24px;font-weight:700;color:#555;border-bottom:3px solid #fff}.sum .it b{color:var(--ink);white-space:nowrap}
+.sum .ln{display:flex;justify-content:space-between;padding:12px 24px;color:#555}.sum .ln b{color:var(--ink)}
+.sum .tot{display:flex;justify-content:space-between;padding:22px 24px;font-weight:800;font-size:16px;border-top:3px solid #fff}.sum .tot b{color:var(--or)}
+.next{width:100%;height:58px;border-radius:10px;background:var(--or);color:#fff;font-weight:700;font-size:15px;margin-top:34px}.next:disabled{opacity:.6}
+.promo{display:flex;gap:12px;margin-top:56px}.promo input{flex:1;height:58px;border-radius:10px;border:0;background:#f2f2f2;padding:0 24px;outline:0}.promo button{height:58px;padding:0 22px;border-radius:10px;background:var(--or2);color:#fff;font-weight:700}
+.err{color:var(--bad);margin:10px 0;font-weight:600}.okm{color:var(--ok);font-weight:600;margin:10px 0}
+.cartrow{display:grid;grid-template-columns:90px 1fr 130px 110px 40px;gap:18px;align-items:center;padding:18px 0;border-bottom:1px solid var(--line)}
+.cartrow img{max-width:90px;max-height:90px}
+.qty{display:flex;align-items:center;gap:10px;background:#f2f2f2;border-radius:8px;padding:6px 10px;width:max-content}.qty button{font-size:18px;width:22px}
+.pd{display:grid;grid-template-columns:1fr 1fr;gap:60px;margin-top:40px}.pd img{max-width:100%;max-height:460px;display:block;margin:auto}
+.specs{width:100%;border-collapse:collapse;margin-top:20px}.specs td{padding:9px 0;border-bottom:1px solid var(--line)}.specs td:first-child{color:#777;width:45%}
+.st{display:inline-block;padding:5px 12px;border-radius:14px;font-weight:700;font-size:12px}
+.st.PAID,.st.SHIPPED,.st.DELIVERED{background:#e4f5ec;color:var(--ok)}.st.PENDING_PAYMENT,.st.RETURN_REQUESTED{background:#fff3df;color:#a15c00}.st.PAYMENT_FAILED{background:#fdeae6;color:var(--bad)}.st.CANCELLED,.st.REFUNDED{background:#eee;color:#555}
+.banner{border-radius:12px;padding:18px 22px;font-weight:700;margin:20px 0}.banner.ok{background:#e4f5ec;color:var(--ok)}.banner.bad{background:#fdeae6;color:var(--bad)}.banner.wait{background:#fff3df;color:#a15c00}
+.obtn{height:46px;padding:0 20px;border-radius:10px;font-weight:700;background:#f2f2f2}.obtn.or{background:var(--or);color:#fff}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:grid;place-items:center;z-index:9}.modal>div{background:#fff;border-radius:16px;padding:32px;width:420px;max-width:calc(100% - 32px)}
+.toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#1d1d1f;color:#fff;padding:12px 20px;border-radius:10px;z-index:10}
+.muted{color:var(--mut)}
+@media (max-width:1100px){.grid{grid-template-columns:repeat(3,1fr)}.hero{grid-template-columns:1fr}.cats{display:none}.two,.pd{grid-template-columns:1fr}.top nav{display:none}.logo{width:auto}}
+@media (max-width:640px){.grid{grid-template-columns:repeat(2,1fr);gap:20px}.head .wrap{flex-wrap:wrap;height:auto;padding:10px 16px}.search{order:5;flex-basis:100%}.hbtn span,.btn-or span{display:none}.slider{height:260px}.slide img{height:200px}.slide h2{font-size:24px}.cartrow{grid-template-columns:60px 1fr;}}
+</style>
+</head>
+<body>
+<div class="demo">DEMO — not zoommer.ge · mock store for the GAIA hackathon · payments go to the Flitt <b>sandbox</b> (test cards only)</div>
+<div class="top"><div class="wrap">
+  <div class="ph"><i>✆</i>*7007</div>
+  <nav><a>სავაჭრო პოლიტიკა</a><a>განვადება</a><a>კარიერა</a><a>Trade In</a><a>ფილიალები</a></nav>
+  <div class="flag"><svg width="30" height="20" viewBox="0 0 30 20"><rect width="30" height="20" fill="#fff"/><rect x="13" width="4" height="20" fill="#e8112d"/><rect y="8" width="30" height="4" fill="#e8112d"/><g fill="#e8112d"><rect x="5" y="2.5" width="1.6" height="4"/><rect x="3.8" y="3.7" width="4" height="1.6"/><rect x="23" y="2.5" width="1.6" height="4"/><rect x="21.8" y="3.7" width="4" height="1.6"/><rect x="5" y="13.5" width="1.6" height="4"/><rect x="3.8" y="14.7" width="4" height="1.6"/><rect x="23" y="13.5" width="1.6" height="4"/><rect x="21.8" y="14.7" width="4" height="1.6"/></g></svg></div>
+</div></div>
+<div class="head"><div class="wrap">
+  <a class="logo" href="#/"><svg width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="#e0683c" stroke-width="3" stroke-linecap="round"><path d="M10 14 38 34M8 22l28 18M14 8l28 20M24 4 4 30M34 6 8 40M42 14 18 44"/></svg>ზუმერი</a>
+  <a class="btn-or" href="#/category/855"><svg width="22" height="22" viewBox="0 0 22 22" fill="#fff"><circle cx="3" cy="3" r="2.2"/><circle cx="11" cy="3" r="2.2"/><circle cx="19" cy="3" r="2.2"/><circle cx="3" cy="11" r="2.2"/><circle cx="11" cy="11" r="2.2"/><circle cx="19" cy="11" r="2.2"/><circle cx="3" cy="19" r="2.2"/><circle cx="11" cy="19" r="2.2"/><circle cx="19" cy="19" r="2.2"/></svg><span>ნავიგაცია</span></a>
+  <form class="search" id="sf"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#e0683c" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="q" placeholder="ძიება" autocomplete="off"></form>
+  <a class="hbtn" href="#/cart" id="cartBtn"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="1.6"><path d="M3 4h2l2.4 11h11l2-8H6.3"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg><span>კალათა</span></a>
+  <a class="hbtn" href="#/profile"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3.5"/><path d="M5.5 19c1.5-3 4-4 6.5-4s5 1 6.5 4"/></svg><span id="profLbl">პროფილი</span></a>
+  <a class="pct" href="#/">%</a>
+</div></div>
+<main class="wrap" id="app"></main>
+<button class="float cmpf" title="შედარება">⇆</button>
+<button class="float chat" title="ჩატი (demo)">👩‍🦰</button>
+<div id="modal"></div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const gel = n => `${Number(n).toFixed(2).replace(/\.00$/, "")} ₾`;
+const store = { get(k){ try { return localStorage.getItem(k); } catch { return null; } }, set(k,v){ try { v==null?localStorage.removeItem(k):localStorage.setItem(k,v); } catch {} } };
+let token = store.get("zm_token");
+let cart = null;
+
+async function api(method, path, body) {
+  const r = await fetch(path, { method, headers: { ...(body ? { "content-type": "application/json" } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && token && !path.includes("/Account/")) { token = null; store.set("zm_token", null); }
+  if (!r.ok) throw Object.assign(new Error(j.userMessage || j.error || r.statusText), { status: r.status, body: j });
+  return j;
+}
+function toast(m) { const t = document.createElement("div"); t.className = "toast"; t.textContent = m; document.body.append(t); setTimeout(() => t.remove(), 2600); }
+
+// ---------- login (demo OTP; no real credentials are ever collected) ----------
+function login() {
+  return new Promise(resolve => {
+    $("#modal").innerHTML = `<div class="modal"><div>
+      <h2 style="margin-top:0">შესვლა</h2>
+      <p class="muted">DEMO: შემთხვევითი 6-ციფრიანი კოდი იგზავნება SMS-ით (დემო შლუზი) და აქვე ავტომატურად ივსება.</p>
+      <div class="field"><label>ტელეფონის ნომერი</label><input id="lp" value="555123456" inputmode="tel"></div>
+      <div class="field" id="otpf" hidden><label>SMS კოდი</label><input id="lc" inputmode="numeric" autocomplete="one-time-code"></div>
+      <div class="err" id="le"></div>
+      <button class="next" id="lb">კოდის გაგზავნა</button>
+      <button class="obtn" style="margin-top:10px;width:100%" id="lx">გაუქმება</button></div></div>`;
+    let sent = false;
+    $("#lx").onclick = () => { $("#modal").innerHTML = ""; resolve(false); };
+    $("#lb").onclick = async () => {
+      $("#le").textContent = "";
+      try {
+        if (!sent) { const o = await api("POST", "/v1/Users/generate-and-send-otp", { address: $("#lp").value }); sent = true; $("#otpf").hidden = false; if (o.demoOtp) $("#lc").value = o.demoOtp; $("#lb").textContent = "შესვლა"; $("#lc").focus(); return; }
+        const r = await api("POST", "/v1/Account/login", { username: $("#lp").value, code: $("#lc").value });
+        token = r.accessToken; store.set("zm_token", token); $("#modal").innerHTML = ""; await refreshCart(); resolve(true);
+      } catch (e) { $("#le").textContent = e.message; }
+    };
+  });
+}
+async function ensureLogin() { return token ? true : login(); }
+async function refreshCart() {
+  if (!token) { cart = null; paintCartCount(); return; }
+  try { cart = await api("GET", "/v1/Cart"); } catch { cart = null; }
+  paintCartCount();
+}
+function paintCartCount() {
+  const n = cart?.totalCount || 0; const b = $("#cartBtn"); b.querySelector(".n")?.remove();
+  if (n) b.insertAdjacentHTML("beforeend", `<span class="n">${n}</span>`);
+  $("#profLbl").textContent = token ? "პროფილი" : "შესვლა";
+}
+async function addToCart(id) {
+  if (!(await ensureLogin())) return;
+  const cur = cart?.items?.find(i => i.productId === id)?.quantity || 0;
+  try { await api("POST", "/v1/Cart", { productId: id, quantity: cur + 1 }); await refreshCart(); toast("დაემატა კალათაში"); }
+  catch (e) { toast(e.message); }
+}
+
+// ---------- pieces ----------
+const CATS = [["მობილურები","M7 2h10v20H7z","855"],["ტაბები","M5 2h14v20H5z"],["სმარტ საათები","M8 6h8v12H8zM9 2h6v4M9 18v4h6v-4"],["ლეპტოპები | IT","M4 5h16v10H4zM2 19h20"],["აუდიო სისტემა","M6 2h12v20H6zM12 15a3 3 0 1 0 0-.01"],["Gaming","M6 9h12a4 4 0 0 1 0 8H6a4 4 0 0 1 0-8z"],["TV | მონიტორები","M3 5h18v12H3zM9 21h6"],["ფოტო | ვიდეო","M3 7h18v13H3zM8 7l2-3h4l2 3M12 16a3 3 0 1 0 0-.01"]];
+function card(p) {
+  const sale = p.previousPrice && p.previousPrice > p.price;
+  return `<div class="card">
+    <a class="im" href="#/product/${p.id}"><img loading="lazy" src="${esc(p.imageUrl)}" alt="${esc(p.name)}"></a>
+    ${sale ? `<span class="badge">BEST PRICE</span>` : `<span style="height:31px"></span>`}
+    <div class="price"><b class="${sale ? "sale" : ""}">${gel(p.price)}</b>${sale ? `<s>${gel(p.previousPrice)}</s>` : ""}</div>
+    <div class="monthly">${p.monthlyFrom ? `თვეში: <span>${p.monthlyFrom} ₾</span> -დან` : "&nbsp;"}</div>
+    <a class="nm" href="#/product/${p.id}">${esc(p.name)}</a>
+    <div class="act"><button class="cmp" title="შედარება">⇆</button><button class="add" ${p.isInStock ? "" : "disabled"} onclick="addToCart(${p.id})"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M3 4h2l2.4 11h11l2-8H6.3"/></svg>${p.isInStock ? "დამატება" : "ამოიწურა"}</button></div>
+  </div>`;
+}
+
+// ---------- pages ----------
+let slideTimer;
+async function home() {
+  const [deals, all] = await Promise.all([api("GET", "/v1/Products/v3?Limit=100&PriceAsc=false"), api("GET", "/v1/Products/v3?Limit=100")]);
+  const onSale = deals.products.filter(p => p.previousPrice > p.price).slice(0, 12);
+  const top = all.products.filter(p => p.isInStock && p.price > 1500).slice(0, 3);
+  $("#app").innerHTML = `
+  <div class="hero">
+    <div class="cats">${CATS.map(([n, d, id]) => `<a href="#/category/${id || 855}"><svg viewBox="0 0 24 24"><path d="${d}"/></svg>${n}</a>`).join("")}</div>
+    <div class="slider" id="sl">${top.map((p, i) => `<a class="slide ${i ? "" : "on"}" href="#/product/${p.id}"><div><h2>${esc(p.name.split("|")[0])}</h2><span class="tag">Trade In</span><p style="font-size:20px;font-weight:700">${gel(p.price)}</p></div><img src="${esc(p.imageUrl)}" alt=""></a>`).join("")}
+      <button class="arr l" onclick="slide(-1)">‹</button><button class="arr r" onclick="slide(1)">›</button></div>
+  </div>
+  <h3 class="sec">სულსწრაფი შეთავაზებები</h3>
+  <div class="grid">${(onSale.length ? onSale : deals.products.slice(0, 12)).map(card).join("")}</div>
+  <h3 class="sec">მობილური ტელეფონები</h3>
+  <div class="grid">${all.products.slice(0, 24).map(card).join("")}</div>`;
+  clearInterval(slideTimer); slideTimer = setInterval(() => slide(1), 5000);
+}
+let si = 0;
+function slide(d) { const s = document.querySelectorAll(".slide"); if (!s.length) return; s[si].classList.remove("on"); si = (si + d + s.length) % s.length; s[si].classList.add("on"); }
+
+async function category(id, q) {
+  const r = await api("GET", `/v1/Products/v3?Limit=100${q ? `&Name=${encodeURIComponent(q)}` : `&CategoryId=${id}`}`);
+  $("#app").innerHTML = `<div class="ptitle">${q ? `ძიება: ${esc(q)}` : esc(r.categoryName || "მობილური ტელეფონები")} <span class="muted" style="font-size:15px;font-weight:500">${r.productsCount} პროდუქტი</span></div>
+  <div class="grid">${r.products.map(card).join("") || "<p>ვერაფერი მოიძებნა</p>"}</div>`;
+}
+
+async function product(id) {
+  const { product: p, availabilityInStores } = await api("GET", `/v1/Products/details?productId=${id}`);
+  const sale = p.previousPrice && p.previousPrice > p.price;
+  const specs = (p.specificationGroup?.[0]?.specifications || []).slice(0, 30);
+  $("#app").innerHTML = `<div class="pd">
+    <div><img src="${esc(p.images?.[0] || p.imageUrl)}" alt="${esc(p.name)}"></div>
+    <div>
+      <p class="muted">${esc(p.parentCategoryName)} / ${esc(p.categoryName)}</p>
+      <h1 style="font-size:26px;margin:6px 0 18px">${esc(p.name)}</h1>
+      ${sale ? `<span class="badge">BEST PRICE</span>` : ""}
+      <div class="price"><b class="${sale ? "sale" : ""}" style="font-size:30px">${gel(p.price)}</b>${sale ? `<s>${gel(p.previousPrice)}</s>` : ""}</div>
+      <div class="monthly" style="font-size:13px">${p.monthlyFrom ? `თვეში: <span>${p.monthlyFrom} ₾</span> -დან` : ""}</div>
+      <p class="${p.isInStock ? "okm" : "err"}">${p.isInStock ? "მარაგშია" : "არ არის მარაგში"}</p>
+      <div class="act" style="display:flex;gap:10px;max-width:420px"><button class="cmp">⇆</button><button class="add" ${p.isInStock ? "" : "disabled"} onclick="addToCart(${p.id})">კალათაში დამატება</button></div>
+      <p class="muted" style="margin-top:14px">ხელმისაწვდომია ${availabilityInStores.length} ფილიალში</p>
+      <table class="specs">${specs.map(s => `<tr><td>${esc(s.specificationName)}</td><td>${esc(s.specificationMeaning)}</td></tr>`).join("")}</table>
+    </div></div>`;
+}
+
+async function cartPage() {
+  if (!(await ensureLogin())) return go("#/");
+  await refreshCart();
+  const c = cart;
+  if (!c?.items?.length) { $("#app").innerHTML = `<div class="ptitle">კალათა</div><p>კალათა ცარიელია. <a href="#/" style="color:var(--or)">მთავარზე დაბრუნება</a></p>`; return; }
+  $("#app").innerHTML = `<div class="ptitle">კალათა</div><div class="two"><div>
+    ${c.items.map(i => `<div class="cartrow"><img src="${esc(i.imageUrl)}" alt=""><a href="#/product/${i.productId}" style="font-weight:600">${esc(i.productName)}</a>
+      <div class="qty"><button onclick="setQty(${i.productId},${i.quantity - 1})">−</button>${i.quantity}<button onclick="setQty(${i.productId},${i.quantity + 1})">+</button></div>
+      <b>${gel(i.price * i.quantity)}</b><button onclick="setQty(${i.productId},0)" title="წაშლა">✕</button></div>`).join("")}
+    </div><div>${summary(c.items, c.totalPrice, 0, c.discount)}<button class="next" onclick="go('#/checkout')">ყიდვა</button></div></div>`;
+}
+async function setQty(id, q) { try { await api("POST", "/v1/Cart", { productId: id, quantity: Math.max(0, q) }); } catch (e) { toast(e.message); } cartPage(); }
+function summary(items, subtotal, fee, discount) {
+  return `<div class="sum">${items.map(i => `<div class="it"><span>${esc(i.productName)}${i.quantity > 1 ? ` × ${i.quantity}` : ""}</span><b>${gel(i.price * i.quantity)}</b></div>`).join("")}
+    <div style="padding:12px 0"><div class="ln"><span>თანხა</span><b>${gel(subtotal)}</b></div><div class="ln"><span>მიწოდების ღირებულება</span><b>${gel(fee)}</b></div>${discount ? `<div class="ln"><span>ფასდაკლება</span><b>−${gel(discount)}</b></div>` : ""}</div>
+    <div class="tot"><span>გადასახდელი თანხა</span><b>${gel(subtotal - (discount || 0) + fee)}</b></div></div>`;
+}
+
+const ck = { recipientType: 0, deliveryType: "courier", city: "თბილისი", addressId: null, branchId: null };
+async function checkoutPage() {
+  if (!(await ensureLogin())) return go("#/");
+  await refreshCart();
+  if (!cart?.items?.length) {
+    // Back button from the Flitt page: show the order that is waiting for payment, not an empty cart.
+    const last = (await api("GET", "/v1/Orders?Limit=1")).orders[0];
+    return go(last && ["PENDING_PAYMENT", "PAYMENT_FAILED"].includes(last.orderStatus) ? `#/order/${last.id}` : "#/cart");
+  }
+  const [cities, branches, addrs, deliveries, profile] = await Promise.all([api("GET", "/v1/Content/cities"), api("GET", "/v1/Shops/branches"), api("GET", "/v1/Address"), api("GET", "/v1/Deliveries"), api("GET", "/v1/Users/profile").catch(() => ({}))]);
+  const fee = ck.deliveryType === "courier" ? (deliveries.find(d => d.type === "courier")?.feeAmount ?? 0) : 0;
+  const myAddrs = (addrs.addresses || []).filter(a => !ck.city || !a.city || a.city === ck.city);
+  if (ck.addressId == null || !myAddrs.some(a => a.id === ck.addressId)) ck.addressId = myAddrs.find(a => a.isMain)?.id ?? myAddrs[0]?.id ?? null;
+  const cityBranches = branches.branches.filter(b => b.city === ck.city);
+  const v = k => esc(ck[k] ?? (k === "recipientFirstName" ? profile.name : k === "recipientLastName" ? profile.lastName : k === "recipientPhoneNumber" ? (profile.phone || "").replace("+995", "") : "") ?? "");
+  const legal = ck.recipientType === 1;
+  $("#app").innerHTML = `<div class="ptitle">შეკვეთის დეტალები</div><div class="two"><div>
+    <div class="row" style="margin-top:0"><a class="back" href="#/cart">‹ უკან დაბრუნება</a>
+      <select id="rt" style="border:0;background:none;color:var(--or);font-weight:700;cursor:pointer"><option value="0" ${legal ? "" : "selected"}>ფიზიკური პირი</option><option value="1" ${legal ? "selected" : ""}>იურიდიული პირი</option></select></div>
+    <div class="lbl">მიწოდების მეთოდი</div>
+    <div style="display:flex;gap:24px"><button class="pill ${ck.deliveryType === "courier" ? "on" : ""}" data-dt="courier">ადგილზე მომიტანეთ</button><button class="pill ${ck.deliveryType === "pickup" ? "on" : ""}" data-dt="pickup">ჩემით წავიღებ</button></div>
+    <div class="field big" style="margin-top:24px"><select id="city"><option value="">აირჩიეთ ქალაქი</option>${(ck.deliveryType === "pickup" ? [...new Set(branches.branches.map(b => b.city))].map(c => ({ cityName: c })) : cities.cities).map(c => `<option ${c.cityName === ck.city ? "selected" : ""}>${esc(c.cityName)}</option>`).join("")}</select></div>
+    ${ck.deliveryType === "courier" ? `
+      ${myAddrs.map(a => `<label class="field" style="display:flex;gap:12px;align-items:center;cursor:pointer"><input type="radio" name="ad" value="${a.id}" ${a.id === ck.addressId ? "checked" : ""} style="width:auto"><span><b>${esc(a.address)}</b><br><span class="muted">${esc(a.comment || "")}</span></span></label>`).join("")}
+      <div id="newAddr" hidden><div class="field"><label>მისამართი</label><input id="na" placeholder="ქუჩა, სახლი"></div><div class="field"><label>კომენტარი</label><input id="nc" placeholder="სადარბაზო, სართული"></div><button class="obtn or" id="saveAddr">შენახვა</button></div>
+      <a class="plus" href="javascript:void 0" id="addAddr"><i>+</i>ახალი მისამართის დამატება</a>`
+    : `<div class="field big"><select id="branch"><option value="">აირჩიეთ ფილიალი</option>${cityBranches.map(b => `<option value="${b.id}" ${b.id === ck.branchId ? "selected" : ""}>${esc(b.name)} · ${esc(b.workingHoursMonToSat)}</option>`).join("")}</select></div>`}
+    <div class="lbl">მიმღების ინფორმაცია</div>
+    ${legal ? `<div class="field"><label>კომპანიის დასახელება</label><input data-k="recipientCompanyName" value="${v("recipientCompanyName")}"></div>
+      <div class="field"><label>საიდენტიფიკაციო კოდი</label><input data-k="recipientCompanyIdentifier" value="${v("recipientCompanyIdentifier")}"></div>` : `
+      <div class="field"><label>მიმღების სახელი</label><input data-k="recipientFirstName" value="${v("recipientFirstName")}"></div>
+      <div class="field"><label>მიმღების გვარი</label><input data-k="recipientLastName" value="${v("recipientLastName")}"></div>
+      <div class="field"><label>მიმღების პირადი ნომერი</label><input data-k="recipientPersonalNumber" value="${v("recipientPersonalNumber")}" inputmode="numeric"></div>`}
+    <div class="field"><label>მიმღების ტელეფონის ნომერი</label><input data-k="recipientPhoneNumber" value="${v("recipientPhoneNumber")}" inputmode="tel"></div>
+  </div><div>
+    ${summary(cart.items, cart.totalPrice, fee, cart.discount)}
+    <div class="err" id="ce"></div>
+    <button class="next" id="nextBtn">შემდეგი</button>
+    <div class="promo"><input id="promo" placeholder="შეიყვანე პრომო კოდი ან ვაუჩერი" value="${esc(cart.promoCode || "")}"><button id="promoBtn">გააქტიურება</button></div>
+    <div id="pm"></div>
+  </div></div>`;
+  document.querySelectorAll("[data-k]").forEach(i => i.oninput = () => ck[i.dataset.k] = i.value);
+  document.querySelectorAll("[data-k]").forEach(i => ck[i.dataset.k] = i.value);
+  document.querySelectorAll("[data-dt]").forEach(b => b.onclick = () => { ck.deliveryType = b.dataset.dt; checkoutPage(); });
+  $("#rt").onchange = e => { ck.recipientType = Number(e.target.value); checkoutPage(); };
+  $("#city").onchange = e => { ck.city = e.target.value; ck.branchId = null; checkoutPage(); };
+  document.querySelectorAll("[name=ad]").forEach(r => r.onchange = () => ck.addressId = Number(r.value));
+  if ($("#branch")) $("#branch").onchange = e => ck.branchId = Number(e.target.value) || null;
+  if ($("#addAddr")) $("#addAddr").onclick = () => { $("#newAddr").hidden = false; $("#na").focus(); };
+  if ($("#saveAddr")) $("#saveAddr").onclick = async () => {
+    try { const r = await api("POST", "/v1/Address", { address: $("#na").value, comment: $("#nc").value, city: ck.city || "თბილისი" }); ck.addressId = r.addressId ?? null; checkoutPage(); } catch (e) { $("#ce").textContent = e.message; }
+  };
+  $("#promoBtn").onclick = async () => {
+    try { await api("POST", `/v1/PromoCodes/set?code=${encodeURIComponent($("#promo").value)}`); checkoutPage(); toast("პრომო კოდი გააქტიურდა"); } catch (e) { $("#pm").innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+  };
+  $("#nextBtn").onclick = async () => {
+    const b = $("#nextBtn"); b.disabled = true; $("#ce").textContent = "";
+    try {
+      if (ck.deliveryType === "courier" && !ck.addressId) throw new Error("დაამატეთ მიწოდების მისამართი");
+      if (ck.deliveryType === "pickup" && !ck.branchId) throw new Error("აირჩიეთ ფილიალი");
+      const o = await api("POST", "/v1/Orders/checkout", {
+        paymentType: "card", deliveryType: ck.deliveryType, addressId: ck.deliveryType === "courier" ? ck.addressId : null, branchId: ck.deliveryType === "pickup" ? ck.branchId : null,
+        recipientType: ck.recipientType, recipientFirstName: ck.recipientFirstName, recipientLastName: ck.recipientLastName, recipientPersonalNumber: ck.recipientPersonalNumber,
+        recipientPhoneNumber: ck.recipientPhoneNumber, recipientCompanyName: ck.recipientCompanyName, recipientCompanyIdentifier: ck.recipientCompanyIdentifier,
+      });
+      await pay(o.orderId);
+    } catch (e) { $("#ce").textContent = e.message; b.disabled = false; }
+  };
+}
+async function pay(orderId) {
+  const tab = window.open("", "_blank"); // opened in the click, so popup blockers allow it
+  const s = await api("POST", "/v1/Payments/start", { orderId });
+  if (tab) {
+    // Flitt (real sandbox page) in its own tab; this tab shows the order and flips to paid by itself,
+    // even if the browser never follows Flitt's redirect back (http page, blocked form post…).
+    tab.location.href = s.payRedirectUrl;
+    go(`#/order/${orderId}`);
+  } else location.href = s.payRedirectUrl;
+}
+
+const ST = { PENDING_PAYMENT: "გადახდის მოლოდინში", PAYMENT_FAILED: "გადახდა ვერ მოხერხდა", PAID: "გადახდილი", SHIPPED: "გზაშია", DELIVERED: "მიწოდებული", RETURN_REQUESTED: "დაბრუნება მოთხოვნილია", CANCELLED: "გაუქმებული", REFUNDED: "თანხა დაბრუნებულია" };
+let orderPoll;
+async function orderPage(id, params) {
+  if (!(await ensureLogin())) return go("#/");
+  const o = await api("GET", `/v1/Orders/get-order?orderId=${id}`);
+  const flag = params.get("payment");
+  const banner = o.orderStatus === "PAID" && flag === "success" ? `<div class="banner ok">✓ გადახდა წარმატებით დასრულდა — ${gel(o.payedPrice)} (${esc(o.cardNumber || "")})</div>`
+    : o.orderStatus === "PAYMENT_FAILED" ? `<div class="banner bad">✕ გადახდა ვერ მოხერხდა: ${esc(o.payment.failureReason || "")}. სცადეთ თავიდან.</div>`
+    : o.orderStatus === "PENDING_PAYMENT" ? `<div class="banner wait">⏳ გადაიხადეთ Flitt-ის გვერდზე (ახალ ჩანართში). ეს გვერდი ავტომატურად განახლდება. ${o.payment.flittOrderId ? `<a href="#" id="reopen" style="text-decoration:underline">Flitt-ის გვერდის გახსნა</a>` : ""}</div>`
+    : o.orderStatus === "REFUNDED" ? `<div class="banner ok">↩ თანხა (${gel(o.returnedAmount)}) დაბრუნებულია ბარათზე</div>` : "";
+  $("#app").innerHTML = `<div class="ptitle">შეკვეთა #${esc(o.orderNo)} <span class="st ${o.orderStatus}" id="ost">${ST[o.orderStatus] || o.orderStatus}</span></div>
+    ${banner}
+    <div class="two"><div>
+      ${o.orderDetails.map(d => `<div class="cartrow" style="grid-template-columns:90px 1fr 110px"><img src="${esc(d.productImageUrl)}" alt=""><span style="font-weight:600">${esc(d.product)} × ${d.quantity}</span><b>${gel(d.fullPrice)}</b></div>`).join("")}
+      <p><b>მიწოდება:</b> ${o.deliveryType === "pickup" ? `ჩემით წავიღებ — ${esc(o.shop)}` : `ადგილზე მომიტანეთ — ${esc(o.address)}`}</p>
+      <p><b>მიმღები:</b> ${esc([o.recipient.firstName, o.recipient.lastName, o.recipient.companyName].filter(Boolean).join(" "))}, ${esc(o.recipient.phoneNumber)}</p>
+      <p class="muted">Flitt order: ${esc(o.payment.flittOrderId || "—")} · status: ${esc(o.payment.flittStatus || "—")}</p>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:24px">
+        ${["PENDING_PAYMENT", "PAYMENT_FAILED"].includes(o.orderStatus) ? `<button class="obtn or" id="payBtn">${o.orderStatus === "PAYMENT_FAILED" ? "თავიდან გადახდა" : "გადახდა"}</button>` : ""}
+        ${o.canCancelOrder ? `<button class="obtn" id="cancelBtn">შეკვეთის გაუქმება${o.orderStatus === "PAID" ? " (თანხის დაბრუნება)" : ""}</button>` : ""}
+        ${o.canReturnOrder && o.orderStatus !== "PAID" ? `<button class="obtn" id="retBtn">პროდუქტის დაბრუნება</button>` : ""}
+        <a class="obtn" href="#/profile" style="display:flex;align-items:center">ჩემი შეკვეთები</a>
+      </div><div class="err" id="oe"></div>
+    </div><div>${summary(o.orderDetails.map(d => ({ productName: d.product, price: d.price, quantity: d.quantity })), o.price, o.deliveryPrice, o.discount)}</div></div>`;
+  const act = (sel, fn) => { const b = $(sel); if (b) b.onclick = async () => { b.disabled = true; try { await fn(); } catch (e) { $("#oe").textContent = e.message; b.disabled = false; } }; };
+  act("#payBtn", () => pay(o.id));
+  if ($("#reopen")) $("#reopen").onclick = e => { e.preventDefault(); pay(o.id); }; // start reuses the open checkout
+  act("#cancelBtn", async () => { if (!confirm("გავაუქმოთ შეკვეთა?")) throw new Error("—"); await api("POST", `/v1/Orders/cancel-post?orderId=${o.id}`); orderPage(id, new URLSearchParams()); });
+  act("#retBtn", async () => { await api("POST", "/v1/Orders/return-order", { orderId: o.id }); orderPage(id, new URLSearchParams()); });
+  clearTimeout(orderPoll);
+  if (o.orderStatus === "PENDING_PAYMENT" || o.orderStatus === "RETURN_REQUESTED") orderPoll = setTimeout(() => location.hash.startsWith(`#/order/${id}`) && orderPage(id, new URLSearchParams("payment=success")), 3000);
+}
+
+async function profile() {
+  if (!(await ensureLogin())) return go("#/");
+  const [p, o] = await Promise.all([api("GET", "/v1/Users/profile"), api("GET", "/v1/Orders")]);
+  $("#app").innerHTML = `<div class="ptitle">პროფილი <span class="muted" style="font-size:15px">${esc(p.phone || "")}</span></div>
+    <div class="lbl">ჩემი შეკვეთები</div>
+    ${o.orders.map(x => `<a class="cartrow" style="grid-template-columns:120px 1fr 200px 110px" href="#/order/${x.id}"><b>#${esc(x.orderNo)}</b><span>${esc(x.orderDetails.map(d => d.product).join(", "))}</span><span class="st ${x.orderStatus}">${ST[x.orderStatus]}</span><b>${gel(x.totalPrice)}</b></a>`).join("") || "<p>შეკვეთები არ არის</p>"}
+    <button class="obtn" style="margin-top:24px" onclick="token=null;store.set('zm_token',null);refreshCart();go('#/')">გასვლა</button>`;
+}
+
+function go(h) { location.hash = h; }
+async function route() {
+  clearInterval(slideTimer); clearTimeout(orderPoll); $("#modal").innerHTML = "";
+  const [path, qs] = (location.hash.slice(1) || "/").split("?");
+  const params = new URLSearchParams(qs || ""); const seg = path.split("/").filter(Boolean);
+  window.scrollTo(0, 0); refreshCart();
+  try {
+    if (!seg.length) await home();
+    else if (seg[0] === "product") await product(seg[1]);
+    else if (seg[0] === "category") await category(seg[1]);
+    else if (seg[0] === "search") await category(null, params.get("q"));
+    else if (seg[0] === "cart") await cartPage();
+    else if (seg[0] === "checkout") await checkoutPage();
+    else if (seg[0] === "order") await orderPage(seg[1], params);
+    else if (seg[0] === "profile") await profile();
+    else await home();
+  } catch (e) { $("#app").innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+$("#sf").onsubmit = e => { e.preventDefault(); go(`#/search?q=${encodeURIComponent($("#q").value)}`); };
+addEventListener("hashchange", route);
+refreshCart().then(route);
+</script>
+</body>
+</html>

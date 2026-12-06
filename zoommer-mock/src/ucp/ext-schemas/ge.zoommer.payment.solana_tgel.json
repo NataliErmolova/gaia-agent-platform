@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "{{BASE}}/ucp/schemas/ge.zoommer.payment.solana_tgel.json",
+  "name": "ge.zoommer.payment.solana_tgel",
+  "title": "Solana devnet tGEL transfer (EXTENSION, ours)",
+  "description": "Payment handler: the platform pays the order total in tGEL (SPL token, 2 decimals, 1 raw unit = 1 tetri) to the escrow or merchant account on Solana devnet and proves it with a signed settlement carrying the transaction signature; Zoommer verifies it on-chain.",
+  "$defs": {
+    "config": {
+      "type": "object",
+      "properties": {
+        "network": { "const": "solana-devnet" },
+        "mint": { "type": "string" },
+        "decimals": { "const": 2 },
+        "pay_to": { "type": "string" },
+        "escrow": { "type": "string" },
+        "settlement_endpoint": { "type": "string", "format": "uri" }
+      },
+      "required": ["network", "mint", "decimals", "pay_to"]
+    },
+    "instrument": {
+      "type": "object",
+      "required": ["id", "handler_id", "type", "credential"],
+      "properties": {
+        "handler_id": { "const": "solana_tgel" },
+        "type": { "const": "spl_token_transfer" },
+        "credential": {
+          "type": "object",
+          "required": ["type", "token"],
+          "properties": { "type": { "const": "ap2_payment_mandate" }, "token": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

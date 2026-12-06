@@ -1,0 +1,10 @@
+.env
+.venv
+*.pem
+__pycache__
+node_modules
+data/
+test/out/
+test/ka_*.wav
+server.log
+server.pid

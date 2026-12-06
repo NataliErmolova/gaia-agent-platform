@@ -1,0 +1,13 @@
+# upstream specs, fetched by ./fetch-specs.sh
+/AP2/
+/research/specs/ucp-2026-08-25/
+# never commit secrets or runtime state
+.env
+.demo-secrets.env
+node_modules/
+data/
+*.log
+*.pid
+*.pem
+.venv/
+__pycache__/

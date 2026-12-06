@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "{{BASE}}/ucp/schemas/ge.zoommer.payment.flitt_card.json",
+  "name": "ge.zoommer.payment.flitt_card",
+  "title": "Flitt card via control plane (EXTENSION, ours)",
+  "description": "Payment handler: the platform's control plane holds the card at Flitt (preauth on the shop's Flitt merchant) and proves it to Zoommer with a signed settlement (ge.zoommer.agent_payments). The instrument credential carries the AP2 payment mandate.",
+  "$defs": {
+    "config": {
+      "type": "object",
+      "properties": {
+        "psp": { "const": "flitt" },
+        "environment": { "enum": ["sandbox", "production"] },
+        "merchant_id": { "type": "string" },
+        "currency": { "const": "GEL" },
+        "flow": { "type": "string" },
+        "settlement_endpoint": { "type": "string", "format": "uri" }
+      },
+      "required": ["psp", "merchant_id", "currency"]
+    },
+    "instrument": {
+      "type": "object",
+      "required": ["id", "handler_id", "type", "credential"],
+      "properties": {
+        "handler_id": { "const": "flitt_card" },
+        "type": { "const": "card" },
+        "credential": {
+          "type": "object",
+          "required": ["type", "token"],
+          "properties": { "type": { "const": "ap2_payment_mandate" }, "token": { "type": "string", "description": "AP2 v0.2 payment mandate (dSD-JWT chain)" } }
+        }
+      }
+    }
+  }
+}

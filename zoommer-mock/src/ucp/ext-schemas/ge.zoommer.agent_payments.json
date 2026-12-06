@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "{{BASE}}/ucp/schemas/ge.zoommer.agent_payments.json",
+  "name": "ge.zoommer.agent_payments",
+  "title": "Zoommer agent payments (extension)",
+  "description": "[EXTENSION, not UCP] Signed control-plane → Zoommer calls that bring an agent-initiated payment (Flitt preauth hold or Solana tGEL transfer) into Zoommer's order, plus refund/dispute sync. Every request carries X-CP-Signature: a detached JWS (ES256, kid from the platform profile keys[]) over the RFC 8785 JCS of the JSON body. Zoommer re-verifies the money itself (Flitt status/order_id, Solana getTransaction) and never trusts the body.",
+  "$defs": {
+    "amount": {
+      "type": "object",
+      "required": ["amount", "currency"],
+      "properties": {
+        "amount": { "type": "integer", "minimum": 0, "description": "Minor units (tetri)." },
+        "currency": { "type": "string", "const": "GEL" }
+      }
+    },
+    "settlement_request": {
+      "type": "object",
+      "required": ["checkout_id", "rail", "psp_reference", "amount"],
+      "properties": {
+        "checkout_id": { "type": "string", "description": "UCP checkout id in status complete_in_progress." },
+        "rail": { "type": "string", "enum": ["flitt", "solana"] },
+        "psp_reference": { "type": "string", "description": "Flitt order_id (merchant 1549901) or Solana transaction signature." },
+        "amount": { "$ref": "#/$defs/amount" },
+        "transaction_id": { "type": "string", "description": "Control plane's own transaction id (informational)." }
+      }
+    },
+    "settlement_response": {
+      "type": "object",
+      "required": ["order_id", "status", "permalink_url"],
+      "properties": {
+        "order_id": { "type": "string" },
+        "status": { "const": "PAID" },
+        "permalink_url": { "type": "string", "format": "uri" }
+      }
+    },
+    "refund_request": {
+      "type": "object",
+      "required": ["order_id", "rail", "psp_reference", "amount", "kind"],
+      "properties": {
+        "order_id": { "type": "string" },
+        "rail": { "type": "string", "enum": ["flitt", "solana"] },
+        "psp_reference": { "type": "string", "description": "refund: Flitt order_id that was reversed, or the Solana refund tx signature." },
+        "amount": { "$ref": "#/$defs/amount" },
+        "kind": { "type": "string", "enum": ["refund", "dispute_opened", "dispute_resolved"] },
+        "reason": { "type": "string" }
+      },
+      "description": "Response: the full UCP Order (https://ucp.dev/2026-08-25/schemas/shopping/order.json) with the appended adjustment."
+    },
+    "error": {
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": ["signature_missing", "signature_invalid", "key_not_found", "VALIDATION_ERROR", "CHECKOUT_NOT_FOUND", "CHECKOUT_NOT_IN_PROGRESS", "ORDER_NOT_FOUND", "ORDER_NOT_PAYABLE", "AMOUNT_MISMATCH", "PSP_REFERENCE_REUSED", "SETTLEMENT_IN_PROGRESS", "ALREADY_SETTLED", "PAYMENT_NOT_VERIFIED", "OUT_OF_STOCK", "PSP_UNREACHABLE", "CHAIN_UNREACHABLE", "NOT_AN_AGENT_ORDER", "NOT_REFUNDABLE", "ALREADY_REFUNDED", "PARTIAL_REFUND_UNSUPPORTED"]
+        },
+        "message": { "type": "string" }
+      }
+    }
+  }
+}

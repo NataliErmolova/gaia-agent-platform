@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Zoommer Admin — DEMO</title>
+<link rel="stylesheet" href="/ui/ui.css" />
+<style>
+  .demo { background:#1d1d1f; color:#fff; font-size:11px; text-align:center; padding:3px 8px; }
+  .topbar { background:#e0683c; color:#fff; padding:12px 20px; display:flex; gap:14px; align-items:center; }
+  .topbar a { color:#fff; text-decoration:underline; }
+  .topbar button { background:transparent; color:#fff; border-color:#fff8; margin-left:auto; }
+  .layout { display:grid; grid-template-columns:1fr 420px; gap:18px; padding:18px 20px; align-items:start; }
+  .card { background:#fff; border-radius:12px; box-shadow:var(--shadow); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:11px; color:var(--muted); text-transform:uppercase; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:10px; font-weight:700; font-size:11px; background:#eee; }
+  .PAID,.SHIPPED,.DELIVERED,.approved { background:var(--ok-soft); color:var(--ok); }
+  .PENDING_PAYMENT,.RETURN_REQUESTED,.processing,.created { background:var(--warn-soft); color:var(--warn); }
+  .PAYMENT_FAILED,.declined,.expired { background:var(--bad-soft); color:var(--bad); }
+  .REFUNDED,.reversed,.CANCELLED { background:#eef; color:#334; }
+  .acts { display:flex; flex-wrap:wrap; gap:4px; } .acts button { font-size:12px; padding:4px 8px; }
+  .mono { font-family:ui-monospace,Menlo,monospace; font-size:11.5px; }
+  .log { position:sticky; top:14px; max-height:calc(100vh - 28px); overflow:auto; }
+  .ev { padding:8px 14px; border-bottom:1px solid #f2f4f7; font-size:12.5px; } .ev.bad { background:#fff8f6; }
+  .ev .meta { color:var(--muted); font-size:11px; }
+  h2 { font-size:15px; margin:0; padding:12px 14px; border-bottom:1px solid var(--line); }
+  @media (max-width:1000px){ .layout{grid-template-columns:1fr} .card{overflow-x:auto} }
+</style>
+</head>
+<body>
+<div class="demo">DEMO — not zoommer.ge · back-office of the mock store · payments in the Flitt sandbox</div>
+<div class="topbar"><b>Zoommer admin</b><a href="/shop" target="_blank">shop</a><a href="/docs" target="_blank">API</a><button id="reset">Reset store</button></div>
+<div class="layout">
+  <div>
+    <div class="card"><h2>Orders</h2><table><thead><tr><th>Order</th><th>Customer / items</th><th>Total</th><th>Status</th><th>Flitt</th><th>Actions</th></tr></thead><tbody id="orders"></tbody></table></div>
+  </div>
+  <div class="card log"><h2>Activity log</h2><div id="log"></div></div>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+try { const t = new URLSearchParams(location.hash.slice(1)).get("t"); if (t) { localStorage.setItem("zm_admin_token", t); history.replaceState(null, "", location.pathname); } } catch {}
+const headers = () => { let t = null; try { t = localStorage.getItem("zm_admin_token"); } catch {} return t ? { "x-demo-admin-token": t } : {}; };
+async function api(m, p) { const r = await fetch(p, { method: m, headers: headers() }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.userMessage || r.statusText); return j; }
+const ACTIONS = { PAID: ["ship", "refund"], SHIPPED: ["deliver", "refund"], DELIVERED: ["refund"], RETURN_REQUESTED: ["accept-return", "refund"], PENDING_PAYMENT: ["sync"], PAYMENT_FAILED: ["sync"] };
+const LABEL = { ship: "Ship", deliver: "Mark delivered", refund: "Refund (Flitt reverse)", "accept-return": "Accept return → refund", sync: "Re-read Flitt" };
+async function loadOrders() {
+  const os = await api("GET", "/demo-admin/orders");
+  $("#orders").innerHTML = os.map(o => {
+    const p = o.payments[o.payments.length - 1];
+    return `<tr><td><b>#${o.orderNo}</b><br><span class="mono">${new Date(o.createdAt).toLocaleTimeString()}</span></td>
+    <td>${esc(o.customer?.phone)}<br>${o.lines.map(l => `${l.quantity}× ${esc(l.name.en)}`).join("<br>")}<br><span style="color:var(--muted)">${o.deliveryType}${o.promoCode ? " · promo " + esc(o.promoCode) : ""}</span></td>
+    <td><b>${o.total} ₾</b>${o.payment.refundedAmountGel ? `<br>refunded ${o.payment.refundedAmountGel} ₾` : ""}</td>
+    <td><span class="pill ${o.status}">${o.status}</span>${o.payment.failureReason ? `<br><span style="color:var(--bad);font-size:11px">${esc(o.payment.failureReason)}</span>` : ""}</td>
+    <td>${p ? `<span class="mono">${esc(p.flittOrderId)}</span><br><span class="pill ${esc(p.flittStatus)}">${esc(p.flittStatus)}</span> ${esc(p.maskedCard || "")}${o.payments.length > 1 ? `<br><span style="color:var(--muted)">${o.payments.length} attempts</span>` : ""}` : "—"}</td>
+    <td><div class="acts">${(ACTIONS[o.status] || []).map(a => `<button data-a="${a}" data-id="${o.id}">${LABEL[a]}</button>`).join("")}</div></td></tr>`;
+  }).join("") || `<tr><td colspan="6" style="color:var(--muted)">No orders yet</td></tr>`;
+  document.querySelectorAll("[data-a]").forEach(b => b.onclick = async () => {
+    if (["refund", "accept-return"].includes(b.dataset.a) && !confirm("Reverse the payment at Flitt?")) return;
+    b.disabled = true; try { await api("POST", `/demo-admin/orders/${b.dataset.id}/${b.dataset.a}`); } catch (e) { alert(e.message); } tick();
+  });
+}
+async function loadLog() {
+  const ev = await api("GET", "/demo-admin/events");
+  $("#log").innerHTML = ev.slice().reverse().slice(0, 200).map(e => `<div class="ev ${e.ok ? "" : "bad"}"><div class="meta">${new Date(e.at).toLocaleTimeString()} · ${esc(e.kind)}</div>${esc(e.message)}</div>`).join("");
+}
+async function tick() { try { await Promise.all([loadOrders(), loadLog()]); } catch (e) { $("#log").innerHTML = `<div class="ev bad">${esc(e.message)}</div>`; } }
+$("#reset").onclick = async () => { if (confirm("Reset catalog, users, carts and orders?")) { await api("POST", "/demo-admin/reset"); tick(); } };
+tick(); setInterval(tick, 3000);
+</script>
+</body>
+</html>

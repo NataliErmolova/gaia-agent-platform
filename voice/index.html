@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Call Zoommer</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark; --bg:#0b0c0f; --panel:#15171c; --line:#262a31; --mut:#9aa0a6; --txt:#e8eaed; --or:#ff6b00; --ok:#5bd38a; --bad:#f28b82; --warn:#fdd663; --stub:#c58af9; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--txt); font: 14px/1.4 "Google Sans", system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  .bar { background: #fdd663; color: #202124; font-size: 12px; text-align: center; padding: 3px; }
+  .grid { display: grid; grid-template-columns: 330px minmax(360px,1fr) 420px; gap: 14px; padding: 14px; min-height: calc(100vh - 22px); }
+  @media (max-width: 1150px) { .grid { grid-template-columns: 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--mut); margin: 0 0 10px; font-weight: 500; display: flex; justify-content: space-between; align-items: center; }
+  h3 { font-size: 12px; color: var(--mut); margin: 14px 0 6px; font-weight: 500; text-transform: uppercase; letter-spacing: .05em; }
+  /* phone */
+  .phone { border: 2px solid #33373f; border-radius: 28px; padding: 12px 10px; background: #0f1114; flex: 1; display: flex; flex-direction: column; min-height: 420px; max-height: calc(100vh - 110px); }
+  .phone .top { text-align: center; color: var(--mut); font-size: 12px; margin-bottom: 8px; }
+  #inbox { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+  .sms { background: #1f2329; border-radius: 14px 14px 14px 4px; padding: 9px 11px; font-size: 13px; }
+  .sms .meta { font-size: 10.5px; color: var(--mut); display: flex; justify-content: space-between; gap: 6px; margin-bottom: 3px; }
+  .sms.otp { border-left: 3px solid #8ab4f8; } .sms.approve { border-left: 3px solid var(--warn); } .sms.receipt { border-left: 3px solid var(--ok); }
+  .sms.restock { border-left: 3px solid var(--or); } .sms.security { border-left: 3px solid var(--bad); background: #2a1b1d; } .sms.upload { border-left: 3px solid var(--stub); }
+  .sms .acts { display: flex; gap: 6px; margin-top: 7px; flex-wrap: wrap; }
+  .sms button, .btn { border: 0; border-radius: 999px; padding: 6px 12px; font-size: 12.5px; cursor: pointer; background: #2d2f33; color: var(--txt); }
+  .sms button.primary, .btn.primary { background: var(--or); color: #fff; }
+  .sms .done { color: var(--ok); font-size: 12px; margin-top: 5px; }
+  .src { font-size: 10px; color: var(--stub); }
+  /* call */
+  .call { align-items: stretch; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  input, select { background: #22252b; color: var(--txt); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; font-size: 15px; }
+  #phone { width: 190px; font-variant-numeric: tabular-nums; }
+  .callbtn { border: 0; border-radius: 999px; padding: 12px 24px; font-size: 16px; color: #fff; cursor: pointer; background: #1e8e3e; }
+  .callbtn.hang { background: #d93025; }
+  .callbtn:disabled { opacity: .5; cursor: default; }
+  .status { display: flex; align-items: center; gap: 8px; color: var(--mut); margin: 10px 0; min-height: 20px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #5f6368; } .dot.on { background: var(--bad); box-shadow: 0 0 10px var(--bad); }
+  #resume { white-space: pre-wrap; background: #1b1f26; border: 1px dashed #3a4150; border-radius: 10px; padding: 8px 10px; font-size: 12.5px; color: #c9d1d9; margin-bottom: 8px; }
+  #transcript { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px 2px; min-height: 240px; max-height: calc(100vh - 290px); }
+  .turn { max-width: 88%; padding: 8px 12px; border-radius: 14px; font-size: 14.5px; }
+  .turn.user { align-self: flex-end; background: #263042; }
+  .turn.agent { align-self: flex-start; background: #23262c; }
+  .turn.sys { align-self: center; background: transparent; color: var(--stub); font-size: 12px; border: 1px dashed #4a3d5c; }
+  .turn.tool { align-self: flex-start; background: transparent; color: var(--mut); font-size: 12px; font-family: ui-monospace, monospace; padding: 2px 6px; }
+  #level { height: 4px; background: linear-gradient(90deg, #4285f4, #9b72cb, #d96570); border-radius: 2px; width: 0; transition: width .1s linear; margin-top: 8px; }
+  /* inspector */
+  .insp { overflow-y: auto; max-height: calc(100vh - 50px); }
+  .kv { font-size: 12px; font-family: ui-monospace, monospace; background: #101216; border-radius: 10px; padding: 8px; white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: auto; }
+  .log { font-size: 11.5px; font-family: ui-monospace, monospace; display: flex; flex-direction: column; gap: 3px; max-height: 260px; overflow: auto; background: #101216; border-radius: 10px; padding: 8px; }
+  .log div { border-bottom: 1px solid #1c1f25; padding-bottom: 3px; word-break: break-word; }
+  .tag { display: inline-block; font-size: 10px; border-radius: 6px; padding: 0 5px; margin-right: 4px; }
+  .tag.live { background: #17391f; color: var(--ok); } .tag.stub { background: #2f2140; color: var(--stub); } .tag.block { background: #3c1e1e; color: var(--bad); } .tag.ok { background: #17391f; color: var(--ok); }
+  a { color: #8ab4f8; }
+  .trig { display: flex; gap: 6px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<div class="bar">DEMO — Zoommer voice assistant on our control plane · not zoommer.ge · SMS inbox is a mock SMS gateway</div>
+<div class="grid">
+
+  <section>
+    <h2><span>Caller's phone · SMS</span><span id="sse" style="font-size:11px">○</span></h2>
+    <div class="phone">
+      <div class="top" id="phoneTop">+995 555 123 456</div>
+      <div id="inbox"></div>
+    </div>
+  </section>
+
+  <section class="call">
+    <h2><span>Call Zoommer</span><span id="model" style="font-size:11px">gemini-4-live · browser-direct</span></h2>
+    <div class="row">
+      <input id="phone" value="+995555123456" aria-label="Caller phone">
+      <select id="voice" aria-label="Voice"></select>
+      <button class="callbtn" id="call">📞 Call Zoommer</button>
+      <button class="callbtn hang" id="hang" disabled>Hang Up</button>
+      <button class="btn" id="mute" disabled>Mute</button>
+    </div>
+    <div id="level"></div>
+    <div class="status"><span class="dot" id="dot"></span><span id="status">Ready</span></div>
+    <div id="resume" hidden></div>
+    <div id="transcript"></div>
+  </section>
+
+  <section class="insp">
+    <h2>Inspector</h2>
+    <h3>Demo triggers</h3>
+    <div class="trig">
+      <button class="btn" data-demo="restock" title="Control plane demo: Zoommer restocks / drops the price of the watched item; the watcher fires (no LLM)">Restock / price drop</button>
+      <button class="btn" data-demo="hijack" title="Control plane demo: a hijacked assistant tries to buy a 500₾ gift card; the firewall must block it">Injection attack</button>
+      <button class="btn" data-demo="deliver" title="Control plane demo: Zoommer marks the last paid order delivered (signed webhook)">Deliver last order</button>
+      <button class="btn" data-demo="forget" title="Clear this phone's caller memory in the voice service">Forget caller</button>
+    </div>
+    <h3>Caller memory (by phone)</h3>
+    <div class="kv" id="mem">—</div>
+    <h3>Voice tool calls → control plane</h3>
+    <div class="log" id="tools"></div>
+    <h3>AP2 mandates (control plane)</h3>
+    <div class="kv" id="mandate">—</div>
+    <h3>Payment verification · Flitt / Solana</h3>
+    <div class="log" id="pays"></div>
+    <h3>Firewall / audit log (control plane, hash-chained)</h3>
+    <div class="kv" id="chain" style="max-height:none">—</div>
+    <div class="log" id="audit"></div>
+  </section>
+</div>
+
+<script type="module">
+import { GoogleGenAI } from 'https://cdn.jsdelivr.net/npm/@google/genai@3.7.0/+esm';
+
+const VOICES = ["Charon","Puck","Aoede","Kore","Fenrir","Leda","Orus","Zephyr","Achernar","Callirrhoe","Despina","Erinome","Gacrux","Laomedeia","Sulafat","Umbriel"];
+const $ = id => document.getElementById(id);
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+VOICES.forEach(v => { const o = document.createElement('option'); o.value = o.textContent = v; $('voice').appendChild(o); });
+$('voice').value = store.get('voice') || 'Charon';
+$('phone').value = new URLSearchParams(location.search).get('phone') || store.get('phone') || '+995555123456';
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const phone = () => $('phone').value.replace(/\s/g, '');
+const KEY = (() => { const m = location.hash.match(/k=([0-9a-f]+)/); if (m) { try { sessionStorage.setItem('k', m[1]); } catch {} return m[1]; } try { return sessionStorage.getItem('k') || ''; } catch { return ''; } })();
+const H = { 'x-voice-token': KEY };
+const get = path => fetch(path, { headers: H });
+const q = () => 'phone=' + encodeURIComponent(phone());
+const post = (path, body) => fetch(path + '?' + q(), { method: 'POST', headers: { 'content-type': 'application/json', ...H }, body: JSON.stringify(body || {}) }).then(r => r.json());
+
+// ---------- audio helpers (unchanged pipeline: ScriptProcessor capture 16 kHz, scheduled 24 kHz playback) ----------
+function b64FromBuf(buf) { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+function f32FromB64Pcm16(b64) { const bin = atob(b64); const n = bin.length >> 1; const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let v = bin.charCodeAt(2*i) | (bin.charCodeAt(2*i+1) << 8); if (v >= 32768) v -= 65536; out[i] = v / 32768; } return out; }
+const player = {
+  push(f32) {
+    const buf = playCtx.createBuffer(1, f32.length, 24000); buf.copyToChannel(f32, 0);
+    const src = playCtx.createBufferSource(); src.buffer = buf; src.connect(playCtx.destination);
+    const now = playCtx.currentTime; if (playHead < now + 0.03) playHead = now + 0.03;
+    src.start(playHead); playHead += buf.duration; playing.add(src); src.onended = () => playing.delete(src);
+    let pk = 0; for (let i = 0; i < f32.length; i += 64) pk = Math.max(pk, Math.abs(f32[i])); lvlAgent = Math.max(lvlAgent * 0.6, pk);
+    agentLvlUntil = playHead;
+  },
+  clear() { playing.forEach(s => { try { s.stop(); } catch {} }); playing.clear(); playHead = 0; lvlAgent = 0; },
+};
+
+// ---------- tools: every call goes to our server's adapter layer (control plane / Zoommer) ----------
+async function runTool(name, args) {
+  addTurn('tool', `⚙ ${name}(${JSON.stringify(args)})`);
+  const r = await post('/tool', { name, args });
+  return r.result;
+}
+
+// ---------- session ----------
+let session = null, handle = null, micCtx, playCtx, capNode, micSrc, muted = false, playHead = 0, playing = new Set(), agentLvlUntil = 0, micStream, running = false, reconnecting = false;
+let lvlUser = 0, lvlAgent = 0, levelTimer, userEl = null, agentEl = null, callPhone = null;
+const setStatus = t => { $('status').textContent = t || ''; };
+const transcriptLog = [];
+function addTurn(role, text) {
+  const d = document.createElement('div'); d.className = 'turn ' + role; d.textContent = text; $('transcript').appendChild(d);
+  $('transcript').scrollTop = 1e9; transcriptLog.push({ role, el: d, t: Date.now() }); return d;
+}
+function closeTurn(which) {
+  const el = which === 'user' ? userEl : agentEl; if (!el) return;
+  post('/transcript', { role: which, text: el.textContent }).catch(() => {});
+  if (which === 'user') userEl = null; else agentEl = null;
+}
+
+async function connect(reconnect) {
+  const r = await get(`/call/start?${q()}&voice=${encodeURIComponent($('voice').value)}${reconnect ? '&reconnect=1' : ''}`);
+  if (!r.ok) throw new Error('call/start ' + r.status + ' ' + (await r.text()).slice(0, 80));
+  const info = await r.json();
+  if (!reconnect) {
+    $('model').textContent = `${info.model} · ${info.voice} · ${info.call_id}`;
+    $('resume').hidden = !info.resume_note_ka; $('resume').textContent = info.resume_note_ka ? '↺ Resume note given to the agent:\n' + info.resume_note_ka : '';
+  }
+  const ai = new GoogleGenAI({ apiKey: info.token, httpOptions: { apiVersion: 'v1beta' } });
+  const config = { sessionResumption: handle ? { handle } : {} };
+  session = await ai.live.connect({ model: info.model, config, callbacks: {
+    onopen: () => {},
+    onmessage: onMessage,
+    onerror: e => { console.error('live error', e); },
+    onclose: e => { console.log('live closed', e && e.code, e && e.reason); session = null; if (running && !reconnecting) reconnect_('closed ' + (e && e.code)); },
+  }});
+  return info;
+}
+
+async function reconnect_(why) {
+  if (reconnecting || !running) return; reconnecting = true;
+  console.log('reconnect:', why, 'handle?', !!handle);
+  try { const old = session; session = null; try { old && old.close(); } catch {} await connect(true); }
+  catch (e) { console.error(e); setStatus('Reconnecting…'); setTimeout(() => { reconnecting = false; reconnect_('retry'); }, 1500); return; }
+  reconnecting = false; setStatus('In call');
+}
+
+// A 1-line system event into the live session, so the voice acknowledges what happened on the phone.
+function sendSystem(text) {
+  if (!session) return false;
+  addTurn('sys', text);
+  if ((window.__sayMode || 'client') === 'realtime') session.sendRealtimeInput({ text });
+  else session.sendClientContent({ turns: [{ role: 'user', parts: [{ text }] }], turnComplete: true });
+  return true;
+}
+
+async function onMessage(m) {
+  window.__raw.push(Object.keys(m).join(',') + (m.serverContent ? ':' + Object.keys(m.serverContent).join('|') : '')); if (window.__raw.length > 800) window.__raw.shift();
+  if (m.sessionResumptionUpdate && m.sessionResumptionUpdate.resumable && m.sessionResumptionUpdate.newHandle) handle = m.sessionResumptionUpdate.newHandle;
+  if (m.goAway) { reconnect_('goAway'); return; }
+  if (m.toolCall && m.toolCall.functionCalls) {
+    const responses = [];
+    for (const fc of m.toolCall.functionCalls) {
+      let result; try { result = await runTool(fc.name, fc.args || {}); } catch (e) { result = { error: 'tool error: ' + e.message }; }
+      responses.push({ id: fc.id, name: fc.name, response: { result } });
+    }
+    if (session) session.sendToolResponse({ functionResponses: responses });
+  }
+  const sc = m.serverContent; if (!sc) return;
+  if (sc.interrupted) { player.clear(); }
+  if (sc.inputTranscription && sc.inputTranscription.text) {
+    if (agentEl) closeTurn('agent');
+    if (!userEl) userEl = addTurn('user', '');
+    userEl.textContent += sc.inputTranscription.text; $('transcript').scrollTop = 1e9;
+  }
+  if (sc.outputTranscription && sc.outputTranscription.text) {
+    if (userEl) closeTurn('user');
+    if (!agentEl) agentEl = addTurn('agent', '');
+    agentEl.textContent += sc.outputTranscription.text; $('transcript').scrollTop = 1e9;
+  }
+  if (sc.modelTurn && sc.modelTurn.parts) {
+    for (const p of sc.modelTurn.parts) {
+      if (p.inlineData && p.inlineData.data && (p.inlineData.mimeType || '').startsWith('audio/')) player.push(f32FromB64Pcm16(p.inlineData.data));
+    }
+  }
+  if (sc.turnComplete) { closeTurn('user'); closeTurn('agent'); }
+}
+
+async function startCall() {
+  if (!/^\+9955\d{8}$/.test(phone())) { setStatus('Phone must look like +995555123456'); return; }
+  $('call').disabled = true; $('phone').disabled = true; setStatus('Calling Zoommer…'); store.set('voice', $('voice').value); store.set('phone', phone());
+  callPhone = phone(); openEvents();
+  micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+  micCtx = new AudioContext(); playCtx = new AudioContext({ sampleRate: 24000 });
+  await micCtx.resume(); await playCtx.resume();
+  micSrc = micCtx.createMediaStreamSource(micStream);
+  capNode = micCtx.createScriptProcessor(2048, 1, 1);
+  const ratio = micCtx.sampleRate / 16000; let pos = 0;
+  capNode.onaudioprocess = e => {
+    const ch = e.inputBuffer.getChannelData(0); const out = new Int16Array(Math.ceil((ch.length - pos) / ratio)); let n = 0, pk = 0;
+    for (; pos < ch.length; pos += ratio) { const i = Math.floor(pos), f = pos - i, a = ch[i], b = i + 1 < ch.length ? ch[i + 1] : a; let v = muted ? 0 : a + (b - a) * f; pk = Math.max(pk, Math.abs(v)); out[n++] = Math.max(-32768, Math.min(32767, v * 32767)); }
+    pos -= ch.length; lvlUser = pk;
+    if (session && n) session.sendRealtimeInput({ audio: { data: b64FromBuf(out.buffer.slice(0, n * 2)), mimeType: 'audio/pcm;rate=16000' } });
+  };
+  micSrc.connect(capNode); const sink = micCtx.createGain(); sink.gain.value = 0; capNode.connect(sink); sink.connect(micCtx.destination);
+  handle = null; running = true; $('transcript').innerHTML = ''; transcriptLog.length = 0;
+  await connect(false);
+  $('hang').disabled = false; $('mute').disabled = false; $('dot').classList.add('on'); setStatus('In call');
+  sendSystem('[სისტემა] ზარი შემოვიდა. მიესალმე მომხმარებელს.');
+  levelTimer = setInterval(() => { if (playCtx && playCtx.currentTime > agentLvlUntil) lvlAgent = 0; else lvlAgent *= 0.92; $('level').style.width = Math.min(100, (lvlAgent * 2.2 + lvlUser * 1.2) * 100) + '%'; }, 60);
+}
+
+async function hangUp() {
+  running = false; clearInterval(levelTimer); closeTurn('user'); closeTurn('agent');
+  try { session && session.close(); } catch {} session = null;
+  micStream && micStream.getTracks().forEach(t => t.stop());
+  try { capNode && (capNode.onaudioprocess = null); player.clear(); await micCtx.close(); await playCtx.close(); } catch {}
+  const r = await fetch('/call/end?phone=' + encodeURIComponent(callPhone), { method: 'POST', headers: H }).then(r => r.json()).catch(() => ({}));
+  $('dot').classList.remove('on'); $('call').disabled = false; $('phone').disabled = false; $('hang').disabled = true; $('mute').disabled = true; $('level').style.width = 0;
+  setStatus('Call ended · saved: ' + (r.summary || '')); addTurn('sys', '— hung up —');
+}
+
+// ---------- live stream: SMS inbox, caller state, tool log, control-plane feed ----------
+let es = null, esPhone = null, inbox = [];
+function openEvents() {
+  if (es && esPhone === phone()) return;
+  es && es.close(); esPhone = phone(); $('phoneTop').textContent = esPhone;
+  es = new EventSource('/events?' + q() + '&k=' + KEY);
+  es.onopen = () => { $('sse').textContent = '● live'; $('sse').style.color = 'var(--ok)'; };
+  es.onerror = () => { $('sse').textContent = '○ reconnecting'; $('sse').style.color = 'var(--warn)'; };
+  es.onmessage = e => { const ev = JSON.parse(e.data); onEvent(ev); window.__events.push(ev); };
+}
+function onEvent(ev) {
+  if (ev.type === 'inbox') { inbox = ev.sms || []; renderInbox(); }
+  else if (ev.type === 'sms') { inbox.push(ev.sms); renderInbox(); }
+  else if (ev.type === 'sms_update') { const i = inbox.findIndex(s => s.id === ev.sms.id); if (i >= 0) inbox[i] = ev.sms; renderInbox(); }
+  else if (ev.type === 'state') renderMem(ev.state);
+  else if (ev.type === 'say') { if (running) sendSystem(ev.text); }
+  else if (ev.type === 'tool') addToolLog(ev);
+  else if (ev.type === 'cp') { if (ev.event && ev.event.kind === 'audit') addAudit(ev.event, true); else if (ev.event && /payments|mandates|orders|identity|card|reset/.test(ev.event.type || '')) refreshCp(); }
+  else if (ev.type === 'log') addLine('audit', `<span class="tag stub">voice</span>${esc(ev.text)}`);
+}
+const ACT = { verify: ['Verify', true], approve: ['Approve', true], reject: ['Reject'], revoke: ['Revoke'], upload: ['Upload photo', true],
+              sample_photo: ['Use sample photo'], save_card: ['Save card on Flitt', true] };
+const KIND = { otp: 'otp', approve: 'approve', receipt: 'receipt', refund: 'receipt', mandate: 'receipt', watch: 'restock', security: 'security', blocked: 'security',
+               failed: 'security', upload: 'upload', claim: 'upload' };
+function renderInbox() {
+  $('inbox').innerHTML = inbox.map(s => `<div class="sms ${KIND[s.kind] || ''}" data-id="${esc(s.id)}">
+    <div class="meta"><span>${s.source === 'card' ? '▣ ' : '✉ '}${esc(String(s.kind || '').toUpperCase())}${s.state ? ' · ' + esc(s.state) : ''}</span><span>${esc(s.at)}</span></div>
+    <div>${links(s.text)}</div>
+    ${(s.links || []).filter(u => EXPLORER.test(u)).map(u => `<div><a href="${esc(u)}" target="_blank" rel="noopener">Explorer ↗</a></div>`).join('')}
+    ${s.verification ? `<div class="src" style="color:var(--ok)">✓ ${esc(JSON.stringify(s.verification).slice(0, 160))}</div>` : ''}
+    ${s.done ? `<div class="done">✓ ${esc(s.done)}</div>` : (s.actions || []).length ? `<div class="acts">${s.actions.map(a => a === 'upload'
+      ? `<label class="btn primary" style="display:inline-block">${ACT.upload[0]}<input type="file" accept="image/*" data-act="upload" hidden></label>`
+      : `<button class="${ACT[a] && ACT[a][1] ? 'primary' : ''}" data-act="${esc(a)}">${esc((ACT[a] || [a])[0])}</button>`).join('')}</div>` : ''}
+    </div>`).join('');
+  $('inbox').scrollTop = 1e9;
+}
+$('inbox').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const id = b.closest('.sms').dataset.id; b.disabled = true;
+  const r = await post('/inbox/action', { sms_id: id, action: b.dataset.act }); if (r.error) { b.disabled = false; setStatus('Phone: ' + r.error); }
+  if (r.checkout_url) window.open(r.checkout_url, '_blank');
+});
+$('inbox').addEventListener('change', async e => {
+  const f = e.target.closest('input[data-act="upload"]'); if (!f || !f.files[0]) return;
+  const fd = new FormData(); fd.append('sms_id', f.closest('.sms').dataset.id); fd.append('photo', f.files[0]);
+  await fetch('/inbox/action?' + q(), { method: 'POST', body: fd, headers: H });
+});
+function renderMem(s) {
+  window.__state = s;
+  const cart = (s.cart || []).map(l => `  ${l.title} ×${l.quantity} — ${l.price / 100} ₾${l.in_stock === false ? ' (out of stock)' : ''}`).join('\n') || '  (empty)';
+  $('mem').textContent = `phone ${s.phone} · stage ${s.stage}\nactiveCartId ${s.activeCartId}\nactiveCheckoutId ${s.activeCheckoutId}\nactiveMandateIds ${JSON.stringify(s.activeMandateIds)}\nlastPaymentId ${s.lastPaymentId}\ncart:\n${cart}\nlastSummaryKa: ${s.lastSummaryKa}`;
+}
+function addLine(id, html) { const d = document.createElement('div'); d.innerHTML = html; $(id).prepend(d); while ($(id).children.length > 120) $(id).lastChild.remove(); }
+function addToolLog(ev) {
+  const res = JSON.stringify(ev.result), err = ev.result && ev.result.error;
+  addLine('tools', `<span>${esc(ev.at)}</span> <span class="tag ${err ? 'block' : 'live'}">${esc(ev.backend.split(' ')[0])}</span><b>${esc(ev.name)}</b>(${esc(JSON.stringify(ev.args))}) <span style="color:var(--mut)">→ ${esc(ev.backend)} · ${ev.ms} ms</span><br>${esc(res.slice(0, 260))}${res.length > 260 ? '…' : ''}`);
+}
+const EXPLORER = /^https:\/\/explorer\.solana\.com\//;
+const links = s => esc(s).replace(/https:\/\/explorer\.solana\.com\/[^\s"&<]*/g, u => `<a href="${u}" target="_blank" rel="noopener">Explorer ↗</a>`);
+function addAudit(e, live) {
+  if (!e || !e.type) return;
+  const blocked = e.level === 'block' || /blocked|rejected|failed|mismatch/.test(e.type);
+  const ok = e.level === 'ok' || /verified|pass|paid|linked|signed/.test(e.type);
+  addLine('audit', `<span>${esc((e.at || '').slice(11, 19))}</span> <span class="tag ${blocked ? 'block' : ok ? 'ok' : 'live'}">${esc(e.type)}</span>${links(JSON.stringify(e.data || {}).slice(0, 300))}${e.hash ? ` <span style="color:#5f6368">#${esc(e.hash.slice(0, 8))}</span>` : ''}`);
+}
+async function refreshCp() {
+  try {
+    const s = await get('/cp/state').then(r => r.json());
+    if (s.error) { $('mandate').textContent = 'control plane unreachable: ' + s.error; return; }
+    $('mandate').innerHTML = (s.mandates || []).slice().reverse().map(m => `<div><span class="tag ${m.status === 'ACTIVE' ? 'ok' : /REVOKED|EXPIRED/.test(m.status) ? 'block' : 'live'}">${esc(m.status)}</span><b>${esc(m.id)}</b> ${esc(m.kind)} · ${esc(JSON.stringify(m.policy || {}).slice(0, 160))}${m.ap2 && m.ap2.open_checkout_hash ? `<br><span style="color:#5f6368">AP2 open_checkout_hash ${esc(m.ap2.open_checkout_hash.slice(0, 24))}… open_payment_hash ${esc((m.ap2.open_payment_hash || '').slice(0, 16))}…</span>` : ''}${m.session_wallet && EXPLORER.test(m.session_wallet.explorer || '') ? ` <a href="${esc(m.session_wallet.explorer)}" target="_blank" rel="noopener">cap wallet ↗</a>` : ''}</div>`).join('') || '— no mandates';
+    $('chain').innerHTML = `shopper ${esc(s.phone)} · Zoommer linked: <b>${s.linked ? 'yes' : 'no'}</b> · kill switch: ${s.killed ? '<span class="tag block">ON</span>' : 'off'} · card: ${esc((s.card || {}).masked || '—')}<br>audit chain: ${s.audit && s.audit.ok ? '<span class="tag ok">verified</span>' : '<span class="tag block">BROKEN</span>'} ${esc(JSON.stringify(s.audit))}` + (s.wallets ? `<br>Solana devnet: agent ${esc(s.wallets.agent)} · escrow ${esc(s.wallets.escrow)} · merchant ${esc(s.wallets.merchant)} tGEL` : '');
+    $('pays').innerHTML = (s.payments || []).slice(-12).reverse().map(p => {
+      const ex = [p.explorer, p.refund_explorer].filter(u => u && EXPLORER.test(u)).map((u, i) => ` <a href="${esc(u)}" target="_blank" rel="noopener">${i ? 'refund' : 'Explorer'} ↗</a>`).join('');
+      return `<div><span class="tag ${p.status === 'paid' || p.status === 'refunded' ? 'ok' : /blocked|reject|fail/.test(p.status) ? 'block' : 'live'}">${esc(p.status)}</span>${esc(p.id)} · ${esc(p.rail)} · ${esc((p.amount || 0) / 100)} ₾${p.order_id ? ' · order #' + esc(p.order_id) : ''}${ex}<br><span style="color:var(--mut)">${esc(JSON.stringify(p.verification || p.reasons || (p.firewall && p.firewall.reasons) || '').slice(0, 240))}</span></div>`; }).join('') || '—';
+  } catch (e) { $('mandate').textContent = 'control plane unreachable'; }
+}
+async function loadAudit() { try { const a = await get('/cp/audit').then(r => r.json()); if (Array.isArray(a)) { $('audit').innerHTML = ''; a.forEach(e => addAudit(e)); } } catch {} }
+
+document.querySelectorAll('[data-demo]').forEach(b => b.onclick = async () => {
+  openEvents(); b.disabled = true; const r = await post('/demo', { what: b.dataset.demo }); b.disabled = false;
+  setStatus(`demo ${b.dataset.demo}: ${JSON.stringify(r).slice(0, 140)}`); refreshCp();
+});
+$('call').onclick = () => startCall().catch(e => { console.error(e); setStatus('Error: ' + e.message); $('call').disabled = false; $('phone').disabled = false; });
+$('hang').onclick = () => hangUp();
+$('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? 'Unmute' : 'Mute'; };
+$('phone').onchange = () => { openEvents(); };
+window.__events = []; window.__raw = [];
+window.__gl = { get session() { return session; }, get transcript() { return transcriptLog.map(x => ({ role: x.role, text: x.el.textContent, t: x.t })); }, get running() { return running; }, sendSystem };
+openEvents(); refreshCp(); loadAudit(); setInterval(refreshCp, 4000);
+</script>
+</body>
+</html>
