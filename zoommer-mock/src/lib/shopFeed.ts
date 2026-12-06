@@ -58,6 +58,7 @@ function describe(req: Req, status: number, out: any): [string, Record<string, u
   return null;
 }
 
+let lastView = 0;
 export function registerShopFeed(app: FastifyInstance): void {
   app.addHook("onSend", async (req: Req, reply: FastifyReply, payload: unknown) => {
     try {
@@ -67,6 +68,10 @@ export function registerShopFeed(app: FastifyInstance): void {
       const ref = String(req.headers.referer ?? ""), origin = req.headers.origin;
       if (!/\/shop(\b|[/?#]|$)/.test(ref) || (origin && !ref.startsWith(origin))) return payload;
       const d = describe(req, reply.statusCode, req.method === "GET" || reply.statusCode < 400 ? json(payload) : null);
+      if (d?.[0] === "shop.product_view") {   // a product page also loads its colour variants: one view per page, not per variant
+        if (Date.now() - lastView < 3000) return payload;
+        lastView = Date.now();
+      }
       if (d) shopEvent(d[0], { who: "shopper (website)", ...d[1] });
     } catch { /* never break the response */ }
     return payload;

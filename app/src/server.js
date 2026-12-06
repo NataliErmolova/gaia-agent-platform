@@ -368,9 +368,9 @@ app.post('/api/card/start', async (q, s) => {
   const order_id = `gaia-cp-card-${Date.now()}`; S.cardPending = order_id; S.cardPendingAt = Date.now(); S.cardPendingUrl = null;
   const r = await flitt.checkoutUrl({ order_id, order_desc: 'Zoommer assistant: save card (1 GEL verification)', amount: 100, required_rectoken: 'Y', verification: 'Y', response_url: `${C_BASE}/card-done` });
   if (S.cardPending === order_id) S.cardPendingUrl = r.checkout_url || null; audit('card.onboarding', { order_id, response_status: r.response_status }); s.json({ checkout_url: r.checkout_url });
-  const poll = setInterval(async () => { const c = await cardCheck().catch(() => ({})); if (c.saved || S.cardPending !== order_id) clearInterval(poll); }, 3000); setTimeout(() => clearInterval(poll), 10 * 60e3);
+  const poll = setInterval(async () => { const c = await cardCheck().catch(() => ({})); if (S.cardPending !== order_id) clearInterval(poll); }, 3000);   // not c.saved: replacing a card must keep polling setTimeout(() => clearInterval(poll), 10 * 60e3);
 });
-app.all('/card-done', (q, s) => s.type('html').send('<!doctype html><meta charset=utf-8><body style="font:16px system-ui;padding:24px">✅ დაბრუნდით Zoommer-ის ჩატში. <script>setTimeout(()=>window.close(),1500)</script>'));
+app.all('/card-done', (q, s) => cardCheck().catch(() => {}) && s.type('html').send('<!doctype html><meta charset=utf-8><body style="font:16px system-ui;padding:24px">✅ დაბრუნდით Zoommer-ის ჩატში. <script>setTimeout(()=>window.close(),1500)</script>'));
 app.post('/api/card/check', async (q, s) => s.json(await cardCheck()));
 app.post('/api/card/forget', (q, s) => { S.card = null; audit('card.removed', {}); emit('card', {}); s.json({ ok: true }); });
 
