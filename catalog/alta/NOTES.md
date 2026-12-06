@@ -2,7 +2,7 @@
 
 - **Result**: 109 phones in `phones.jsonl` (113 product pages fetched; skipped 3 feature phones "ღილაკებიანი ტელეფონი" and 1 with price 0). No duplicate `source_id`; required fields 100%.
   Brands: Samsung 37, Honor 26, Apple 23, OPPO 5, OnePlus 5, Xiaomi 5, Nothing 4, Google 3, Sigma 1. Price 339–11,899 GEL.
-- **Access**: Cloudflare returns 403 to curl from nairos-devbox. Ran from the Mac (Georgian IP) in real Chrome via Playwright
+- **Access**: Cloudflare returns 403 to curl from devbox. Ran from the Mac (Georgian IP) in real Chrome via Playwright
   (`--disable-blink-features=AutomationControlled`, images/fonts/media blocked, so no images downloaded). Scratch: `mac:/tmp/scrape-alta`.
 - **robots.txt** (`raw/robots.txt`, read first): disallows /account /cart /wishlist /checkout /compare /search (+ /en/). Only category listing and product pages used. No login/cart/forms.
 - **Data source**: pages are Next.js SSR; the JSON the browser gets is in `<script id="__NEXT_DATA__">`:

@@ -8,7 +8,7 @@ Screenshots are in `research/assistants/`. Network hosts come from `page.on('req
 
 | channel | system/vendor | AI or not | evidence | test result |
 |---|---|---|---|---|
-| Web chat "ანო" (avatar launcher bottom-right) | **Widgera** (our own product): `<widgera-chat>` element, script `https://cdn.widgera.com/widgets/chat/latest/chat.js`, calls `api.widgera.com/api/v1/chatbot/validate`, `/api/v2/chatbot/widget-session`, agent id 403 | AI. The header says "ანო · Artificial Intelligence". Public config welcome text: "გამარჯობა, მე ვარ ანო, AI ექსპერტი, რა საკითხში დაგეხმარო ? 😊" | `assistants/alta-home.png`, `assistants/alta-chat-reply.png`, `GET https://api.widgera.com/api/v1/chatbot/agent/403/public` | **NOT TESTED.** The chat requires a pre-chat form (name + mobile number) before any message, and the rules forbid personal data. Public config shows: product cards with price, old price and stock (`cards.show.stock:true`); `operatorTransferEnabled:true` (hand-off to a human); working hours Mon–Fri 09:00–18:00, out of hours "AI does not work at this time"; language `auto`, texts for ka/en |
+| Web chat "ანო" (avatar launcher bottom-right) | a third-party chat widget (custom element + hosted script), `/api/v2/chatbot/widget-session`, agent id 403 | AI. The header says "ანო · Artificial Intelligence". Public config welcome text: "გამარჯობა, მე ვარ ანო, AI ექსპერტი, რა საკითხში დაგეხმარო ? 😊" | `assistants/alta-home.png`, `assistants/alta-chat-reply.png`, the widget's public agent config request | **NOT TESTED.** The chat requires a pre-chat form (name + mobile number) before any message, and the rules forbid personal data. Public config shows: product cards with price, old price and stock (`cards.show.stock:true`); `operatorTransferEnabled:true` (hand-off to a human); working hours Mon–Fri 09:00–18:00, out of hours "AI does not work at this time"; language `auto`, texts for ka/en |
 | Phone | call centre `*3838`, `032 238-00-38` | human | `tel:` links in the page | none |
 | Facebook / Instagram / TikTok / YouTube | facebook.com/alta.ge, instagram.com/alta.ge | UNVERIFIED (not messaged) | footer links | none |
 | WhatsApp / Viber | none linked | none | no wa.me/viber links in the HTML | none |
@@ -40,7 +40,7 @@ I ran only a quick search. A Commschool course page says AI agency Buff Labs (Jo
 ## Summary
 1. **Dressup** has a live AI agent ("Dressup AI" inside Crisp). It answered in Georgian with relevant products, prices and view links, and needed no login.
 2. Dressup's agent shows products only: it did not confirm size or stock, offered no add-to-cart, checkout or installments, and no human hand-off appeared in the test.
-3. **Alta** runs an AI agent "ანო" on **Widgera** (agent 403). It is configured for product cards with stock, operator transfer and weekday 09–18 hours. A name + phone gate blocked testing.
+3. **Alta** runs an AI agent "ანო" on a third-party chat widget. It is configured for product cards with stock, operator transfer and weekday 09–18 hours. A name + phone gate blocked testing.
 4. **Tegeta Motors** shows no working web chat: only a leftover Facebook Customer Chat snippet and Emarsys marketing. Its channels are phone and social.
 5. Gaps: no store showed in-chat cart, checkout or installments. Alta's AI is off on weekends/evenings and gated by a phone form. Tegeta has nothing on the web.
 

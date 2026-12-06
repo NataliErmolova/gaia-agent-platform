@@ -28,7 +28,7 @@ Read in this order: FINAL-BRIEF.md (the approved brief — paste from Gaioz), go
 2. It says validation scripts last — fine for order of work, but "exact" claims in README need them run before submission.
 3. "Locked GEL↔USDC rate": our Solana token is our own tGEL (2 decimals), not USDC. Either drop the rate or explain.
 4. "SMS" = a mock SMS inbox in the UI (no real SMS provider) — label as mock.
-5. Zoommer name/look in a public repo: Zoommer is a Widgera client — needs OK.
+5. Zoommer name/look in a public repo: needs OK from the team.
 
 ## Deadlines
 Main track: 6 Dec 15:00 (video + public repo). Solana track: 6 Dec 23:59 Tbilisi (needs deck PDF + Explorer links).

@@ -37,7 +37,7 @@ UI_TOKEN = open(TOKF).read().strip()
 
 # The call tab inside the customer's assistant (control-plane page, itself framed by the shop) frames /embed.
 # frame-ancestors must allow every ancestor: the control plane and the shop, test and live ports, IP and hostname.
-ANC_HOSTS = [HOST, "nairos-devbox", "localhost"] + [h for h in os.environ.get("EMBED_HOSTS", "").split(",") if h]
+ANC_HOSTS = [HOST, "localhost"] + ([os.environ["DEMO_HOSTNAME"]] if os.environ.get("DEMO_HOSTNAME") else []) + [h for h in os.environ.get("EMBED_HOSTS", "").split(",") if h]
 ANC_PORTS = ["8895", "4310", "8880", "4300"] + [p for p in os.environ.get("EMBED_PORTS", "").split(",") if p]
 ANCESTORS = [f"{sch}://{h}:{p}" for h in ANC_HOSTS for p in ANC_PORTS for sch in ("http", "https")]
 

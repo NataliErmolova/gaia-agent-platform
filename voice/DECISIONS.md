@@ -72,7 +72,7 @@ Newest last. Each line: what, why.
     not do a second SMS login (`stepped_up=True`). Caller ID still restores memory only, never login: a call with only the voice
     page's token still steps up (checked: `start_checkout` → `identity_required`).
 23. **Framing:** CSP `frame-ancestors` lists every ancestor origin (shop and control plane, test and live ports, IP and
-    `nairos-devbox`), because the check applies to the whole chain. No https front for the http parents: the demo browser uses
+    `devbox`), because the check applies to the whole chain. No https front for the http parents: the demo browser uses
     Chrome's "Insecure origins treated as secure" flag (README). Verified in headless Chrome with the equivalent command-line
     flag through a two-level http → http → https nesting; without the flag the page reports the mic as unavailable.
 24. **UC4 pending payment lives in caller memory** (`pendingPayment {id, amount, title, product_ids, link, expires_at, status,

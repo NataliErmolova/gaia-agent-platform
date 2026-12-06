@@ -87,7 +87,7 @@ before the build; everything else was decided during the build, closest to the b
     the same tools run through the Anthropic SDK.
 26. **Demo photos**: two real CC-licensed photos from Wikimedia Commons (`demo-assets/ATTRIBUTION.md`): a burnt USB
     charger (clear, low value → auto refund) and a cracked phone screen (high value → dispute). Copied to `~/Desktop`
-    on nairos-devbox; the UI also has "demo photo" buttons.
+    on devbox; the UI also has "demo photo" buttons.
 
 ## Found while building
 27. **AP2 SDK bug**: `sdjwt.common.delegate_claims_from_model` calls `model_dump()` without `mode='json'`, so any

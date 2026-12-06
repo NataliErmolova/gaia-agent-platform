@@ -8,7 +8,7 @@ Turn today's working pieces (separate chat page, separate voice page, phone widg
 journey** in Gaioz's locked spec below. The logic (UCP/MCP, AP2 mandates, firewall, Flitt, Solana, watcher, claims, voice) already works
 and has green suites: reuse it, change it only where the spec needs new behaviour.
 
-Read first: the spec below; `experience.html` in this folder (served at http://nairos-devbox:8850/experience.html — the screen
+Read first: the spec below; `experience.html` in this folder (served at http://devbox:8850/experience.html — the screen
 sketches and per-window steps; where it differs from the spec below, **the spec below wins**); `FINAL-BRIEF.md`; `app/REPORT.md`,
 `app/DEMO.md`, `app/README.md`; `voice/README.md`; `zoommer-mock/README.md`.
 
@@ -29,13 +29,13 @@ APP_URL=… ZOOMMER_URL=…`. Bind 100.80.255.1 so Gaioz can open it over Tailsc
 **Parallel session:** tab `firewall` (t5h, `../FIREWALL-BRIEF.md`) is adding a customer-side firewall in `app` on branch
 `customer-firewall`: `src/firewall/customerGuard.js`, refund/claim paths in `src/payments.js` and `src/vision.js`, and a red block card in
 the proof panel. It merges into `gaia-final` first. Avoid editing those parts; if you must, keep the change small and tell it
-(`agent-send nairos-devbox/firewall "…"`). Your Window 3 must render its block events (attack type, payload, rule,
+(`agent-send devbox/firewall "…"`). Your Window 3 must render its block events (attack type, payload, rule,
 `blocked_before_payment_api: true`, audit entry) — read its README note on the event shape, or ask it.
 
 ## Integration
 - Commit on `experience` in each worktree (stage by name, never `git add -A`, no push).
 - Do **not** merge into the main checkouts yourself. At or before 13:00, rebase each `experience` branch on the then-current `gaia-final`
-  (app/mock) / `voice-control-plane` (voice), rerun your checks, then tell the coordinator: `agent-send nairos-devbox/t4f "experience
+  (app/mock) / `voice-control-plane` (voice), rerun your checks, then tell the coordinator: `agent-send devbox/t4f "experience
   ready: <commits>, <how to run>, <what was not observed>"`. The coordinator merges and restarts the live stack.
 - Keep `../TRACKER.md` (`~/coding/personal/gaia-hackathon-2026/TRACKER.md`) up to date: edit **only the `experience` section** (status,
   done, doing, blocked, last update) at each milestone, at least every 30 minutes.

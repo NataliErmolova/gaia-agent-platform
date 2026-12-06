@@ -2,11 +2,11 @@
 
 Written 2026-12-05. Sources:
 
-- Original repo **victordov/ucp-demo @ 1c8a92c** (clone on devbox `~/coding/widgera/agentic-commerce-refs/runs/ucp-demo/repo`).
+- Original repo **victordov/ucp-demo @ 1c8a92c** (clone on devbox `~/coding/refs/agentic-commerce-refs/runs/ucp-demo/repo`).
   Every `path:line` below is at this commit unless it says "GE".
 - Our copy **ucp-demo-ge, branch georgia-demo @ 9c30c1a** (devbox `…/runs/ucp-demo-ge`), container `ucpdemo-ge` on
   100.121.139.37:4200-4203. "GE path:line" means a line in that copy.
-- Earlier checker run: `~/coding/widgera/agentic-commerce-refs/CHECK.md` (2026-12-02). Where it already verified
+- Earlier checker run: `~/coding/refs/agentic-commerce-refs/CHECK.md` (2026-12-02). Where it already verified
   something I cite it and did not repeat it.
 
 **Licence:** none (`license: null`, CHECK.md Part 1). All rights reserved. We can read it, run it privately and learn

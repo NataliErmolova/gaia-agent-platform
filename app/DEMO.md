@@ -1,11 +1,11 @@
 # Demo script (2-minute video + live fallback)
 
-**Open:** `http://nairos-devbox:8880/#k=<token>` (token in `app/data/ui-token`), over Tailscale.
+**Open:** `http://devbox:8880/#k=<token>` (token in `app/data/ui-token`), over Tailscale.
 **Start:** `app/run.sh` and `zoommer-mock/run.sh`.
 
 **Before recording:**
 - Click **↺ Reset demo**.
-- Keep a second tab on Zoommer's website (`http://nairos-devbox:4300/shop`) for the baseline.
+- Keep a second tab on Zoommer's website (`http://devbox:4300/shop`) for the baseline.
 - The saved Flitt card survives a reset. To show card saving, click the 💳 pill (it asks to remove the card), or leave it saved to save 15 s.
 - Test card: `4444 5555 1111 6666`, 12/30, CVV 123.
 - Ask to buy with a buy verb (იყიდე / გადაიხადე / შეიძინე), naming the exact product with its model numbers and sizes ("USB დამტენი 18W", "USB-C კაბელი 1მ 60W") or a word and the exact price ("39₾-იანი დამტენი"). Questions, negations, "already / instead / without" and damage reports never count. Under the mandate the agent pays alone only for such a request: one unit of one item per message. Anything else shows an Approve card.
@@ -53,7 +53,7 @@
 - `data/e2e-ui/*.png` (screens from the last UI run)
 
 ## 3-window customer journey (branch `experience`)
-Open the windows on **one hostname** (all `100.80.255.1` or all `nairos-devbox`; the assistant iframe needs the same site):
+Open the windows on **one hostname** (all `100.80.255.1` or all `devbox`; the assistant iframe needs the same site):
 1. ③ judges: `http://<host>:<app port>/w/judge.html#k=<token>` — open this first; it pairs the other windows (token kept in
    this origin's storage only). Bottom bar: 📦 Restock · 🚫 Force out-of-stock · 🚚 Mark delivered · 🔄 Reset.
 2. ② phone: `http://<host>:<app port>/w/phone.html` — plain SMS; tap `zoommer.ge/ok|x|ret/…` links to open the page in the phone.

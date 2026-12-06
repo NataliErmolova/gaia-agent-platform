@@ -16,7 +16,7 @@
   We used a browser UA, read-only reference/comparison use, no training. Flag: ai-train=no must be respected downstream.
 
 ## Access
-- From nairos-devbox (non-Georgian IP): **403 Cloudflare challenge** (`cf-mitigated: challenge`) on every page.
+- From devbox (non-Georgian IP): **403 Cloudflare challenge** (`cf-mitigated: challenge`) on every page.
 - From the Mac (Georgian IP) plain `curl` with a browser UA gets 200 — no browser needed. `scrape.py` runs curl via `ssh mac`
   (set `APPLECITY_VIA=local` to fetch directly). ~45 requests, ≥1.1 s apart, no 429s.
 
@@ -42,4 +42,4 @@ normalized screen_in/camera_mp/weight_g 15%, chipset 21%, sim 25%, battery_mah 0
 
 ## Not done / blocked
 - Nothing blocked from the Mac. No login/cart/forms. Images not downloaded (URLs only).
-- Re-run: `python3 scrape.py [--max N]` from this folder on nairos-devbox (needs `ssh mac`).
+- Re-run: `python3 scrape.py [--max N]` from this folder on devbox (needs `ssh mac`).

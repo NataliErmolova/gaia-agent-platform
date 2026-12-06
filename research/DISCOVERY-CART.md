@@ -24,7 +24,7 @@ Labels: **INFERRED** means a reasoned guess, not observed. **UNVERIFIED** means 
 | Search test | `მაცივარი` returns fridges (Toshiba GR-RT624WE first). `macivari` (Latin) returns the same list, "134 პროდუქტი" (`alta-search-macivari.png`). `მაცივრი` (typo) returns the same fridges. `ifone` (typo) returns iPhone 17 Pro Max. **Transliteration and typos both work** | Network log responses | — |
 | Filters | Category, price range, promotion type, availability ("ხელმისაწვდომობა"), sort | `alta-search-macivari.png` | Through API parameters (**INFERRED**) |
 | Recommendations | "მსგავსი" (similar) block on product pages; Alta's own (**INFERRED**) | `alta-product2.png` | Partly |
-| Chat widget | Widgera widget (`wgx_*` localStorage keys, `api.widgera` script seen in an earlier session) | localStorage dump | — |
+| Chat widget | third-party chat widget (its own localStorage keys and hosted script) | localStorage dump | — |
 | JSON-LD | **Yes.** `Product` with name, sku, brand, images, and `Offer{price:1599, priceCurrency:GEL, availability:InStock, seller}`, plus `BreadcrumbList` | Captured from the product page DOM | **Yes** |
 | robots.txt | `User-agent: *`. Disallows `/cart /checkout /search /account /compare /wishlist`. **No rules for GPTBot, ClaudeBot or Google-Extended** | robots.txt read from the Mac (200) | Yes |
 | sitemap.xml | Index with `sitemap-pages.xml`, `sitemap-categories.xml` and more, `lastmod` 2026-12-05. Loaded in the browser; plain curl gets 403 | In-browser fetch | Yes (behind Cloudflare) |

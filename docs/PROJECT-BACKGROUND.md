@@ -34,7 +34,7 @@ Event: 5–6 Dec 2026, University of Georgia (GAIA + TBC). Task: `task.pdf`.
   ships test app-key/secret, merchantKey and campaignId 204.
 - Real call: token OK; create application → `201`, sessionId `bc998226-970c-436d-b7d5-cacc5a53d73d`,
   Location `https://dev.tbcganvadeba.ge/auth?sessionId=…`.
-- **The customer test page `dev.tbcganvadeba.ge` returns CloudFront 403** from nairos-devbox (Azure) and from the Mac
+- **The customer test page `dev.tbcganvadeba.ge` returns CloudFront 403** from devbox (Azure) and from the Mac
   (Georgian IP, real Chrome); prod `tbcganvadeba.ge` loads. Likely allowlisted — ask TBC mentors at the event or
   tbcganvadeba@tbcbank.com.ge. Until then the customer side must be mocked; API side is real.
 

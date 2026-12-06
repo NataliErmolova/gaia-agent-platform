@@ -47,7 +47,7 @@ const link = (kind, n) => { const l = S.links[`${kind}/${n}`]; return l && l.kin
 export function mountExperience(app, { UPLOADS, analyse }) {
   app.get('/w', (q, s) => s.redirect('/w/judge.html'));
   // the three windows; the assistant may be framed only by this origin and the Zoommer shop (CSP frame-ancestors)
-  const shopOrigins = () => { const z = new URL(process.env.ZOOMMER_URL || 'http://100.80.255.1:4300'); return [z.origin, `${z.protocol}//nairos-devbox:${z.port}`, `${z.protocol}//localhost:${z.port}`, ...(process.env.SHOP_ORIGINS || '').split(',').filter(Boolean)]; };
+  const shopOrigins = () => { const z = new URL(process.env.ZOOMMER_URL || 'http://100.80.255.1:4300'); return [z.origin, ...(process.env.DEMO_HOSTNAME ? [`${z.protocol}//${process.env.DEMO_HOSTNAME}:${z.port}`] : []), `${z.protocol}//localhost:${z.port}`, ...(process.env.SHOP_ORIGINS || '').split(',').filter(Boolean)]; };
   const PUB = new URL('../public/w/', import.meta.url).pathname;
   for (const w of ['assistant', 'phone', 'judge']) app.get([`/w/${w}`, `/w/${w}.html`], (q, s) => {
     s.set('content-security-policy', `frame-ancestors 'self'${w === 'assistant' ? ' ' + shopOrigins().join(' ') : ''}`).set('referrer-policy', 'no-referrer'); s.sendFile(PUB + w + '.html'); });

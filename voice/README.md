@@ -52,7 +52,7 @@ technical words; SMS stay in the control plane's shared phone window.
   The token may be the control plane's ui-token (`../app/data/ui-token`, what the modal holds as `cpk`) or this server's own.
   Frame it with `<iframe src="…/embed#k=…" allow="microphone">`. **Every ancestor iframe needs `allow="microphone"` too**
   (the shop's iframe of the assistant page as well), or Chrome denies the mic in the nested frame.
-- **Framing:** `/embed` sends `Content-Security-Policy: frame-ancestors 'self'` + http/https of `DEMO_HOST`, `nairos-devbox`,
+- **Framing:** `/embed` sends `Content-Security-Policy: frame-ancestors 'self'` + http/https of `DEMO_HOST`, `devbox`,
   `localhost` on ports 8895, 4310, 8880, 4300 (add more with `EMBED_HOSTS=`, `EMBED_PORTS=`). No X-Frame-Options.
 - **postMessage to the parent** (`'*'`, no tokens/ids/transcript):
   `{zoommerCall:'state', state:'idle'|'connecting'|'connected'|'reconnecting'|'ended'|'error', text:<Georgian status line>}` and
@@ -69,7 +69,7 @@ technical words; SMS stay in the control plane's shared phone window.
 `getUserMedia` in an iframe needs a secure context for the **whole** ancestor chain; the shop (:4310/:4300) and the control
 plane (:8895/:8880) are plain http. We do not build an https front. In the demo Chrome, open
 `chrome://flags/#unsafely-treat-insecure-origin-as-secure`, enable it with
-`http://100.80.255.1:4310,http://100.80.255.1:8895,http://100.80.255.1:4300,http://100.80.255.1:8880,http://nairos-devbox:4310,http://nairos-devbox:8895,http://nairos-devbox:4300,http://nairos-devbox:8880`
+`http://100.80.255.1:4310,http://100.80.255.1:8895,http://100.80.255.1:4300,http://100.80.255.1:8880,http://devbox:4310,http://devbox:8895,http://devbox:4300,http://devbox:8880`
 and relaunch. Also open `https://100.80.255.1:3230/embed` (or :3240) once directly and accept the self-signed certificate: a cert
 warning cannot be clicked through inside an iframe. Without the flag the tab says „მიკროფონი მიუწვდომელია“ and posts `state:'error'`.
 
