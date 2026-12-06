@@ -62,6 +62,65 @@ hold money:
 | Models | Assistant: **Claude Sonnet** (`claude-sonnet-5-5`, via the Anthropic SDK or the local `claude` CLI) with MCP tool calling. Damage photos: the same model with the image inline and no tools. Voice: **Gemini Live** (`gemini-4-live`) on the same control plane |
 | Stack | Node 24 / Express / MCP TypeScript SDK (control plane) · Fastify + TypeScript (Zoommer mock) · Python 3.12 (AP2 sidecar, voice server) · `@solana/web3.js` · Playwright (end-to-end tests) |
 
+## Architecture
+Agent, shop, payment rails and control are separate components. The control plane works without the agent.
+```mermaid
+flowchart LR
+  U["① Shopper: Zoommer site + assistant<br/>② phone: SMS + confirm pages"] -- Georgian chat --> A["Assistant LLM<br/>Claude, MCP tool calling"]
+  A -- "MCP: UCP tools" --> PX["UCP proxy<br/>adds profile, OAuth token, audit"]
+  PX -- "UCP 2026-08-25 / MCP" --> Z[("Zoommer (mock merchant)<br/>catalog, checkout, OAuth, x402")]
+  A -- "MCP: request_payment, mandates, claims" --> CP["Control plane<br/>firewall · mandates · ledger · kill switch · audit"]
+  CP -- "AP2 v0.2 SDK" --> AP2[("open + closed mandates, receipts")]
+  CP -- "preauth / capture / reverse + Status API" --> F["Flitt sandbox (card, GEL)"]
+  CP -- "x402, escrow, refund, RPC verify" --> S["Solana devnet (tGEL)"]
+  CP -- "signed settlement / refund" --> Z
+  Z -- "signed order webhooks" --> CP
+  U -- "SMS code / confirm link" --> CP
+  CP -. "every event" .-> J["③ Judges' window<br/>hash-chained audit log"]
+```
+Details: `app/README.md` → Architecture, and `docs/CONTRACT.md`.
+
+## Error scenarios handled (each one is shown in ③)
+- **Attacks and policy breaks.** Prompt injection in merchant text, a gift card, or a wrong category is blocked before any
+  payment API call. A price or total mismatch, or an invalid merchant signature, is also blocked.
+- **Limits.** Above the limit, outside the rule, or above a reservation's cap, the customer confirms on the phone. Over
+  the cumulative cap, it is blocked. The kill switch blocks everything.
+- **Payment failures.** Out of stock during payment (409) → the Flitt hold is reversed. A declined card is never paid.
+  An unclear settlement is retried, then kept for review and never paid. The same checkout asked twice is replayed
+  idempotently.
+- **Codes and access.** A wrong or expired SMS code is refused (5 tries, 5 min). A replayed x402 signature is refused.
+  A revoked account is refused by the shop.
+- **Damage claims.** A photo goes through vision: an automatic refund, or a dispute packet for a human (Solana escrow
+  paused). Attacks hidden in photos are blocked by the customer-side firewall.
+
+## Trade-offs and scaling
+- One in-memory demo shopper. Production keys all state by user: a database with tenancy for mandates, payments and
+  ledger; an append-only audit store; keys in KMS / HSM.
+- The firewall is deterministic code, not an LLM, so it is testable and fast. It scales horizontally because the ledger
+  reservation is one transaction per mandate.
+- Reservations are polled today; with a UCP push trigger they would become event subscriptions.
+- The escrow is a control-plane devnet wallet. Production needs an on-chain escrow program, and Georgian card rails need
+  capped, mandate-bound agent tokens (`app/GAPS.md`).
+
+## Solana integration (Solana track)
+Solana is a working part of the agent's payment flow, not a separate button:
+- **x402 paid stock check:** before buying, the agent pays a 1 tGEL micro-fee to Zoommer's x402 endpoint and gets a
+  signed, verified stock answer.
+- **Protected pay ("დაცული გადახდა"):** the price in tGEL (an SPL token, 1₾ = 1 test lari) goes into **escrow**. It is
+  captured to the merchant after delivery, or refunded on chain after a damage photo.
+- **Spending cap on chain:** the quick-pay rule's budget is mirrored as a capped session wallet.
+- **Verification:** every transfer carries an AP2 / x402 memo and is confirmed over Solana RPC by the control plane
+  before it counts as paid.
+- **Why Solana:** instant, cheap and programmable money movement lets us hold funds in escrow, refund in seconds, and
+  charge per-request x402 fees. Georgian card rails can't do any of these today.
+
+Devnet proof (`app/SOLANA-PROOF.md`; tGEL mint `9WUQzaBF7nebQ71GVwcCZMJfPpt9dXuXhyv4WVZgUuGn`):
+- [escrow hold](https://explorer.solana.com/tx/41XFpGTfnKSS4ZWnVSFn1u3asbWEzmM4BbWzCHGLJ1ZrEodqG7pTpDD54UG9xiWjLrCPSKcgZfNwrMp7d13j2UFF?cluster=devnet)
+- [escrow capture](https://explorer.solana.com/tx/2Yv4xC44VFCZC1jKnWHHxJicFp971DFnbSjrPxWYzRi5yJxQ2gvE41y445xyBFibke3tQhRYTLFbte1mKxU4hLwG?cluster=devnet)
+- [escrow refund](https://explorer.solana.com/tx/4eXvRu6GFBfCqn9skGpnUFc5cZ7Pd7x3tyeHFYLP7yS9vHa6kBLXpg8AHDw7bWh6TCx7HYTvKJDg7ef83XSqwswy?cluster=devnet)
+- [x402 micro-fee](https://explorer.solana.com/tx/5sBBHxRKKxd4GXjSUcd8KxPYGkWdLMEWrf1krvkdqfg9bu3zxpQ7WTq3UhTPPft3CU9YFmTe35YHL7umKLgHKRyD?cluster=devnet)
+- From the 3-window UI run: [protected pay into escrow](https://explorer.solana.com/tx/fmmKBw5vHidAcFkRbXmfNAAmgDqZMigGFxUQ58UuC98Ew2jeV4aaK1gRWHjbEfS5se1VMP2WAF5CGFMuRNzJbq5?cluster=devnet)
+
 ## Real vs mock
 | Real | Mock / simulated (labelled in the UI) |
 |---|---|
@@ -104,3 +163,10 @@ token), ② `http://<host>:8880/w/phone.html`, ① `http://<host>:4300/shop#assi
 | `voice/` | Phone-call assistant (Gemini Live) on the same control plane |
 | `catalog/` | Real phone catalogs scraped from zoommer.ge, Alta, iStore and Apple City (schema `catalog/SCHEMA.md`) |
 | `docs/`, `research/` | The brief we built to, handoff notes, Flitt / Solana / x402 / UCP / AP2 research |
+
+## Team
+| Name | Contribution |
+|---|---|
+| Gaioz Tabatadze | Product and demo; control plane, payment firewall, AP2 / UCP integration, Flitt and Solana rails, 3-window experience, voice |
+| Natali Ermolova | Shop and assistant UX flow (reservation offer, card sheet, basket, phone notifications, judge activity feed), repository |
+| Giorgi Kochlamazashvili | Agent build guide (tool-calling loop, request-to-mandate design) |
